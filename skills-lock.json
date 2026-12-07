@@ -1,0 +1,26 @@
+{
+  "skills": {
+    "10x-cli-guide": {
+      "commit": "294c7d73f7cd3b069c04aaa4c44ec7ad023b53f4",
+      "computedHash": "80f1332d686ca9f74e4d03e18e1de1fecb990a6a0f43f10469d898131819919e",
+      "skillPath": "skills/10x-cli-guide/SKILL.md",
+      "source": "przeprogramowani/10x-cli",
+      "sourceType": "github"
+    },
+    "10x-cli-setup": {
+      "commit": "294c7d73f7cd3b069c04aaa4c44ec7ad023b53f4",
+      "computedHash": "0fc7130e769a572379b8ae9f347921d2dacdbd01a50691cb03da5b697634d6a0",
+      "skillPath": "skills/10x-cli-setup/SKILL.md",
+      "source": "przeprogramowani/10x-cli",
+      "sourceType": "github"
+    },
+    "verify-10x-cli": {
+      "commit": "294c7d73f7cd3b069c04aaa4c44ec7ad023b53f4",
+      "computedHash": "45fe7526dc489a5cf1a8c6ac9f83c75da8ad05c9d5d475a1a5da5c6e3b17a324",
+      "skillPath": ".claude/skills/verify-10x-cli/SKILL.md",
+      "source": "przeprogramowani/10x-cli",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}
