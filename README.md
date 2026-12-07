@@ -1,192 +1,231 @@
-# 10x Astro Starter
+# Warsztatex
 
-![](./public/template.png)
+Aplikacja webowa dla właściciela warsztatu samochodowego. Zapisuje historię usług wykonanych w pojazdach — klientów, auta i usługi z datą — i pozwala odnaleźć ją pytaniem w języku polskim, wpisanym tekstem lub wypowiedzianym głosem, z odpowiedzią opartą wyłącznie na danych z bazy.
 
-A modern, opinionated starter template for building fast, accessible web applications.
+## Status projektu
 
-## Tech Stack
+### Zaimplementowane
 
-- [Astro](https://astro.build/) v7 - Modern web framework with server-first rendering
-- [React](https://react.dev/) v19 - UI library for interactive components
-- [TypeScript](https://www.typescriptlang.org/) v6 - Type-safe JavaScript
-- [Tailwind CSS](https://tailwindcss.com/) v4 - Utility-first CSS framework
-- [Supabase](https://supabase.com/) - Authentication and backend-as-a-service
-- [Cloudflare Workers](https://workers.cloudflare.com/) - Edge deployment runtime
+- Astro 7 w trybie SSR (`output: "server"`) z React 19 i TypeScript.
+- Supabase Auth: rejestracja, logowanie, wylogowanie oraz ochrona `/dashboard` przez middleware.
+- Adapter Cloudflare Workers (`@astrojs/cloudflare`) i konfiguracja Wrangler.
+- ESLint, Prettier oraz husky + lint-staged.
+- Smoke test przepływu uwierzytelniania (`scripts/smoke.mjs`).
 
-## Prerequisites
+### Planowane (MVP, jeszcze niezaimplementowane)
 
-- Node.js v26.13.0 (as specified in `.nvmrc`)
-- npm (comes with Node.js)
+- Model danych i CRUD klientów, aut oraz usług z datą wykonania.
+- Izolacja danych poszczególnych kont warsztatów (migracje i RLS).
+- Wyszukiwanie AI po polsku z odpowiedzią wskazującą zapisane usługi.
+- Speech-to-text dla języka polskiego.
 
-## Getting Started
+Strona główna i `/dashboard` to widoki startowe startera (nagłówek „10x Astro Starter”). Nie ma jeszcze interfejsu produktu. W `supabase/` znajduje się tylko `config.toml` — brak migracji i tabel produktowych. Zależności do integracji AI i speech-to-text nie są dodane do `package.json`.
 
-1. Clone the repository:
+## Zakres MVP
+
+- Konto właściciela warsztatu: rejestracja i logowanie e-mailem i hasłem. Jedno konto odpowiada jednemu warsztatowi i widzi wyłącznie własne dane.
+- Klienci: dodawanie klientów.
+- Auta: dodawanie aut przypisanych do klienta.
+- Usługi: zapis wykonanej usługi wraz z datą dla wybranego auta.
+- Przeglądanie, edycja i usuwanie klientów, aut oraz usług.
+- Pytania do AI w języku naturalnym o historię usług; odpowiedź wskazuje właściwe zapisane wpisy i nie zmyśla usług, których nie ma w bazie.
+- Speech-to-text po polsku przy zadawaniu pytań; wpisanie pytania tekstem pozostaje fallbackiem.
+
+Wymagania niefunkcjonalne: odpowiedź na pytanie w ≤ 10 s, historia usług dostępna bezterminowo, dopóki konto istnieje, rozpoznanie typowego polskiego zdania w ≥ 9/10 prób.
+
+### Non-goals
+
+- Własny model AI.
+- Współdzielenie danych między użytkownikami i kontami.
+- Aplikacja mobilna — MVP jest wyłącznie webowe.
+- Rekomendacje i prognozy AI.
+- Integracje z katalogami części i płatnościami, import z zeszytu lub faktur oraz eksport raportów.
+
+## Stos technologiczny
+
+Wersje są deklarowane w `package.json` (zakresy semver).
+
+| Warstwa          | Technologia                              | Wersja                |
+| ---------------- | ---------------------------------------- | --------------------- |
+| Framework        | Astro                                    | `^7.4.4`              |
+| UI               | React, react-dom                         | `^19.3.1`             |
+| Język            | TypeScript                               | `^6.0.3`              |
+| Stylowanie       | Tailwind CSS, `@tailwindcss/vite`        | `^4.3.3`              |
+| Uwierzytelnianie | `@supabase/ssr`, `@supabase/supabase-js` | `^0.12.7`, `^2.118.0` |
+| Deployment       | `@astrojs/cloudflare`, Wrangler          | `^14.4.3`, `^4.156.0` |
+| Jakość kodu      | ESLint, Prettier                         | `^10.13.0`, `^3.9.10` |
+| Lokalny Supabase | Supabase CLI                             | `^2.122.0`            |
+| Runtime          | Node.js (`.nvmrc`)                       | `26.13.0`             |
+
+Komponenty UI korzystają z `@radix-ui/react-slot`, `class-variance-authority`, `clsx`, `tailwind-merge` i `lucide-react`. Brak zależności do integracji AI i speech-to-text.
+
+## Wymagania wstępne
+
+- Node.js w wersji z `.nvmrc` (`26.13.0`) oraz npm.
+- Docker — opcjonalnie, do uruchomienia lokalnego Supabase.
+- Konto Supabase — dla wariantu chmurowego.
+- Konto Cloudflare — do wdrożenia.
+
+## Szybki start
+
+1. Sklonuj repozytorium i zainstaluj zależności:
 
 ```bash
-git clone https://github.com/przeprogramowani/10x-astro-starter.git
-cd 10x-astro-starter
-```
-
-2. Install dependencies:
-
-```bash
+git clone git@github.com:JKWojcik/Warsztatex.git
+cd Warsztatex
 npm install
 ```
 
-3. Set up Supabase and configure environment variables — see [Supabase Configuration](#supabase-configuration) below.
+2. Utwórz pliki `.env` i `.dev.vars` z tymi samymi wartościami:
 
-4. Create a `.dev.vars` file for local Cloudflare dev secrets:
-
-```bash
-cp .env.example .dev.vars
+```
+SUPABASE_URL=...
+SUPABASE_KEY=...
 ```
 
-5. Run the development server:
+`.env.example` zawiera oba klucze. Pliki `.env` i `.dev.vars` są ignorowane przez Git. Zgodnie z `astro.config.mjs` obie zmienne są sekretami serwerowymi (`astro:env/server`), więc nie trafiają do klienta.
 
-```bash
-npm run dev
-```
+3. Skonfiguruj Supabase — wybierz wariant lokalny albo chmurowy.
 
-## Available Scripts
+### Wariant lokalny (Docker)
 
-- `npm run dev` - Start development server (Cloudflare workerd runtime)
-- `npm run build` - Build for production
-- `npm run preview` - Preview production build
-- `npm run lint` - Run ESLint with type-checked rules
-- `npm run lint:fix` - Auto-fix ESLint issues
-- `npm run format` - Run Prettier
-- `npm run smoke` - Smoke test the auth flow against a running server (`BASE_URL`, defaults to `http://localhost:4321`)
-
-## Project Structure
-
-```md
-.
-├── src/
-│ ├── layouts/ # Astro layouts
-│ ├── pages/ # Astro pages
-│ │ └── api/ # API endpoints
-│ ├── components/ # UI components (Astro & React)
-│ └── assets/ # Static assets
-├── public/ # Public assets
-├── wrangler.jsonc # Cloudflare Workers config
-```
-
-## Supabase Configuration
-
-This project uses [Supabase](https://supabase.com/) for authentication. Environment variables are declared via Astro's `astro:env` schema and are treated as **server-only secrets** — they are never exposed to the client.
-
-### First-time setup (local, no cloud project needed)
-
-Requires [Docker](https://www.docker.com/) and ~7 GB RAM.
-
-1. Create your `.env` file:
-
-```bash
-cp .env.example .env
-```
-
-2. Initialize the local Supabase project (creates a `supabase/` config folder):
-
-```bash
-npx supabase init
-```
-
-3. Start the local stack (downloads Docker images on first run):
+Konfiguracja lokalna jest już w repozytorium (`supabase/config.toml`), więc nie uruchamiaj `supabase init`.
 
 ```bash
 npx supabase start
+npx supabase status
 ```
 
-4. Copy the credentials printed by the CLI into your `.env` and `.dev.vars`:
+Pierwsze uruchomienie pobiera obrazy Docker. `supabase status` wypisuje adres API i klucz anon; użyj ich w `.env` i `.dev.vars`:
 
 ```
 SUPABASE_URL=http://127.0.0.1:54321
-SUPABASE_KEY=<anon key from CLI output>
+SUPABASE_KEY=<anon key z npx supabase status>
 ```
 
-5. To stop the stack when done:
+- Studio: `http://localhost:54323`
+- Podgląd maili: `http://localhost:54324`
+- Zatrzymanie: `npx supabase stop`
 
-```bash
-npx supabase stop
-```
+W lokalnej konfiguracji potwierdzanie e-maila jest wyłączone (`[auth.email] enable_confirmations = false` w `supabase/config.toml`), więc konto można utworzyć i od razu się zalogować.
 
-The local Studio UI is available at `http://localhost:54323`.
+### Wariant chmurowy
 
-No database tables or migrations are required — this project uses Supabase Auth's built-in `auth.users` table only.
-
-### Using a cloud Supabase project instead
-
-If you prefer to use a hosted Supabase project, add these variables to your `.env` and `.dev.vars` files:
-
-| Variable       | Description                                                |
-| -------------- | ---------------------------------------------------------- |
-| `SUPABASE_URL` | Project URL from Supabase dashboard → Settings → API       |
-| `SUPABASE_KEY` | `anon` public key from Supabase dashboard → Settings → API |
+W panelu Supabase (Settings → API) skopiuj Project URL i klucz `anon` do `.env` oraz `.dev.vars`:
 
 ```
 SUPABASE_URL=https://<project-ref>.supabase.co
 SUPABASE_KEY=<anon-key>
 ```
 
-### Email confirmation in local development
+Aby logowanie działało od razu po rejestracji, wyłącz potwierdzanie e-maila w Authentication → Email → Confirm email.
 
-By default Supabase requires email confirmation before a user can sign in. To skip this during local development:
-
-1. Open the Supabase dashboard for your project
-2. Go to **Authentication → Email → Confirm email**
-3. Toggle it **off**
-
-Users can then sign in immediately after sign-up without clicking a confirmation link.
-
-### Auth routes
-
-| Route                 | Description                                                             |
-| --------------------- | ----------------------------------------------------------------------- |
-| `/auth/signin`        | Email/password sign-in form                                             |
-| `/auth/signup`        | Email/password sign-up form                                             |
-| `/auth/confirm-email` | Post-signup "check your inbox" page                                     |
-| `/dashboard`          | Example protected page (redirects to `/auth/signin` if unauthenticated) |
-
-Route protection is handled in `src/middleware.ts`. Add paths to the `PROTECTED_ROUTES` array there to require authentication.
-
-## Deployment
-
-This project deploys to [Cloudflare Workers](https://workers.cloudflare.com/).
-
-1. Build the project:
+4. Uruchom serwer deweloperski:
 
 ```bash
-npm run build
+npm run dev
 ```
 
-2. Deploy with Wrangler:
+Aplikacja działa pod `http://localhost:4321`. Jeśli `SUPABASE_URL` lub `SUPABASE_KEY` brakuje, na stronie pojawia się banner „Supabase nie jest skonfigurowany — funkcje uwierzytelniania są wyłączone.”, a żądania do `/dashboard` przekierowują do logowania.
 
-```bash
-npx wrangler deploy
+## Skrypty npm
+
+| Skrypt             | Opis                                                               |
+| ------------------ | ------------------------------------------------------------------ |
+| `npm run dev`      | Serwer deweloperski Astro (Cloudflare workerd)                     |
+| `npm run build`    | Build produkcyjny (SSR przez `@astrojs/cloudflare`)                |
+| `npm run preview`  | Podgląd builda produkcyjnego                                       |
+| `npm run astro`    | CLI Astro                                                          |
+| `npm run lint`     | ESLint z regułami type-checked                                     |
+| `npm run lint:fix` | ESLint z automatycznym poprawianiem                                |
+| `npm run format`   | Prettier (`prettier-plugin-astro` i `prettier-plugin-tailwindcss`) |
+| `npm run smoke`    | Smoke test auth przez HTTP (`scripts/smoke.mjs`)                   |
+
+## Struktura projektu
+
+```md
+.
+├── .github/workflows/ci.yml # CI: lint, astro check, build, smoke
+├── .husky/pre-commit # npx lint-staged
+├── public/ # favicon, template.png, .assetsignore
+├── scripts/smoke.mjs # smoke test przepływu auth
+├── src/
+│ ├── components/
+│ │ ├── auth/ # formularze logowania i rejestracji (React)
+│ │ └── ui/ # komponenty UI (button, LibBadge)
+│ ├── layouts/Layout.astro
+│ ├── lib/ # supabase.ts, config-status.ts, utils.ts
+│ ├── middleware.ts # sesja użytkownika i ochrona tras
+│ ├── pages/
+│ │ ├── api/auth/ # signin.ts, signup.ts, signout.ts
+│ │ ├── auth/ # signin, signup, confirm-email
+│ │ ├── dashboard.astro
+│ │ └── index.astro
+│ ├── styles/global.css
+│ └── env.d.ts
+├── supabase/config.toml # konfiguracja lokalnego Supabase; brak migracji
+├── astro.config.mjs
+├── wrangler.jsonc
+├── .env.example
+├── .nvmrc
+└── package.json
 ```
 
-Set `SUPABASE_URL` and `SUPABASE_KEY` as secrets in your Cloudflare dashboard or via `npx wrangler secret put`.
+## Uwierzytelnianie
 
-## Smoke test
+| Ścieżka               | Metoda | Opis                                                       |
+| --------------------- | ------ | ---------------------------------------------------------- |
+| `/auth/signin`        | GET    | Formularz logowania                                        |
+| `/auth/signup`        | GET    | Formularz rejestracji                                      |
+| `/auth/confirm-email` | GET    | Komunikat po rejestracji                                   |
+| `/api/auth/signin`    | POST   | Logowanie; sukces przekierowuje do `/`                     |
+| `/api/auth/signup`    | POST   | Rejestracja; sukces przekierowuje do `/auth/confirm-email` |
+| `/api/auth/signout`   | POST   | Wylogowanie; przekierowuje do `/`                          |
+| `/dashboard`          | GET    | Trasa chroniona                                            |
 
-`scripts/smoke.mjs` is a dependency-free Node script that walks the whole auth flow (sign-up, sign-in, protected page, sign-out) over HTTP. Run it against the dev server or the production preview after dependency upgrades:
+`src/lib/supabase.ts` tworzy klienta Supabase SSR z sesją opartą na cookies. `src/middleware.ts` działa przy każdym żądaniu: pobiera użytkownika i zapisuje go w `context.locals.user`. Lista chronionych tras to `PROTECTED_ROUTES = ["/dashboard"]`; dopasowanie odbywa się przez `startsWith`, a niezalogowany użytkownik jest przekierowywany do `/auth/signin`.
+
+Projekt nie ma tabel ani migracji produktowych — wykorzystywana jest wyłącznie wbudowana tabela `auth.users`.
+
+## Testy i weryfikacja
+
+Repozytorium nie zawiera testów jednostkowych, integracyjnych ani e2e i nie ma skonfigurowanego runnera testów.
+
+`npm run smoke` uruchamia `scripts/smoke.mjs` — skrypt Node bez zależności, który wykonuje żądania HTTP do działającego serwera. Domyślnie używa `BASE_URL=http://localhost:4321`. Kroki: strona główna, przekierowanie `/dashboard`, rejestracja, odrzucenie błędnego hasła, logowanie, `/dashboard` dla zalogowanego użytkownika, wylogowanie i ponowne przekierowanie `/dashboard`. Skrypt kończy się kodem 1, jeśli którykolwiek krok się nie powiedzie.
 
 ```bash
-npm run dev            # or: npm run build && npm run preview
+npm run dev
 BASE_URL=http://localhost:4321 npm run smoke
 ```
 
-It needs a reachable Supabase instance (local or cloud) with email confirmation disabled.
+Smoke test wymaga osiągalnego Supabase z wyłączonym potwierdzaniem e-maila. Sprawdza wyłącznie przepływ uwierzytelniania i podstawowe trasy — nie zastępuje testów produktu (klienci, auta, usługi, AI, speech-to-text).
 
-> **Note:** this script exists primarily to guard the development of the starter itself — it is a fast sanity check that dependency upgrades did not break the build, the Cloudflare adapter or the Supabase auth flow. It is **not** a substitute for a real test suite. Once you build your own product on top of this starter, add proper tests (unit, integration, end-to-end) suited to your application.
+Dodatkowa weryfikacja: `npm run lint`, `npm run build` oraz `npx astro check`. Pre-commit hook (`husky` + `lint-staged`) uruchamia `eslint --fix` dla `*.{ts,tsx,astro}` i `prettier --write` dla `*.{json,css,md}`.
 
-## CI
+## CI i wdrożenie
 
-GitHub Actions runs two jobs on every push and PR to `master`:
+Workflow `.github/workflows/ci.yml` jest wyzwalany przy pushu i pull requeście do gałęzi `master`, ale repozytorium używa gałęzi `main`. W obecnej postaci workflow nie uruchomi się dla pushów ani PR-ów do `main` — wymaga to zmiany filtra gałęzi w workflow.
 
-- **ci** — lint, `astro check` and build. Configure `SUPABASE_URL` and `SUPABASE_KEY` as repository secrets for the build step.
-- **smoke** — starts a local Supabase via the Supabase CLI, builds, serves the production preview on the Cloudflare runtime and runs `npm run smoke` against it. No secrets required.
+Joby:
 
-## License
+- `ci`: `npm ci`, `npx astro sync`, `npm run lint`, `npx astro check` i `npm run build` z sekretami `SUPABASE_URL` i `SUPABASE_KEY`.
+- `smoke`: uruchamia lokalny Supabase przez Supabase CLI, zapisuje `API_URL` i `ANON_KEY` do `.env` i `.dev.vars`, buduje aplikację, uruchamia `npm run preview` na porcie 4321 i wykonuje `npm run smoke`.
 
-MIT
+Workflow nie zawiera joba wdrożeniowego; automatyczny deploy nie jest skonfigurowany.
+
+Wdrożenie odbywa się ręcznie na Cloudflare Workers:
+
+```bash
+npm run build
+npx wrangler deploy
+```
+
+`wrangler.jsonc` wskazuje wpis `@astrojs/cloudflare/entrypoints/server`, katalog assetów `./dist`, flagę `nodejs_compat` i nazwę Workera `10x-astro-starter`. Wymagane jest konto Cloudflare i autoryzacja Wranglera. `SUPABASE_URL` i `SUPABASE_KEY` ustaw jako sekrety Workera w panelu Cloudflare lub przez `npx wrangler secret put SUPABASE_URL` i `npx wrangler secret put SUPABASE_KEY`.
+
+## Zbudowane na 10x Astro Starter
+
+Projekt powstał na bazie [10x Astro Starter](https://github.com/przeprogramowani/10x-astro-starter). To szkielet aplikacji — dostarcza konfigurację Astro, React, TypeScript, Supabase Auth, Cloudflare, narzędzia jakości kodu i smoke test auth. Nie opisuje funkcji Warsztatexu.
+
+## Licencja
+
+MIT, zgodnie z deklaracją w README 10x Astro Starter. Repozytorium nie zawiera pliku `LICENSE`.
