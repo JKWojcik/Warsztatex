@@ -204,7 +204,7 @@ Dodatkowa weryfikacja: `npm run lint`, `npm run build` oraz `npx astro check`. P
 
 ## CI i wdrożenie
 
-Workflow `.github/workflows/ci.yml` jest wyzwalany przy pushu i pull requeście do gałęzi `master`, ale repozytorium używa gałęzi `main`. W obecnej postaci workflow nie uruchomi się dla pushów ani PR-ów do `main` — wymaga to zmiany filtra gałęzi w workflow.
+Workflow `.github/workflows/ci.yml` jest wyzwalany przy pushu i pull requeście do gałęzi `master` — gałęzi głównej repozytorium.
 
 Joby:
 
@@ -228,4 +228,4 @@ Projekt powstał na bazie [10x Astro Starter](https://github.com/przeprogramowan
 
 ## Licencja
 
-MIT, zgodnie z deklaracją w README 10x Astro Starter. Repozytorium nie zawiera pliku `LICENSE`.
+MIT — pełny tekst w pliku [LICENSE](LICENSE).
