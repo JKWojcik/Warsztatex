@@ -210,17 +210,18 @@ Joby:
 
 - `ci`: `npm ci`, `npx astro sync`, `npm run lint`, `npx astro check` i `npm run build` z sekretami `SUPABASE_URL` i `SUPABASE_KEY`.
 - `smoke`: uruchamia lokalny Supabase przez Supabase CLI, zapisuje `API_URL` i `ANON_KEY` do `.env` i `.dev.vars`, buduje aplikację, uruchamia `npm run preview` na porcie 4321 i wykonuje `npm run smoke`.
+- `deploy`: działa tylko dla pushu do `master`, po zielonych `ci` i `smoke`. Buduje aplikację i wdraża ją na Cloudflare Workers przez `npx wrangler deploy --secrets-file`, przekazując `SUPABASE_URL` i `SUPABASE_KEY` jako sekrety Workera w tej samej wersji. Gdy ustawiona jest zmienna repozytorium `PRODUCTION_URL`, po wdrożeniu uruchamia smoke test na produkcji.
 
-Workflow nie zawiera joba wdrożeniowego; automatyczny deploy nie jest skonfigurowany.
+Wymagane sekrety GitHub Actions: `CLOUDFLARE_API_TOKEN` (Workers Scripts:Edit dla jednego konta), `CLOUDFLARE_ACCOUNT_ID`, `SUPABASE_URL`, `SUPABASE_KEY`. Zmienna repozytorium `PRODUCTION_URL` (np. `https://warsztatex.<subdomain>.workers.dev`) włącza produkcyjny smoke w CI. Worker nazywa się `warsztatex` (`wrangler.jsonc`).
 
-Wdrożenie odbywa się ręcznie na Cloudflare Workers:
+Wdrożenie awaryjne z lokalnej maszyny:
 
 ```bash
 npm run build
 npx wrangler deploy
 ```
 
-`wrangler.jsonc` wskazuje wpis `@astrojs/cloudflare/entrypoints/server`, katalog assetów `./dist`, flagę `nodejs_compat` i nazwę Workera `10x-astro-starter`. Wymagane jest konto Cloudflare i autoryzacja Wranglera. `SUPABASE_URL` i `SUPABASE_KEY` ustaw jako sekrety Workera w panelu Cloudflare lub przez `npx wrangler secret put SUPABASE_URL` i `npx wrangler secret put SUPABASE_KEY`.
+`wrangler.jsonc` wskazuje wpis `@astrojs/cloudflare/entrypoints/server`, katalog assetów `./dist`, flagę `nodejs_compat` i nazwę Workera `warsztatex`. Wymagane jest konto Cloudflare i autoryzacja Wranglera. Sekrety runtime Workera ustawiane są przez `--secrets-file` w CI; ręcznie można je ustawić przez `npx wrangler secret put SUPABASE_URL` i `npx wrangler secret put SUPABASE_KEY`.
 
 ## Zbudowane na 10x Astro Starter
 
