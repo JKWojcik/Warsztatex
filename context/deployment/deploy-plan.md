@@ -15,7 +15,8 @@
 2. **Pierwszy deploy wykonuje CI.** Merge PR-a do `master` jest bramką zgody człowieka na pierwszy deploy produkcyjny. Nie uruchamiamy ręcznego `wrangler deploy` na produkcję przed merge.
 3. **Sekrety runtime Workera są ustawiane atomowo w deployu** przez `wrangler deploy --secrets-file` (funkcja dostępna w Wranglerze 4.156.0, merged 2026-03-13). Nie ma osobnego, ręcznego kroku `wrangler secret put` i nie ma wersji Workera bez sekretów.
 4. **Smoke produkcyjny w CI** uruchamia się, gdy w repo ustawiona jest zmienna `PRODUCTION_URL`. Pierwszy przebieg po merge może jej nie mieć — wtedy wykonujemy smoke ręcznie, ustawiamy zmienną i re-runujemy job `deploy`.
-5. **Poza zakresem pierwszego wdrożenia:** własna domena, Workers Paid, keep-alive Supabase, migracje/tabele produktowe, migracja adaptera do v15 / CLI `cf`, preview deployments z Cloudflare Access.
+5. **Poza zakresem pierwszego wdrożenia:** własna domena, płatne plany (Workers Paid, Supabase Pro), keep-alive Supabase, migracje/tabele produktowe, migracja adaptera do v15 / CLI `cf`, preview deployments z Cloudflare Access.
+6. **Koszt: wyłącznie plany darmowe.** Decyzja właściciela: Cloudflare Workers Free i Supabase Free. Nie aktywujemy Workers Paid ani Supabase Pro; żadna część wdrożenia ani CI nie wykonuje operacji billingowych.
 
 ## 2. Stan obecny (fakty z repo)
 
@@ -150,7 +151,7 @@ Wymagania: nie używaj `wrangler pages deploy` ani poleceń z adaptera v15/CLI `
 5. Supabase → Authentication → URL Configuration: ustaw `Site URL` na URL Workera; dodaj do Additional Redirect URLs URL produkcyjny oraz `http://localhost:4321`.
 6. Ustaw zmienną repo `PRODUCTION_URL` na URL Workera, następnie z Actions → CI → ostatni run → **Re-run all jobs**; potwierdź, że krok `Smoke production` przechodzi automatycznie.
 7. Wykonaj ręczny smoke i przeglądarkowy test auth (sekcja 6).
-8. Bramki po wdrożeniu (nie blokują merge): włącz Workers Paid przed realnym użytkownikiem; zaplanuj keep-alive Supabase Free (pauza po 7 dniach bezczynności) albo Pro; własna domena osobno.
+8. Bramki po wdrożeniu (nie blokują merge, bez płatnych planów): pozostań na Cloudflare Workers Free i Supabase Free. Monitoruj CPU/1102 w Workers Logs, ograniczaj ruch botów i utrzymuj lekkie middleware; dla Supabase uruchom codzienny keep-alive (np. darmowy scheduled workflow) zamiast Pro. Własna domena osobno.
 
 ## 6. Weryfikacja i kryteria akceptacji
 
@@ -187,16 +188,16 @@ Po merge:
 | Brak/rozjazd sekretów `SUPABASE_*` | Aplikacja bez auth lub smoke FAIL | Walidacja przed buildem; sekrety ustawiane atomowo z kodem |
 | Potwierdzanie e-mail włączone w Supabase | Smoke produkcyjny FAIL na logowaniu | Wyłączyć Confirm email przed merge |
 | Utrata `Set-Cookie` przy redirectach (rejestr ryzyk `infrastructure.md`) | Losowe wylogowania | Smoke pokrywa sign-up → sign-in → dashboard → sign-out; przy FAIL wrócić do wzorca „zbuduj odpowiedź przed `getUser()`” |
-| Limit 10 ms CPU na Free → error 1102 | 500 dla użytkownika | Workers Paid przed realnym użytkownikiem; obserwacja logów; lekkie middleware |
-| Supabase Free pauzuje po 7 dniach bezczynności | 500 i wrażenie awarii | Dzienny keep-alive albo Pro przed przekazaniem właścicielowi |
+| Limit 10 ms CPU na Free → error 1102 | 500 dla użytkownika | Pozostajemy na Free: obserwacja Workers Logs, prerender statycznych tras, lekkie middleware, ograniczanie botów; akceptacja ryzyka 1102 |
+| Supabase Free pauzuje po 7 dniach bezczynności | 500 i wrażenie awarii | Codzienny keep-alive (np. scheduled workflow) przed przekazaniem właścicielowi; bez Supabase Pro |
 | Smoke produkcyjny tworzy użytkowników `smoke-*@example.com` | Śmieciowe konta w Supabase | Akceptowane dla MVP; ewentualne okresowe czyszczenie |
 | Zmiana zachowania `--secrets-file` przy przyszłej aktualizacji Wranglera | Deploy może przestać działać | Wersja 4.156.0 jest pinowana w lockfile; aktualizacje tylko świadome |
 
 ## 9. Poza zakresem
 
 - Własna domena i DNS (wymaga osobnej zgody człowieka).
-- Aktywacja Workers Paid (bramka przed pierwszym realnym użytkownikiem).
-- Supabase Pro / automatyczny keep-alive.
+- Aktywacja Workers Paid lub Supabase Pro — wykluczona decyzją właściciela; projekt pozostaje na planach darmowych.
+- Automatyczny keep-alive Supabase — do dodania później jako darmowy scheduled workflow; bez płatnego planu.
 - Tabele, migracje i RLS produktu (klienci, auta, usługi).
 - AI, speech-to-text, integracje zewnętrzne.
 - Preview deployments, Cloudflare Access, GitHub Environment z required reviewers.
