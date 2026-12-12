@@ -1,6 +1,6 @@
 ---
 project: Warsztatex
-version: 1
+version: 3
 status: draft
 created: 2026-12-07
 context_type: greenfield
@@ -102,6 +102,8 @@ Do tej pory odnalezienie informacji w historii pojazdu było drogie — trzeba b
 - Odpowiedź na pytanie o historię pojazdu pojawia się w ≤ 10 s dla typowego zapytania.
 - Zapisana historia usług pozostaje dostępna bezterminowo, dopóki konto istnieje.
 - Typowe polskie zdanie wypowiedziane zamiast wpisanego pytania jest rozpoznawane poprawnie w ≥ 9/10 prób.
+- Cały interfejs aplikacji, komunikaty błędów i stany są w języku polskim.
+- Odpowiedzi AI są w języku pytania (domyślnie polskim).
 
 ## Business Logic
 
@@ -116,6 +118,7 @@ Użytkownik napotyka tę regułę w głównej pętli MVP: po zapisaniu co najmni
 - **Model:** płaski — jedno konto = jeden właściciel warsztatu. Brak ról i brak współdzielenia danych między kontami.
 - **Logowanie:** e-mail + hasło.
 - **Rejestracja:** samodzielna — właściciel warsztatu zakłada konto w aplikacji.
+- **Stan zalogowania:** zalogowany właściciel nie widzi akcji logowania ani rejestracji; wejście na ekran logowania lub rejestracji przekierowuje go do panelu.
 - **Izolacja danych:** konto widzi wyłącznie własne dane; brak dostępu między kontami.
 
 ## Non-Goals
