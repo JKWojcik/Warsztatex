@@ -8,18 +8,19 @@ Aplikacja webowa dla właściciela warsztatu samochodowego. Zapisuje historię u
 
 - Astro 7 w trybie SSR (`output: "server"`) z React 19 i TypeScript.
 - Supabase Auth: rejestracja, logowanie, wylogowanie oraz ochrona `/dashboard` przez middleware.
+- Fundament warstwy danych: migracja bazowa ze schematem `private`, kanoniczny szablon tabeli właścicielskiej w `supabase/migrations/README.md` i typowany klient Supabase (`src/lib/database.types.ts` generowany przez `npm run db:types`).
+- Izolacja danych per konto: RLS z czterema politykami na tabelę oraz testy pgTAP (`supabase/tests/database/`) uruchamiane przez `npm run db:test`.
 - Adapter Cloudflare Workers (`@astrojs/cloudflare`) i konfiguracja Wrangler.
 - ESLint, Prettier oraz husky + lint-staged.
 - Smoke test przepływu uwierzytelniania (`scripts/smoke.mjs`).
 
 ### Planowane (MVP, jeszcze niezaimplementowane)
 
-- Model danych i CRUD klientów, aut oraz usług z datą wykonania.
-- Izolacja danych poszczególnych kont warsztatów (migracje i RLS).
+- Model danych i CRUD klientów, aut oraz usług z datą wykonania — tabele produktowe w `public` powstaną według szablonu z `supabase/migrations/README.md`.
 - Wyszukiwanie AI po polsku z odpowiedzią wskazującą zapisane usługi.
 - Speech-to-text dla języka polskiego.
 
-Strona główna i `/dashboard` to widoki startowe startera (nagłówek „10x Astro Starter”). Nie ma jeszcze interfejsu produktu. W `supabase/` znajduje się tylko `config.toml` — brak migracji i tabel produktowych. Zależności do integracji AI i speech-to-text nie są dodane do `package.json`.
+Strona główna i `/dashboard` to widoki startowe startera (nagłówek „10x Astro Starter”). Nie ma jeszcze interfejsu produktu. W `supabase/` znajdują się `config.toml`, migracja bazowa i szablon w `migrations/`, testy pgTAP w `tests/database/` oraz pusty `seed.sql`; nie ma natomiast tabel produktowych. Zależności do integracji AI i speech-to-text nie są dodane do `package.json`.
 
 ## Zakres MVP
 
@@ -62,7 +63,7 @@ Komponenty UI korzystają z `@radix-ui/react-slot`, `class-variance-authority`, 
 ## Wymagania wstępne
 
 - Node.js w wersji z `.nvmrc` (`26.13.0`) oraz npm.
-- Docker — opcjonalnie, do uruchomienia lokalnego Supabase.
+- Docker — wymagany do lokalnego Supabase oraz `npm run db:reset`, `npm run db:test` i `npm run db:types`; opcjonalny tylko przy pracy z chmurowym Supabase.
 - Konto Supabase — dla wariantu chmurowego.
 - Konto Cloudflare — do wdrożenia.
 
@@ -94,7 +95,10 @@ Konfiguracja lokalna jest już w repozytorium (`supabase/config.toml`), więc ni
 ```bash
 npx supabase start
 npx supabase status
+npm run db:reset
 ```
+
+`npm run db:reset` odtwarza bazę z migracji i `supabase/seed.sql`. Testy pgTAP i regenerację typów opisuje sekcja [Testy i weryfikacja](#testy-i-weryfikacja).
 
 Pierwsze uruchomienie pobiera obrazy Docker. `supabase status` wypisuje adres API i klucz anon; użyj ich w `.env` i `.dev.vars`:
 
@@ -140,12 +144,15 @@ Aplikacja działa pod `http://localhost:4321`. Jeśli `SUPABASE_URL` lub `SUPABA
 | `npm run lint:fix` | ESLint z automatycznym poprawianiem                                |
 | `npm run format`   | Prettier (`prettier-plugin-astro` i `prettier-plugin-tailwindcss`) |
 | `npm run smoke`    | Smoke test auth przez HTTP (`scripts/smoke.mjs`)                   |
+| `npm run db:reset` | Reset lokalnej bazy: migracje i `supabase/seed.sql` od zera        |
+| `npm run db:test`  | Testy pgTAP izolacji danych i guardu RLS                           |
+| `npm run db:types` | Regeneracja `src/lib/database.types.ts` z lokalnego schematu       |
 
 ## Struktura projektu
 
 ```md
 .
-├── .github/workflows/ci.yml # CI: lint, astro check, build, smoke
+├── .github/workflows/ci.yml # CI: lint, astro check, build, testy DB, smoke
 ├── .husky/pre-commit # npx lint-staged
 ├── public/ # favicon, template.png, .assetsignore
 ├── scripts/smoke.mjs # smoke test przepływu auth
@@ -154,7 +161,7 @@ Aplikacja działa pod `http://localhost:4321`. Jeśli `SUPABASE_URL` lub `SUPABA
 │ │ ├── auth/ # formularze logowania i rejestracji (React)
 │ │ └── ui/ # komponenty UI (button, LibBadge)
 │ ├── layouts/Layout.astro
-│ ├── lib/ # supabase.ts, config-status.ts, utils.ts
+│ ├── lib/ # supabase.ts, database.types.ts (generowany), config-status.ts, utils.ts
 │ ├── middleware.ts # sesja użytkownika i ochrona tras
 │ ├── pages/
 │ │ ├── api/auth/ # signin.ts, signup.ts, signout.ts
@@ -163,7 +170,11 @@ Aplikacja działa pod `http://localhost:4321`. Jeśli `SUPABASE_URL` lub `SUPABA
 │ │ └── index.astro
 │ ├── styles/global.css
 │ └── env.d.ts
-├── supabase/config.toml # konfiguracja lokalnego Supabase; brak migracji
+├── supabase/
+│ ├── config.toml # konfiguracja lokalnego Supabase
+│ ├── migrations/ # migracje schematu i README ze szablonem tabeli
+│ ├── seed.sql # dane startowe resetu (obecnie pusty)
+│ └── tests/database/ # testy pgTAP izolacji i guardu RLS
 ├── astro.config.mjs
 ├── wrangler.jsonc
 ├── .env.example
@@ -185,11 +196,27 @@ Aplikacja działa pod `http://localhost:4321`. Jeśli `SUPABASE_URL` lub `SUPABA
 
 `src/lib/supabase.ts` tworzy klienta Supabase SSR z sesją opartą na cookies. `src/middleware.ts` działa przy każdym żądaniu: pobiera użytkownika i zapisuje go w `context.locals.user`. Lista chronionych tras to `PROTECTED_ROUTES = ["/dashboard"]`; dopasowanie odbywa się przez `startsWith`, a niezalogowany użytkownik jest przekierowywany do `/auth/signin`.
 
-Projekt nie ma tabel ani migracji produktowych — wykorzystywana jest wyłącznie wbudowana tabela `auth.users`.
+Projekt nie ma jeszcze tabel produktowych — `public` pozostaje pusty, a aplikacja korzysta wyłącznie z wbudowanej tabeli `auth.users`. Istnieje migracja bazowa tworząca schemat `private`; nowe tabele powstaną według szablonu z `supabase/migrations/README.md`.
 
 ## Testy i weryfikacja
 
-Repozytorium nie zawiera testów jednostkowych, integracyjnych ani e2e i nie ma skonfigurowanego runnera testów.
+Repozytorium nie ma JS-owego runnera testów — warstwę danych pokrywają testy pgTAP uruchamiane przez Supabase CLI. Testów jednostkowych, integracyjnych ani e2e aplikacji jeszcze nie ma.
+
+### Testy bazy danych (pgTAP)
+
+Testy wymagają Dockera i uruchomionego lokalnego stacku (`npx supabase start`). Po każdej zmianie schematu uruchom po kolei:
+
+```bash
+npm run db:reset   # aplikuje wszystkie migracje i supabase/seed.sql od zera
+npm run db:test    # uruchamia testy pgTAP z supabase/tests/database
+npm run db:types   # regeneruje src/lib/database.types.ts z lokalnego schematu
+```
+
+Kolejność jest istotna: testy i typy muszą powstać na bazie odtworzonej wyłącznie z migracji, a nie na ręcznych zmianach w lokalnej bazie. `db:reset` czyści i odtwarza lokalną bazę; pliki `supabase/tests/database/owner_isolation_test.sql` i `rls_guard_test.sql` tworzą fixture w transakcji i rollbackują je, więc nie zostawiają danych. Test izolacji dowodzi, że konto A nie widzi ani nie modyfikuje danych konta B, a guard pilnuje, że każda tabela w `public` ma włączony RLS i politykę. CLI wypisuje wynik `pg_prove`; sukces kończy się `Result: PASS`.
+
+Pliku `src/lib/database.types.ts` nie edytuj ręcznie — jest generowany przez `npm run db:types` i wykluczony z ESLint oraz Prettier. Zasady migracji i szablon nowej tabeli opisuje `supabase/migrations/README.md`.
+
+### Smoke test uwierzytelniania
 
 `npm run smoke` uruchamia `scripts/smoke.mjs` — skrypt Node bez zależności, który wykonuje żądania HTTP do działającego serwera. Domyślnie używa `BASE_URL=http://localhost:4321`. Kroki: strona główna, przekierowanie `/dashboard`, rejestracja, odrzucenie błędnego hasła, logowanie, `/dashboard` dla zalogowanego użytkownika, wylogowanie i ponowne przekierowanie `/dashboard`. Skrypt kończy się kodem 1, jeśli którykolwiek krok się nie powiedzie.
 
@@ -209,10 +236,21 @@ Workflow `.github/workflows/ci.yml` jest wyzwalany przy pushu i pull requeście 
 Joby:
 
 - `ci`: `npm ci`, `npx astro sync`, `npm run lint`, `npx astro check` i `npm run build` z sekretami `SUPABASE_URL` i `SUPABASE_KEY`.
-- `smoke`: uruchamia lokalny Supabase przez Supabase CLI, zapisuje `API_URL` i `ANON_KEY` do `.env` i `.dev.vars`, buduje aplikację, uruchamia `npm run preview` na porcie 4321 i wykonuje `npm run smoke`.
+- `smoke`: uruchamia lokalny Supabase przez CLI z `devDependencies` (`npx supabase start`), zapisuje `API_URL` i `ANON_KEY` do `.env` i `.dev.vars`, resetuje bazę (`npx supabase db reset --yes`), uruchamia testy pgTAP (`npm run db:test`), sprawdza świeżość typów (`npm run db:types` i `git diff --exit-code -- src/lib/database.types.ts`), buduje aplikację, uruchamia `npm run preview` na porcie 4321 i wykonuje `npm run smoke`.
 - `deploy`: działa tylko dla pushu do `master`, po zielonych `ci` i `smoke`. Buduje aplikację i wdraża ją na Cloudflare Workers przez `npx wrangler deploy --secrets-file`, przekazując `SUPABASE_URL` i `SUPABASE_KEY` jako sekrety Workera w tej samej wersji. Gdy ustawiona jest zmienna repozytorium `PRODUCTION_URL`, po wdrożeniu uruchamia smoke test na produkcji.
 
 Wymagane sekrety GitHub Actions: `CLOUDFLARE_API_TOKEN` (Workers Scripts:Edit dla jednego konta), `CLOUDFLARE_ACCOUNT_ID`, `SUPABASE_URL`, `SUPABASE_KEY`. Zmienna repozytorium `PRODUCTION_URL` (np. `https://warsztatex.<subdomain>.workers.dev`) włącza produkcyjny smoke w CI. Worker nazywa się `warsztatex` (`wrangler.jsonc`). Projekt działa na planach darmowych Cloudflare Workers i Supabase — wdrożenie nie wymaga płatnych planów.
+
+### Migracje produkcyjne
+
+Migracje nie są aplikowane na produkcję automatycznie i nie wymagają nowych sekretów GitHub Actions. Po zielonym CI i przejrzeniu migracji wykonaj ręcznie:
+
+```bash
+npx supabase link --project-ref <project-ref>
+npx supabase db push
+```
+
+`supabase db reset` działa wyłącznie lokalnie — nigdy nie kieruj go na projekt zdalny. `db push` uruchamia wszystkie nieaplikowane migracje po kolei i nie cofa zmian, dlatego błąd w migracji naprawia się nową, korygującą migracją. Szczegóły wzorca i nazewnictwa opisuje `supabase/migrations/README.md`.
 
 Wdrożenie awaryjne z lokalnej maszyny:
 

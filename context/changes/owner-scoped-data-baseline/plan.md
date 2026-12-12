@@ -396,22 +396,22 @@ Ta faza sprawia, że wzorzec jest egzekwowany przez CI i opisany dla człowieka 
 
 #### Automated
 
-- [x] 3.1 `db:types` generuje plik, a drugie uruchomienie nie zostawia diffu
-- [x] 3.2 Lint przechodzi z wyłączonym generowanym plikiem
-- [x] 3.3 Typecheck przechodzi z typowanym klientem
-- [x] 3.4 Build produkcyjny przechodzi
+- [x] 3.1 `db:types` generuje plik, a drugie uruchomienie nie zostawia diffu — 7ab5f00
+- [x] 3.2 Lint przechodzi z wyłączonym generowanym plikiem — 7ab5f00
+- [x] 3.3 Typecheck przechodzi z typowanym klientem — 7ab5f00
+- [x] 3.4 Build produkcyjny przechodzi — 7ab5f00
 
 #### Manual
 
-- [x] 3.5 `npm run format` nie modyfikuje generowanego pliku typów
-- [x] 3.6 Logowanie, `/dashboard` i wylogowanie nadal działają
+- [x] 3.5 `npm run format` nie modyfikuje generowanego pliku typów — 7ab5f00
+- [x] 3.6 Logowanie, `/dashboard` i wylogowanie nadal działają — 7ab5f00
 
 ### Phase 4: CI i dokumentacja operacyjna
 
 #### Automated
 
-- [ ] 4.1 `lint`, `astro check` i `build` przechodzą lokalnie
-- [ ] 4.2 `db:reset`, `db:test` i `db:types` przechodzą lokalnie bez diffu typów
+- [x] 4.1 `lint`, `astro check` i `build` przechodzą lokalnie
+- [x] 4.2 `db:reset`, `db:test` i `db:types` przechodzą lokalnie bez diffu typów
 - [ ] 4.3 Najnowszy run CI na `master` jest zielony
 
 #### Manual
