@@ -410,11 +410,11 @@ Ta faza sprawia, że wzorzec jest egzekwowany przez CI i opisany dla człowieka 
 
 #### Automated
 
-- [x] 4.1 `lint`, `astro check` i `build` przechodzą lokalnie
-- [x] 4.2 `db:reset`, `db:test` i `db:types` przechodzą lokalnie bez diffu typów
-- [ ] 4.3 Najnowszy run CI na `master` jest zielony
+- [x] 4.1 `lint`, `astro check` i `build` przechodzą lokalnie — 339912d
+- [x] 4.2 `db:reset`, `db:test` i `db:types` przechodzą lokalnie bez diffu typów — 339912d
+- [x] 4.3 Najnowszy run CI na `master` jest zielony — 339912d
 
 #### Manual
 
-- [ ] 4.4 Log CI pokazuje reset/testy/kontrolę typów, brak nowych sekretów i niezmieniony deploy
-- [ ] 4.5 README i AGENTS.md poprawnie opisują workflow lokalny i ręczną migrację produkcyjną
+- [x] 4.4 Log CI pokazuje reset/testy/kontrolę typów, brak nowych sekretów i niezmieniony deploy — 339912d
+- [x] 4.5 README i AGENTS.md poprawnie opisują workflow lokalny i ręczną migrację produkcyjną — 339912d
