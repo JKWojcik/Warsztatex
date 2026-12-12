@@ -1,7 +1,7 @@
 ---
 import Layout from "@/layouts/Layout.astro";
 
-const isAutoConfirmed = import.meta.env.DEV;
+const isAutoConfirmed = Astro.url.searchParams.get("confirmed") === "1";
 
 const content = isAutoConfirmed
   ? {
