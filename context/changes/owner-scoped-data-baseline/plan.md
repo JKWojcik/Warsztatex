@@ -370,27 +370,27 @@ Ta faza sprawia, że wzorzec jest egzekwowany przez CI i opisany dla człowieka 
 
 #### Automated
 
-- [x] 1.1 Reset bazy aplikuje migrację bazową i pusty seed bez błędów
-- [x] 1.2 Lint przechodzi
-- [x] 1.3 Typecheck przechodzi
+- [x] 1.1 Reset bazy aplikuje migrację bazową i pusty seed bez błędów — 4384fbd
+- [x] 1.2 Lint przechodzi — 4384fbd
+- [x] 1.3 Typecheck przechodzi — 4384fbd
 
 #### Manual
 
-- [x] 1.4 Szablon w `supabase/migrations/README.md` zawiera wszystkie wymagane elementy wzorca
-- [x] 1.5 Migracja bazowa i `seed.sql` istnieją, a reset nie tworzy tabel produktowych
+- [x] 1.4 Szablon w `supabase/migrations/README.md` zawiera wszystkie wymagane elementy wzorca — 4384fbd
+- [x] 1.5 Migracja bazowa i `seed.sql` istnieją, a reset nie tworzy tabel produktowych — 4384fbd
 
 ### Phase 2: Testy izolacji i guard RLS
 
 #### Automated
 
-- [ ] 2.1 `db:reset` i `db:test` przechodzą z dwoma plikami testowymi
-- [ ] 2.2 Test izolacji potwierdza SELECT/INSERT/UPDATE/DELETE, domyślne `user_id` i kaskadę
-- [ ] 2.3 Meta-test potwierdza zero naruszeń i wykrywa tabelę-probe bez RLS
-- [ ] 2.4 Drugie uruchomienie `db:test` bez resetu przechodzi
+- [x] 2.1 `db:reset` i `db:test` przechodzą z dwoma plikami testowymi
+- [x] 2.2 Test izolacji potwierdza SELECT/INSERT/UPDATE/DELETE, domyślne `user_id` i kaskadę
+- [x] 2.3 Meta-test potwierdza zero naruszeń i wykrywa tabelę-probe bez RLS
+- [x] 2.4 Drugie uruchomienie `db:test` bez resetu przechodzi
 
 #### Manual
 
-- [ ] 2.5 Wyjście `pg_prove` kończy się `Result: PASS`, a testy są transakcyjne
+- [x] 2.5 Wyjście `pg_prove` kończy się `Result: PASS`, a testy są transakcyjne
 
 ### Phase 3: Typy TypeScript z bazy
 
