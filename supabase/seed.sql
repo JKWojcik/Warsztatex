@@ -1,0 +1,2 @@
+-- F-01 nie dodaje danych seed. Testy pgTAP budują własne fixture
+-- i rollbackują je w transakcjach, więc lokalna baza pozostaje pusta.
