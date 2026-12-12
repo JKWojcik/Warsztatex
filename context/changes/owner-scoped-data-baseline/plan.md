@@ -383,28 +383,28 @@ Ta faza sprawia, że wzorzec jest egzekwowany przez CI i opisany dla człowieka 
 
 #### Automated
 
-- [x] 2.1 `db:reset` i `db:test` przechodzą z dwoma plikami testowymi
-- [x] 2.2 Test izolacji potwierdza SELECT/INSERT/UPDATE/DELETE, domyślne `user_id` i kaskadę
-- [x] 2.3 Meta-test potwierdza zero naruszeń i wykrywa tabelę-probe bez RLS
-- [x] 2.4 Drugie uruchomienie `db:test` bez resetu przechodzi
+- [x] 2.1 `db:reset` i `db:test` przechodzą z dwoma plikami testowymi — 57cd4ab
+- [x] 2.2 Test izolacji potwierdza SELECT/INSERT/UPDATE/DELETE, domyślne `user_id` i kaskadę — 57cd4ab
+- [x] 2.3 Meta-test potwierdza zero naruszeń i wykrywa tabelę-probe bez RLS — 57cd4ab
+- [x] 2.4 Drugie uruchomienie `db:test` bez resetu przechodzi — 57cd4ab
 
 #### Manual
 
-- [x] 2.5 Wyjście `pg_prove` kończy się `Result: PASS`, a testy są transakcyjne
+- [x] 2.5 Wyjście `pg_prove` kończy się `Result: PASS`, a testy są transakcyjne — 57cd4ab
 
 ### Phase 3: Typy TypeScript z bazy
 
 #### Automated
 
-- [ ] 3.1 `db:types` generuje plik, a drugie uruchomienie nie zostawia diffu
-- [ ] 3.2 Lint przechodzi z wyłączonym generowanym plikiem
-- [ ] 3.3 Typecheck przechodzi z typowanym klientem
-- [ ] 3.4 Build produkcyjny przechodzi
+- [x] 3.1 `db:types` generuje plik, a drugie uruchomienie nie zostawia diffu
+- [x] 3.2 Lint przechodzi z wyłączonym generowanym plikiem
+- [x] 3.3 Typecheck przechodzi z typowanym klientem
+- [x] 3.4 Build produkcyjny przechodzi
 
 #### Manual
 
-- [ ] 3.5 `npm run format` nie modyfikuje generowanego pliku typów
-- [ ] 3.6 Logowanie, `/dashboard` i wylogowanie nadal działają
+- [x] 3.5 `npm run format` nie modyfikuje generowanego pliku typów
+- [x] 3.6 Logowanie, `/dashboard` i wylogowanie nadal działają
 
 ### Phase 4: CI i dokumentacja operacyjna
 
