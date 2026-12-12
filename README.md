@@ -212,7 +212,7 @@ Joby:
 - `smoke`: uruchamia lokalny Supabase przez Supabase CLI, zapisuje `API_URL` i `ANON_KEY` do `.env` i `.dev.vars`, buduje aplikację, uruchamia `npm run preview` na porcie 4321 i wykonuje `npm run smoke`.
 - `deploy`: działa tylko dla pushu do `master`, po zielonych `ci` i `smoke`. Buduje aplikację i wdraża ją na Cloudflare Workers przez `npx wrangler deploy --secrets-file`, przekazując `SUPABASE_URL` i `SUPABASE_KEY` jako sekrety Workera w tej samej wersji. Gdy ustawiona jest zmienna repozytorium `PRODUCTION_URL`, po wdrożeniu uruchamia smoke test na produkcji.
 
-Wymagane sekrety GitHub Actions: `CLOUDFLARE_API_TOKEN` (Workers Scripts:Edit dla jednego konta), `CLOUDFLARE_ACCOUNT_ID`, `SUPABASE_URL`, `SUPABASE_KEY`. Zmienna repozytorium `PRODUCTION_URL` (np. `https://warsztatex.<subdomain>.workers.dev`) włącza produkcyjny smoke w CI. Worker nazywa się `warsztatex` (`wrangler.jsonc`).
+Wymagane sekrety GitHub Actions: `CLOUDFLARE_API_TOKEN` (Workers Scripts:Edit dla jednego konta), `CLOUDFLARE_ACCOUNT_ID`, `SUPABASE_URL`, `SUPABASE_KEY`. Zmienna repozytorium `PRODUCTION_URL` (np. `https://warsztatex.<subdomain>.workers.dev`) włącza produkcyjny smoke w CI. Worker nazywa się `warsztatex` (`wrangler.jsonc`). Projekt działa na planach darmowych Cloudflare Workers i Supabase — wdrożenie nie wymaga płatnych planów.
 
 Wdrożenie awaryjne z lokalnej maszyny:
 

@@ -10,6 +10,8 @@ tech_stack:
   runtime: Cloudflare Workers (workerd)
 ---
 
+> **Decyzja właściciela (2026-12-12):** projekt pozostaje w 100% na planach darmowych — Cloudflare Workers Free i Supabase Free. Nie aktywujemy Workers Paid ani Supabase Pro. Rekomendacje „Paid/Pro” w tym dokumencie są materiałem badawczym, nie zaplanowanymi krokami.
+
 ## Recommendation
 
 **Deploy on Cloudflare Workers.**
@@ -89,16 +91,16 @@ Najprostsza alternatywa managed Node: natywny runtime, oficjalny CLI i GA MCP, F
 
 | Risk                                                                                           | Source                              | Likelihood | Impact | Mitigation                                                                                                                                                   |
 | ---------------------------------------------------------------------------------------------- | ----------------------------------- | ---------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Free-tier 10 ms CPU przekroczone przy SSR/auth/botach → error 1102                             | Devil's advocate                    | M          | H      | Włącz Workers Paid ($5/mies.) przed pierwszym realnym użytkownikiem; monitoruj CPU w Workers Logs; prerenderuj trasy statyczne; trzymaj middleware lekkie    |
+| Free-tier 10 ms CPU przekroczone przy SSR/auth/botach → error 1102                             | Devil's advocate                    | M          | H      | Pozostań na Free: monitoruj CPU w Workers Logs; prerenderuj statyczne trasy; trzymaj middleware lekkie; ograniczaj ruch botów; akceptuj ryzyko 1102 |
 | `Set-Cookie` z sesją Supabase gubione przy redirectach/streamach → losowe wylogowania          | Devil's advocate                    | M          | H      | W middleware twórz odpowiedź przed `getUser()` i zwracaj tę samą odpowiedź z cookies; test sign-in → dashboard → sign-out; nie używaj sesji KV Astro do auth |
 | Deploy trafia do Workera `10x-astro-starter` zamiast Warsztatex                                | Unknown unknowns                    | H          | M      | Zmień `name` w `wrangler.jsonc` przed pierwszym deployem; potwierdź `wrangler deployments list`                                                              |
-| Supabase Free pauzuje po 7 dniach bezczynności → 500 i utrata zaufania                         | Unknown unknowns / Research finding | M          | H      | Dzienny keep-alive albo Supabase Pro ($25/mies.) przed przekazaniem właścicielowi; dokumentuj ścieżkę restore                                                |
+| Supabase Free pauzuje po 7 dniach bezczynności → 500 i utrata zaufania                         | Unknown unknowns / Research finding | M          | H      | Dzienny keep-alive (np. darmowy scheduled workflow) przed przekazaniem właścicielowi; dokumentuj ścieżkę restore; bez Supabase Pro |
 | Rozjazd adaptera v14 z betą v15 i CLI `cf` → niepoprawna konfiguracja z poradników             | Devil's advocate                    | M          | M      | Pinuj `@astrojs/cloudflare` 14.x i `wrangler` 4.x; aktualizuj świadomie; nie kopiuj poleceń v15/`cf`                                                         |
 | Speech-to-text po polsku: Web Speech API wysyła audio do Google, słabe wsparcie Safari/Firefox | Devil's advocate                    | H          | M      | Fallback tekstowy (jest w PRD); test 9/10 rozpoznań na początku; rozważ zewnętrzny STT z endpointem UE i ujawnij przetwarzanie audio                         |
 | Odpowiedź AI > 10 s przy rosnącym kontekście historii                                          | Research finding                    | M          | M      | Mierz end-to-end; ogranicz prompt i liczbę wpisów w kontekście; streamuj odpowiedź; timeout z jawnym komunikatem błędu                                       |
 | `imageService`/binding IMAGES auto-provision i billowanie; brak Sharp                          | Unknown unknowns                    | L          | L      | Nie używaj optymalizacji obrazów w MVP lub ustaw tryb jawnie i zweryfikuj binding                                                                            |
 | Limity 64 MiB bundle / 1 s startup / 100 MB body po dodaniu SDK AI                             | Research finding                    | L          | M      | Sprawdź rozmiar bundla po dodaniu zależności AI; unikaj ciężkich polyfilli; ładuj SDK dynamicznie                                                            |
-| Sumaryczny koszt Cloudflare Paid + Supabase Pro ($30/mies.) większy niż zakładany              | Research finding                    | M          | M      | Alert budżetowy; trzymaj Supabase Free tylko przy gwarantowanym dziennym użyciu; dokumentuj realny koszt w README                                            |
+| Przekroczenie limitów Free (CPU/invocations/KV) wymusi zmianę architektury                     | Research finding                    | M          | M      | Pozostań na Free: monitoring, optymalizacja, prerender statycznych tras i ograniczanie botów; decyzja właściciela: bez płatnych planów |
 
 ## Getting Started
 
@@ -106,7 +108,7 @@ Najprostsza alternatywa managed Node: natywny runtime, oficjalny CLI i GA MCP, F
 2. **Zaloguj Wranglera.** `npx wrangler login` lokalnie; w CI użyj `CLOUDFLARE_API_TOKEN` ograniczonego do Workers Scripts:Edit na tym koncie (bez DNS i billing).
 3. **Ustaw sekrety Workera.** `npx wrangler secret put SUPABASE_URL` oraz `npx wrangler secret put SUPABASE_KEY` — te same wartości co w `.dev.vars`.
 4. **Zbuduj i wdróż.** `npm run build`, następnie `npx wrangler deploy`. Nie używaj `wrangler pages deploy` ani konfiguracji z adaptera v15/`cf` — projekt jest przypięty do `@astrojs/cloudflare` 14.4.3 i Wranglera 4.
-5. **Zweryfikuj i zabezpiecz koszt.** Sprawdź `npx wrangler deployments list`, uruchom `npx wrangler tail warsztatex --format pretty` i wykonaj `BASE_URL=https://warsztatex.<subdomain>.workers.dev npm run smoke` (Supabase z wyłączonym potwierdzaniem e-maila). Przed pierwszym realnym użytkownikiem włącz Workers Paid ($5/mies.).
+5. **Zweryfikuj i zabezpiecz koszt.** Sprawdź `npx wrangler deployments list`, uruchom `npx wrangler tail warsztatex --format pretty` i wykonaj `BASE_URL=https://warsztatex.<subdomain>.workers.dev npm run smoke` (Supabase z wyłączonym potwierdzaniem e-maila). Pozostań na planach Free: monitoruj CPU/1102, ograniczaj ruch botów i utrzymuj lekkie middleware; nie włączaj Workers Paid.
 
 ## Out of Scope
 
