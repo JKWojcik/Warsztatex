@@ -1,25 +1,95 @@
 import { defineMiddleware } from "astro:middleware";
+import {
+  createLogger,
+  elapsedMs,
+  finalizeResponse,
+  getRequestLogger,
+  newRequestId,
+  serializeError,
+  type Logger,
+} from "@/lib/observability";
 import { createClient } from "@/lib/supabase";
 
 const PROTECTED_ROUTES = ["/dashboard"];
 
+type RequestOutcome = "ok" | "redirect" | "client_error" | "error";
+
+interface RequestCompletion {
+  logger: Logger;
+  requestId: string;
+  method: string;
+  path: string;
+  startedAt: number;
+}
+
+function classifyOutcome(status: number): RequestOutcome {
+  if (status >= 500) {
+    return "error";
+  }
+  if (status >= 400) {
+    return "client_error";
+  }
+  if (status >= 300) {
+    return "redirect";
+  }
+  return "ok";
+}
+
+function completeRequest(response: Response, completion: RequestCompletion): Response {
+  const durationMs = elapsedMs(completion.startedAt);
+
+  completion.logger.info("http.request", {
+    method: completion.method,
+    path: completion.path,
+    status: response.status,
+    durationMs,
+    outcome: classifyOutcome(response.status),
+  });
+
+  return finalizeResponse(response, { requestId: completion.requestId, durationMs });
+}
+
 export const onRequest = defineMiddleware(async (context, next) => {
-  const supabase = createClient(context.request.headers, context.cookies);
+  const requestId = (context.locals.requestId ??= newRequestId());
+  const startedAt = (context.locals.requestStartedAt ??= performance.now());
+  const method = context.request.method;
+  const path = context.url.pathname;
 
-  if (supabase) {
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
-    context.locals.user = user ?? null;
-  } else {
-    context.locals.user = null;
-  }
+  try {
+    const supabase = createClient(context.request.headers, context.cookies);
 
-  if (PROTECTED_ROUTES.some((route) => context.url.pathname.startsWith(route))) {
-    if (!context.locals.user) {
-      return context.redirect("/auth/signin");
+    if (supabase) {
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+      context.locals.user = user ?? null;
+    } else {
+      context.locals.user = null;
     }
-  }
 
-  return next();
+    const logger = createLogger({
+      requestId,
+      cfRay: context.request.headers.get("cf-ray"),
+      userId: context.locals.user?.id,
+    });
+    context.locals.logger = logger;
+
+    if (PROTECTED_ROUTES.some((route) => path.startsWith(route)) && !context.locals.user) {
+      return completeRequest(context.redirect("/auth/signin"), { logger, requestId, method, path, startedAt });
+    }
+
+    return completeRequest(await next(), { logger, requestId, method, path, startedAt });
+  } catch (error) {
+    const logger = context.locals.logger ?? getRequestLogger(context.locals);
+
+    logger.error("http.request.failed", {
+      method,
+      path,
+      status: 500,
+      durationMs: elapsedMs(startedAt),
+      ...serializeError(error),
+    });
+
+    throw error;
+  }
 });

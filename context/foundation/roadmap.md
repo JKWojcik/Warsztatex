@@ -42,7 +42,7 @@ Historia wykonanych usług nie jest zapisana w jednym miejscu — żyje w pamię
 | ID    | Change ID                       | Outcome (user can …)                                                                                          | Prerequisites | PRD refs                                                              | Status   |
 | ----- | ------------------------------- | ------------------------------------------------------------------------------------------------------------- | ------------- | --------------------------------------------------------------------- | -------- |
 | F-01  | owner-scoped-data-baseline      | (foundation) Mechanizm zmian struktury danych i wzorzec izolacji per konto są gotowe, więc każdy kolejny zbiór danych jest domyślnie ograniczony do właściciela. | —             | Access Control (izolacja danych per konto)                            | done     |
-| F-02  | observability-baseline          | (foundation) Operacje serwerowe emitują ustrukturyzowane błędy i czasy wykonania, a wyszukiwanie AI ma mierzalny czas odpowiedzi i widoczne porażki. | —             | NFR (odpowiedź ≤ 10 s); warunek ochronny: brak cichych błędów         | ready    |
+| F-02  | observability-baseline          | (foundation) Operacje serwerowe emitują ustrukturyzowane błędy i czasy wykonania, a wyszukiwanie AI ma mierzalny czas odpowiedzi i widoczne porażki. | —             | NFR (odpowiedź ≤ 10 s); warunek ochronny: brak cichych błędów         | in-progress |
 | S-01  | owner-account-access            | właściciel trafia na ekran startowy aplikacji, zakłada konto lub loguje się; zalogowany trafia od razu do panelu | —             | FR-001, FR-002; NFR (interfejs po polsku); Access Control (stan zalogowania) | ready    |
 | S-02  | client-and-vehicle-records      | właściciel dodaje klienta i przypisane do niego auto oraz widzi ich listę                                     | S-01, F-01    | FR-003, FR-004, FR-006                                                | proposed |
 | S-03  | service-history-entry           | właściciel zapisuje wykonaną usługę z datą dla wybranego auta i widzi listę usług tego auta                    | S-02          | FR-005, FR-006                                                        | proposed |
@@ -89,7 +89,7 @@ Foundations below assume these are present and do NOT re-scaffold them.
 - **Blockers:** —
 - **Unknowns:** —
 - **Risk:** Bez pomiaru czasu i widoczności błędów nie da się zweryfikować NFR ≤ 10 s ani warunku ochronnego o braku cichych błędów; przy celu jakościowym nie odkładamy tego za wycinki widoczne dla użytkownika.
-- **Status:** ready
+- **Status:** in-progress
 
 ## Slices
 

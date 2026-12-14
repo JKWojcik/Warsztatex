@@ -70,6 +70,11 @@ const astroConfig = defineConfig({
   },
 });
 
+const observabilityConfig = defineConfig({
+  files: ["src/lib/observability.ts"],
+  rules: { "no-console": "off" },
+});
+
 const scriptsConfig = defineConfig({
   files: ["scripts/**/*.mjs"],
   extends: [tseslint.configs.disableTypeChecked],
@@ -85,6 +90,7 @@ export default defineConfig(
   eslintPluginAstro.configs["flat/recommended"],
   eslintPluginAstro.configs["flat/jsx-a11y-recommended"],
   astroConfig,
+  observabilityConfig,
   scriptsConfig,
   eslintPluginPrettier,
 );
