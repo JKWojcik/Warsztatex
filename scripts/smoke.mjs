@@ -32,11 +32,28 @@ async function request(path, { method = "GET", form } = {}) {
     body: form ? new URLSearchParams(form).toString() : undefined,
   });
   storeCookies(response);
-  return { status: response.status, location: response.headers.get("location") ?? "" };
+  return {
+    status: response.status,
+    location: response.headers.get("location") ?? "",
+    headers: Object.fromEntries(response.headers),
+  };
 }
 
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const SERVER_TIMING_PATTERN = /^app;dur=\d+(?:\.\d+)?/;
+
 const steps = [
-  ["home renders", () => request("/"), { status: 200 }],
+  [
+    "home renders with observability headers",
+    () => request("/"),
+    {
+      status: 200,
+      headers: {
+        "x-request-id": (value) => UUID_PATTERN.test(value),
+        "server-timing": (value) => SERVER_TIMING_PATTERN.test(value),
+      },
+    },
+  ],
   ["dashboard redirects anonymous user", () => request("/dashboard"), { status: 302, location: "/auth/signin" }],
   [
     "signup creates account",
@@ -61,13 +78,19 @@ const steps = [
 let failed = 0;
 for (const [name, run, expected] of steps) {
   const actual = await run();
-  const ok =
-    actual.status === expected.status &&
-    (expected.location === undefined || actual.location.startsWith(expected.location));
+  const statusOk = actual.status === expected.status;
+  const locationOk = expected.location === undefined || actual.location.startsWith(expected.location);
+  const headersOk = Object.entries(expected.headers ?? {}).every(([header, check]) =>
+    check(actual.headers[header] ?? ""),
+  );
+  const ok = statusOk && locationOk && headersOk;
   console.log(`${ok ? "PASS" : "FAIL"}  ${name}  -> ${actual.status} ${actual.location}`);
   if (!ok) {
     failed++;
     console.log(`      expected ${expected.status} ${expected.location ?? ""}`);
+    for (const header of Object.keys(expected.headers ?? {})) {
+      console.log(`      ${header}: ${actual.headers[header] ?? "(missing)"}`);
+    }
   }
 }
 

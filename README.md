@@ -11,8 +11,10 @@ Aplikacja webowa dla właściciela warsztatu samochodowego. Zapisuje historię u
 - Fundament warstwy danych: migracja bazowa ze schematem `private`, kanoniczny szablon tabeli właścicielskiej w `supabase/migrations/README.md` i typowany klient Supabase (`src/lib/database.types.ts` generowany przez `npm run db:types`).
 - Izolacja danych per konto: RLS z czterema politykami na tabelę oraz testy pgTAP (`supabase/tests/database/`) uruchamiane przez `npm run db:test`.
 - Adapter Cloudflare Workers (`@astrojs/cloudflare`) i konfiguracja Wrangler.
+- Fundament observability: logi JSON z `requestId` (`src/lib/observability.ts`), nagłówki `X-Request-Id` i `Server-Timing` ustawiane w middleware, dedykowana strona błędu serwera (`src/pages/500.astro`) oraz włączone Workers Logs w `wrangler.jsonc`.
+- Testy jednostkowe Vitest (`src/**/*.test.ts`, `npm test`) pokrywające observability i trasy API uwierzytelniania.
 - ESLint, Prettier oraz husky + lint-staged.
-- Smoke test przepływu uwierzytelniania (`scripts/smoke.mjs`).
+- Smoke test przepływu uwierzytelniania i nagłówków observability (`scripts/smoke.mjs`).
 
 ### Planowane (MVP, jeszcze niezaimplementowane)
 
@@ -143,7 +145,8 @@ Aplikacja działa pod `http://localhost:4321`. Jeśli `SUPABASE_URL` lub `SUPABA
 | `npm run lint`     | ESLint z regułami type-checked                                     |
 | `npm run lint:fix` | ESLint z automatycznym poprawianiem                                |
 | `npm run format`   | Prettier (`prettier-plugin-astro` i `prettier-plugin-tailwindcss`) |
-| `npm run smoke`    | Smoke test auth przez HTTP (`scripts/smoke.mjs`)                   |
+| `npm test`         | Testy jednostkowe Vitest (`vitest run`, pliki `src/**/*.test.ts`)  |
+| `npm run smoke`    | Smoke test auth i nagłówków obserwowalności przez HTTP             |
 | `npm run db:reset` | Reset lokalnej bazy: migracje i `supabase/seed.sql` od zera        |
 | `npm run db:test`  | Testy pgTAP izolacji danych i guardu RLS                           |
 | `npm run db:types` | Regeneracja `src/lib/database.types.ts` z lokalnego schematu       |
@@ -152,20 +155,21 @@ Aplikacja działa pod `http://localhost:4321`. Jeśli `SUPABASE_URL` lub `SUPABA
 
 ```md
 .
-├── .github/workflows/ci.yml # CI: lint, astro check, build, testy DB, smoke
+├── .github/workflows/ci.yml # CI: lint, testy JS, astro check, build, testy DB, smoke
 ├── .husky/pre-commit # npx lint-staged
 ├── public/ # favicon, template.png, .assetsignore
-├── scripts/smoke.mjs # smoke test przepływu auth
+├── scripts/smoke.mjs # smoke test auth i nagłówków obserwowalności
 ├── src/
 │ ├── components/
 │ │ ├── auth/ # formularze logowania i rejestracji (React)
 │ │ └── ui/ # komponenty UI (button, LibBadge)
 │ ├── layouts/Layout.astro
-│ ├── lib/ # supabase.ts, database.types.ts (generowany), config-status.ts, utils.ts
-│ ├── middleware.ts # sesja użytkownika i ochrona tras
+│ ├── lib/ # supabase.ts, observability.ts (+ test), database.types.ts (generowany), config-status.ts, utils.ts
+│ ├── middleware.ts # sesja użytkownika, requestId i nagłówki odpowiedzi
 │ ├── pages/
-│ │ ├── api/auth/ # signin.ts, signup.ts, signout.ts
+│ │ ├── api/auth/ # signin.ts, signup.ts, signout.ts (+ auth-routes.test.ts)
 │ │ ├── auth/ # signin, signup, confirm-email
+│ │ ├── 500.astro # strona błędu serwera z requestId
 │ │ ├── dashboard.astro
 │ │ └── index.astro
 │ ├── styles/global.css
@@ -176,6 +180,7 @@ Aplikacja działa pod `http://localhost:4321`. Jeśli `SUPABASE_URL` lub `SUPABA
 │ ├── seed.sql # dane startowe resetu (obecnie pusty)
 │ └── tests/database/ # testy pgTAP izolacji i guardu RLS
 ├── astro.config.mjs
+├── vitest.config.ts
 ├── wrangler.jsonc
 ├── .env.example
 ├── .nvmrc
@@ -194,13 +199,23 @@ Aplikacja działa pod `http://localhost:4321`. Jeśli `SUPABASE_URL` lub `SUPABA
 | `/api/auth/signout`   | POST   | Wylogowanie; przekierowuje do `/`                          |
 | `/dashboard`          | GET    | Trasa chroniona                                            |
 
-`src/lib/supabase.ts` tworzy klienta Supabase SSR z sesją opartą na cookies. `src/middleware.ts` działa przy każdym żądaniu: pobiera użytkownika i zapisuje go w `context.locals.user`. Lista chronionych tras to `PROTECTED_ROUTES = ["/dashboard"]`; dopasowanie odbywa się przez `startsWith`, a niezalogowany użytkownik jest przekierowywany do `/auth/signin`.
+`src/lib/supabase.ts` tworzy klienta Supabase SSR z sesją opartą na cookies. `src/middleware.ts` działa przy każdym żądaniu: pobiera użytkownika, nadaje `requestId`, tworzy `Logger` i finalizuje odpowiedź nagłówkami `X-Request-Id` oraz `Server-Timing`. Lista chronionych tras to `PROTECTED_ROUTES = ["/dashboard"]`; dopasowanie odbywa się przez `startsWith`, a niezalogowany użytkownik jest przekierowywany do `/auth/signin`.
 
 Projekt nie ma jeszcze tabel produktowych — `public` pozostaje pusty, a aplikacja korzysta wyłącznie z wbudowanej tabeli `auth.users`. Istnieje migracja bazowa tworząca schemat `private`; nowe tabele powstaną według szablonu z `supabase/migrations/README.md`.
 
 ## Testy i weryfikacja
 
-Repozytorium nie ma JS-owego runnera testów — warstwę danych pokrywają testy pgTAP uruchamiane przez Supabase CLI. Testów jednostkowych, integracyjnych ani e2e aplikacji jeszcze nie ma.
+Testy jednostkowe JS/TS uruchamiane są przez `npm test` (Vitest); warstwę danych pokrywają testy pgTAP uruchamiane przez Supabase CLI.
+
+### Testy jednostkowe (Vitest)
+
+`npm test` wykonuje `vitest run` według `vitest.config.ts` (środowisko `node`, alias `@` → `src`, pliki `src/**/*.test.ts`):
+
+```bash
+npm test
+```
+
+`src/lib/observability.test.ts` pokrywa logger, sanityzację pól wrażliwych, `serializeError`, `finalizeResponse` i `withOperation`; `src/pages/api/auth/auth-routes.test.ts` sprawdza trasy signin, signup i signout z zamockowanym klientem Supabase, w tym brak danych wrażliwych w logach. Testy nie wymagają Dockera ani działającego Supabase.
 
 ### Testy bazy danych (pgTAP)
 
@@ -216,18 +231,51 @@ Kolejność jest istotna: testy i typy muszą powstać na bazie odtworzonej wył
 
 Pliku `src/lib/database.types.ts` nie edytuj ręcznie — jest generowany przez `npm run db:types` i wykluczony z ESLint oraz Prettier. Zasady migracji i szablon nowej tabeli opisuje `supabase/migrations/README.md`.
 
-### Smoke test uwierzytelniania
+### Smoke test uwierzytelniania i nagłówków
 
-`npm run smoke` uruchamia `scripts/smoke.mjs` — skrypt Node bez zależności, który wykonuje żądania HTTP do działającego serwera. Domyślnie używa `BASE_URL=http://localhost:4321`. Kroki: strona główna, przekierowanie `/dashboard`, rejestracja, odrzucenie błędnego hasła, logowanie, `/dashboard` dla zalogowanego użytkownika, wylogowanie i ponowne przekierowanie `/dashboard`. Skrypt kończy się kodem 1, jeśli którykolwiek krok się nie powiedzie.
+`npm run smoke` uruchamia `scripts/smoke.mjs` — skrypt Node bez zależności, który wykonuje żądania HTTP do działającego serwera. Domyślnie używa `BASE_URL=http://localhost:4321`. Kroki: strona główna z asercjami nagłówków observability (`X-Request-Id` jest UUID, `Server-Timing` zaczyna się od `app;dur=` i zawiera liczbę), przekierowanie `/dashboard`, rejestracja, odrzucenie błędnego hasła, logowanie, `/dashboard` dla zalogowanego użytkownika, wylogowanie i ponowne przekierowanie `/dashboard`. Skrypt kończy się kodem 1, jeśli którykolwiek krok się nie powiedzie.
 
 ```bash
 npm run dev
 BASE_URL=http://localhost:4321 npm run smoke
 ```
 
-Smoke test wymaga osiągalnego Supabase z wyłączonym potwierdzaniem e-maila. Sprawdza wyłącznie przepływ uwierzytelniania i podstawowe trasy — nie zastępuje testów produktu (klienci, auta, usługi, AI, speech-to-text).
+Smoke test wymaga osiągalnego Supabase z wyłączonym potwierdzaniem e-maila. Sprawdza przepływ uwierzytelniania, podstawowe trasy i nagłówki observability — nie zastępuje testów produktu (klienci, auta, usługi, AI, speech-to-text).
 
 Dodatkowa weryfikacja: `npm run lint`, `npm run build` oraz `npx astro check`. Pre-commit hook (`husky` + `lint-staged`) uruchamia `eslint --fix` dla `*.{ts,tsx,astro}` i `prettier --write` dla `*.{json,css,md}`.
+
+## Observability
+
+Każde żądanie przechodzi przez `src/middleware.ts`, który nadaje `requestId` (UUID v4), tworzy `Logger` i dopisuje do odpowiedzi nagłówki:
+
+- `X-Request-Id` — identyfikator żądania; ten sam UUID trafia do wpisów logu i do strony błędu.
+- `Server-Timing` — metryka `app;dur=<ms>` z czasem obsługi żądania; istniejące metryki są zachowywane, a wcześniejsza metryka `app` zastępowana.
+
+Logi mają postać jednej linii JSON na zdarzenie (przykład sformatowany do czytania):
+
+```json
+{
+  "ts": "2026-05-08T12:00:00.000Z",
+  "level": "info",
+  "event": "http.request",
+  "requestId": "…",
+  "cfRay": "…",
+  "userId": "…",
+  "method": "GET",
+  "path": "/",
+  "status": 200,
+  "durationMs": 12.3,
+  "outcome": "ok"
+}
+```
+
+Pola bazowe każdego wpisu to `ts`, `level`, `event` i `requestId`; `cfRay` i `userId` pojawiają się, gdy są dostępne. Zdarzenie `http.request` dodaje `method`, `path`, `status`, `durationMs` i `outcome` (`ok`, `redirect`, `client_error`, `error`). `Logger` z `src/lib/observability.ts` usuwa pola wrażliwe (`email`, `password`, `token`, `cookie`, `authorization`, `body`, `query`, `secret`, `apikey`, `key`), skraca stringi do 512 znaków, a błędy serializuje bez stack trace'a. Nie loguj PII — adresów e-mail, haseł, cookies, tokenów, treści żądań ani danych klientów.
+
+Operacje serwerowe opakowuj `withOperation(logger, { name, budgetMs }, fn)`: sukces loguje `operation.completed`, przekroczenie budżetu `operation.slow`, a wyjątek `operation.failed` (ponownie rzucony). Docelowe wyszukiwanie AI ma budżet 10 s (`budgetMs: 10_000`), zgodny z wymaganiem odpowiedzi w ≤ 10 s.
+
+Strona `src/pages/500.astro` pokazuje użytkownikowi `requestId` i ustawia oba nagłówki, więc zgłoszenie błędu można połączyć z konkretnym wpisem w logach.
+
+W produkcji logi trafiają do Workers Logs, ponieważ `wrangler.jsonc` ma `observability.enabled: true`. Podgląd na żywo działa przez `npx wrangler tail`. Plan darmowy Cloudflare obejmuje 0,5 GB logów dziennie i retencję 7 dni — to narzędzie diagnostyczne, nie trwały audyt, więc nie opieraj na nim historii zdarzeń.
 
 ## CI i wdrożenie
 
@@ -235,7 +283,7 @@ Workflow `.github/workflows/ci.yml` jest wyzwalany przy pushu i pull requeście 
 
 Joby:
 
-- `ci`: `npm ci`, `npx astro sync`, `npm run lint`, `npx astro check` i `npm run build` z sekretami `SUPABASE_URL` i `SUPABASE_KEY`.
+- `ci`: `npm ci`, `npx astro sync`, `npm run lint`, `npm test`, `npx astro check` i `npm run build` z sekretami `SUPABASE_URL` i `SUPABASE_KEY`.
 - `smoke`: uruchamia lokalny Supabase przez CLI z `devDependencies` (`npx supabase start`), zapisuje `API_URL` i `ANON_KEY` do `.env` i `.dev.vars`, resetuje bazę (`npx supabase db reset --yes`), uruchamia testy pgTAP (`npm run db:test`), sprawdza świeżość typów (`npm run db:types` i `git diff --exit-code -- src/lib/database.types.ts`), buduje aplikację, uruchamia `npm run preview` na porcie 4321 i wykonuje `npm run smoke`.
 - `deploy`: działa tylko dla pushu do `master`, po zielonych `ci` i `smoke`. Buduje aplikację i wdraża ją na Cloudflare Workers przez `npx wrangler deploy --secrets-file`, przekazując `SUPABASE_URL` i `SUPABASE_KEY` jako sekrety Workera w tej samej wersji. Gdy ustawiona jest zmienna repozytorium `PRODUCTION_URL`, po wdrożeniu uruchamia smoke test na produkcji.
 

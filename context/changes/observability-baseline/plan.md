@@ -368,31 +368,31 @@ Ta faza domyka pętlę: smoke weryfikuje nagłówki na zbudowanej aplikacji, CI 
 
 #### Automated
 
-- [x] 2.1 Unit tests pass including auth route tests: `npm test`
-- [x] 2.2 Lint passes: `npm run lint`
-- [x] 2.3 Typecheck passes: `npx astro sync && npx astro check`
-- [x] 2.4 Build passes: `npm run build`
+- [x] 2.1 Unit tests pass including auth route tests: `npm test` — deef75d
+- [x] 2.2 Lint passes: `npm run lint` — deef75d
+- [x] 2.3 Typecheck passes: `npx astro sync && npx astro check` — deef75d
+- [x] 2.4 Build passes: `npm run build` — deef75d
 
 #### Manual
 
-- [x] 2.5 500 page renders in Polish with `requestId`, headers and no stack
-- [x] 2.6 Signout error is visible on signin page
-- [x] 2.7 Signin, signup and signout flows unchanged with working Supabase
-- [x] 2.8 Auth error logs contain operation, duration and error fields without PII
+- [x] 2.5 500 page renders in Polish with `requestId`, headers and no stack — deef75d
+- [x] 2.6 Signout error is visible on signin page — deef75d
+- [x] 2.7 Signin, signup and signout flows unchanged with working Supabase — deef75d
+- [x] 2.8 Auth error logs contain operation, duration and error fields without PII — deef75d
 
 ### Phase 3: Weryfikacja, CI i dokumentacja
 
 #### Automated
 
-- [ ] 3.1 Unit tests pass: `npm test`
-- [ ] 3.2 Lint passes: `npm run lint`
-- [ ] 3.3 Typecheck passes: `npx astro sync && npx astro check`
-- [ ] 3.4 Build passes: `npm run build`
-- [ ] 3.5 Smoke passes with header assertions: `npm run smoke`
-- [ ] 3.6 Latest CI run is green: `gh run list --workflow=ci.yml --limit 1`
+- [x] 3.1 Unit tests pass: `npm test`
+- [x] 3.2 Lint passes: `npm run lint`
+- [x] 3.3 Typecheck passes: `npx astro sync && npx astro check`
+- [x] 3.4 Build passes: `npm run build`
+- [x] 3.5 Smoke passes with header assertions: `npm run smoke`
+- [x] 3.6 Latest CI run is green: `gh run list --workflow=ci.yml --limit 1`
 
 #### Manual
 
-- [ ] 3.7 README and AGENTS.md describe observability, tests and CI accurately
+- [x] 3.7 README and AGENTS.md describe observability, tests and CI accurately
 - [ ] 3.8 CI log shows `npm test` and unchanged deploy job
 - [ ] 3.9 Post-deploy Workers Logs or `wrangler tail` shows JSON fields and headers
