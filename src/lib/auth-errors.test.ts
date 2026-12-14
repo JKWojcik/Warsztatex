@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { AUTH_ERROR_FALLBACK, AUTH_NOT_CONFIGURED_MESSAGE, mapAuthError } from "@/lib/auth-errors";
+import {
+  AUTH_ERROR_FALLBACK,
+  AUTH_NOT_CONFIGURED_MESSAGE,
+  AUTH_SIGNOUT_FAILED_MESSAGE,
+  mapAuthError,
+  normalizeAuthErrorMessage,
+} from "@/lib/auth-errors";
 
 const codeCases: [code: string, message: string][] = [
   ["invalid_credentials", "Nieprawidłowy adres e-mail lub hasło."],
@@ -61,5 +67,26 @@ describe("mapAuthError", () => {
     expect(AUTH_NOT_CONFIGURED_MESSAGE).toBe(
       "Supabase nie jest skonfigurowany — funkcje uwierzytelniania są wyłączone.",
     );
+  });
+});
+
+describe("normalizeAuthErrorMessage", () => {
+  it("keeps a known Polish message", () => {
+    expect(normalizeAuthErrorMessage("Nieprawidłowy adres e-mail lub hasło.")).toBe(
+      "Nieprawidłowy adres e-mail lub hasło.",
+    );
+  });
+
+  it("keeps the signout failure message", () => {
+    expect(normalizeAuthErrorMessage(AUTH_SIGNOUT_FAILED_MESSAGE)).toBe(AUTH_SIGNOUT_FAILED_MESSAGE);
+  });
+
+  it("replaces an arbitrary message with the fallback", () => {
+    expect(normalizeAuthErrorMessage("Zmień hasło tutaj: evil.example")).toBe(AUTH_ERROR_FALLBACK);
+  });
+
+  it("returns null for a missing message", () => {
+    expect(normalizeAuthErrorMessage(null)).toBeNull();
+    expect(normalizeAuthErrorMessage("")).toBeNull();
   });
 });

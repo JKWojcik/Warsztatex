@@ -1,5 +1,5 @@
 import type { APIRoute } from "astro";
-import { AUTH_NOT_CONFIGURED_MESSAGE, mapAuthError } from "@/lib/auth-errors";
+import { AUTH_NOT_CONFIGURED_MESSAGE, AUTH_SIGNOUT_FAILED_MESSAGE, mapAuthError } from "@/lib/auth-errors";
 import { getRequestLogger, serializeError, withOperation } from "@/lib/observability";
 import { createClient } from "@/lib/supabase";
 
@@ -20,8 +20,9 @@ export const POST: APIRoute = async (context) => {
 
     if (error) {
       logger.error("auth.signout_failed", { operation: "auth.signout", ...serializeError(error) });
+      const message = context.locals.user ? AUTH_SIGNOUT_FAILED_MESSAGE : mapAuthError(error);
       const target = context.locals.user ? "/dashboard" : "/auth/signin";
-      return context.redirect(`${target}?error=${encodeURIComponent(mapAuthError(error))}`);
+      return context.redirect(`${target}?error=${encodeURIComponent(message)}`);
     }
 
     return context.redirect("/");

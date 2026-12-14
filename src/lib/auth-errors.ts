@@ -2,6 +2,10 @@ export const AUTH_NOT_CONFIGURED_MESSAGE = "Supabase nie jest skonfigurowany —
 
 export const AUTH_ERROR_FALLBACK = "Nie udało się wykonać operacji. Spróbuj ponownie.";
 
+export const AUTH_INVALID_FORM_MESSAGE = "Nieprawidłowe dane formularza.";
+
+export const AUTH_SIGNOUT_FAILED_MESSAGE = "Nie udało się wylogować. Spróbuj ponownie.";
+
 const AUTH_ERROR_MESSAGES_BY_CODE = new Map<string, string>([
   ["invalid_credentials", "Nieprawidłowy adres e-mail lub hasło."],
   ["invalid_grant", "Nieprawidłowy adres e-mail lub hasło."],
@@ -13,7 +17,7 @@ const AUTH_ERROR_MESSAGES_BY_CODE = new Map<string, string>([
   ["over_email_send_rate_limit", "Zbyt wiele prób. Odczekaj chwilę i spróbuj ponownie."],
   ["signup_disabled", "Rejestracja nowych kont jest wyłączona."],
   ["email_address_invalid", "Adres e-mail jest nieprawidłowy."],
-  ["validation_failed", "Nieprawidłowe dane formularza."],
+  ["validation_failed", AUTH_INVALID_FORM_MESSAGE],
   ["session_expired", "Sesja wygasła. Zaloguj się ponownie."],
   ["session_not_found", "Sesja wygasła. Zaloguj się ponownie."],
 ]);
@@ -26,6 +30,23 @@ const AUTH_ERROR_MESSAGES_BY_FRAGMENT: readonly [fragment: string, message: stri
   ["Password should be at least", "Hasło jest zbyt słabe. Użyj co najmniej 6 znaków."],
   ["For security purposes", "Zbyt wiele prób. Odczekaj chwilę i spróbuj ponownie."],
 ];
+
+const KNOWN_AUTH_MESSAGES = new Set<string>([
+  ...AUTH_ERROR_MESSAGES_BY_CODE.values(),
+  ...AUTH_ERROR_MESSAGES_BY_FRAGMENT.map(([, message]) => message),
+  AUTH_ERROR_FALLBACK,
+  AUTH_NOT_CONFIGURED_MESSAGE,
+  AUTH_INVALID_FORM_MESSAGE,
+  AUTH_SIGNOUT_FAILED_MESSAGE,
+]);
+
+export function normalizeAuthErrorMessage(value: string | null | undefined): string | null {
+  if (!value) {
+    return null;
+  }
+
+  return KNOWN_AUTH_MESSAGES.has(value) ? value : AUTH_ERROR_FALLBACK;
+}
 
 function readStringField(value: unknown, field: "code" | "message"): string | undefined {
   if (typeof value !== "object" || value === null) {

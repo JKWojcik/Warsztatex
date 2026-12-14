@@ -1,8 +1,9 @@
 ---
 import Layout from "@/layouts/Layout.astro";
+import { normalizeAuthErrorMessage } from "@/lib/auth-errors";
 
 const { user } = Astro.locals;
-const error = Astro.url.searchParams.get("error");
+const error = normalizeAuthErrorMessage(Astro.url.searchParams.get("error"));
 ---
 
 <Layout title="Panel — Warsztatex">

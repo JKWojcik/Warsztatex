@@ -1,5 +1,6 @@
 import type { APIContext } from "astro";
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from "vitest";
+import { AUTH_INVALID_FORM_MESSAGE, AUTH_SIGNOUT_FAILED_MESSAGE } from "@/lib/auth-errors";
 import { createLogger, type Logger } from "@/lib/observability";
 import { createClient } from "@/lib/supabase";
 import { POST as signIn } from "@/pages/api/auth/signin";
@@ -16,7 +17,6 @@ const REQUEST_ID = "req-auth-routes";
 const NOT_CONFIGURED_MESSAGE = "Supabase nie jest skonfigurowany — funkcje uwierzytelniania są wyłączone.";
 const INVALID_CREDENTIALS_MESSAGE = "Nieprawidłowy adres e-mail lub hasło.";
 const EMAIL_EXISTS_MESSAGE = "Konto z tym adresem e-mail już istnieje.";
-const SESSION_EXPIRED_MESSAGE = "Sesja wygasła. Zaloguj się ponownie.";
 const GENERIC_ERROR_MESSAGE = "Nie udało się wykonać operacji. Spróbuj ponownie.";
 
 type ConsoleSpy = MockInstance<typeof console.info>;
@@ -49,10 +49,12 @@ function createContext({
   form,
   logger,
   user = null,
+  request,
 }: {
   form?: Record<string, string>;
   logger: Logger;
   user?: TestUser | null;
+  request?: Request;
 }): APIContext {
   const body = new FormData();
 
@@ -61,7 +63,7 @@ function createContext({
   }
 
   return {
-    request: new Request("http://localhost/api/auth", { method: "POST", body }),
+    request: request ?? new Request("http://localhost/api/auth", { method: "POST", body }),
     locals: { user, requestId: REQUEST_ID, logger },
     redirect: (path: string) => new Response(null, { status: 302, headers: { Location: path } }),
     cookies: {},
@@ -131,6 +133,36 @@ describe("auth API routes", () => {
   });
 
   describe("POST /api/auth/signin", () => {
+    it("redirects with the Polish validation error for a non-form body", async () => {
+      const request = new Request("http://localhost/api/auth", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: "{}",
+      });
+      const logger = createLogger({ requestId: REQUEST_ID });
+      const response = await signIn(createContext({ logger, request }));
+
+      expect(response.status).toBe(302);
+      expect(response.headers.get("Location")).toBe(
+        `/auth/signin?error=${encodeURIComponent(AUTH_INVALID_FORM_MESSAGE)}`,
+      );
+      expect(findEntry(warnSpy, "auth.invalid_form")).toMatchObject({ operation: "auth.signin" });
+      expect(findEntry(infoSpy, "operation.completed")).toMatchObject({ operation: "auth.signin" });
+      expectNoSensitiveData([infoSpy, warnSpy, errorSpy]);
+    });
+
+    it("redirects with the Polish validation error for missing credentials", async () => {
+      const logger = createLogger({ requestId: REQUEST_ID });
+      const response = await signIn(createContext({ logger, form: {} }));
+
+      expect(response.status).toBe(302);
+      expect(response.headers.get("Location")).toBe(
+        `/auth/signin?error=${encodeURIComponent(AUTH_INVALID_FORM_MESSAGE)}`,
+      );
+      expect(findEntry(warnSpy, "auth.invalid_form")).toMatchObject({ operation: "auth.signin" });
+      expectNoSensitiveData([infoSpy, warnSpy, errorSpy]);
+    });
+
     it("redirects to the dashboard and logs operation.completed on success", async () => {
       vi.mocked(createClient).mockReturnValue(
         stubClient({ signInWithPassword: () => Promise.resolve({ error: null }) }),
@@ -191,6 +223,24 @@ describe("auth API routes", () => {
   });
 
   describe("POST /api/auth/signup", () => {
+    it("redirects with the Polish validation error for a non-form body", async () => {
+      const request = new Request("http://localhost/api/auth", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: "{}",
+      });
+      const logger = createLogger({ requestId: REQUEST_ID });
+      const response = await signUp(createContext({ logger, request }));
+
+      expect(response.status).toBe(302);
+      expect(response.headers.get("Location")).toBe(
+        `/auth/signup?error=${encodeURIComponent(AUTH_INVALID_FORM_MESSAGE)}`,
+      );
+      expect(findEntry(warnSpy, "auth.invalid_form")).toMatchObject({ operation: "auth.signup" });
+      expect(findEntry(infoSpy, "operation.completed")).toMatchObject({ operation: "auth.signup" });
+      expectNoSensitiveData([infoSpy, warnSpy, errorSpy]);
+    });
+
     it("redirects to the dashboard when a session exists", async () => {
       vi.mocked(createClient).mockReturnValue(
         stubClient({
@@ -291,7 +341,9 @@ describe("auth API routes", () => {
       const response = await signOut(createContext({ logger, user: { id: "user-1", email: EMAIL } }));
 
       expect(response.status).toBe(302);
-      expect(response.headers.get("Location")).toBe(`/dashboard?error=${encodeURIComponent(SESSION_EXPIRED_MESSAGE)}`);
+      expect(response.headers.get("Location")).toBe(
+        `/dashboard?error=${encodeURIComponent(AUTH_SIGNOUT_FAILED_MESSAGE)}`,
+      );
       expect(findEntry(errorSpy, "auth.signout_failed")).toMatchObject({
         operation: "auth.signout",
         errorName: "Error",
