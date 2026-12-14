@@ -513,14 +513,14 @@ Ta faza aktualizuje bezzależnościowy smoke do nowego przepływu, dokumentuje s
 
 #### Automated
 
-- [x] 4.1 Lint passes: `npm run lint`
-- [x] 4.2 Unit tests pass: `npm test`
-- [x] 4.3 Typecheck passes: `npx astro sync && npx astro check`
-- [x] 4.4 Build passes: `npm run build`
-- [x] 4.5 Smoke passes: `BASE_URL=http://localhost:4321 npm run smoke`
-- [x] 4.6 No stale references: `git grep -n "/auth/confirm-email" -- src README.md AGENTS.md` returns no matches
+- [x] 4.1 Lint passes: `npm run lint` — cd1de29
+- [x] 4.2 Unit tests pass: `npm test` — cd1de29
+- [x] 4.3 Typecheck passes: `npx astro sync && npx astro check` — cd1de29
+- [x] 4.4 Build passes: `npm run build` — cd1de29
+- [x] 4.5 Smoke passes: `BASE_URL=http://localhost:4321 npm run smoke` — cd1de29
+- [x] 4.6 No stale references: `git grep -n "/auth/confirm-email" -- src README.md AGENTS.md` returns no matches — cd1de29
 
 #### Manual
 
-- [x] 4.7 README and AGENTS.md accurately describe the Polish start screen, redirects and removed confirm-email
-- [x] 4.8 Full UX walkthrough on preview passes: Polish start, sign-up → dashboard, sign-out → start, sign-in → dashboard, auth redirects, Polish error messages and Polish 404 page
+- [x] 4.7 README and AGENTS.md accurately describe the Polish start screen, redirects and removed confirm-email — cd1de29
+- [x] 4.8 Full UX walkthrough on preview passes: Polish start, sign-up → dashboard, sign-out → start, sign-in → dashboard, auth redirects, Polish error messages and Polish 404 page — cd1de29
