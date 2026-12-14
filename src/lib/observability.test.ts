@@ -111,6 +111,27 @@ describe("createLogger", () => {
     expect(entry).not.toHaveProperty("password");
     expect(entry.errorMessage).toBe("invalid credentials");
   });
+
+  it("keeps the log envelope authoritative over caller fields", () => {
+    const logger = createLogger({ requestId: "req-envelope", userId: "user-envelope" });
+
+    logger.info("safe.event", {
+      level: "error",
+      event: "spoofed.event",
+      requestId: "spoofed-request",
+      userId: "spoofed-user",
+      ts: "spoofed-ts",
+    });
+
+    const entry = lastEntry(infoSpy);
+    expect(entry).toMatchObject({
+      level: "info",
+      event: "safe.event",
+      requestId: "req-envelope",
+      userId: "user-envelope",
+    });
+    expect(entry.ts).not.toBe("spoofed-ts");
+  });
 });
 
 describe("sanitizeFields", () => {
@@ -120,6 +141,11 @@ describe("sanitizeFields", () => {
         email: "user@example.com",
         password: "secret",
         token: "token",
+        accessToken: "access-token",
+        refresh_token: "refresh-token",
+        "x-api-key": "api-key",
+        session: "session",
+        userEmail: "user@example.com",
         cookie: "session",
         authorization: "Bearer token",
         body: "payload",
@@ -138,6 +164,20 @@ describe("sanitizeFields", () => {
 
   it("matches denylisted keys case-insensitively", () => {
     expect(sanitizeFields({ Email: "user@example.com", APIKEY: "secret" })).toEqual({});
+  });
+
+  it("redacts emails, JWTs and Bearer tokens inside string values", () => {
+    const sanitized = sanitizeFields({
+      errorMessage:
+        "duplicate key (user@example.com) with Bearer abc.def and eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjMifQ.signature",
+    });
+
+    expect(sanitized.errorMessage).toContain("[redacted-email]");
+    expect(sanitized.errorMessage).toContain("Bearer [redacted-token]");
+    expect(sanitized.errorMessage).toContain("[redacted-token]");
+    expect(sanitized.errorMessage).not.toContain("user@example.com");
+    expect(sanitized.errorMessage).not.toContain("abc.def");
+    expect(sanitized.errorMessage).not.toContain("eyJhbGciOiJIUzI1NiJ9");
   });
 
   it("truncates strings to 512 characters", () => {
@@ -230,6 +270,16 @@ describe("finalizeResponse", () => {
 
     expect(finalizeResponse(noContent, { requestId: "req-204", durationMs: 1 }).body).toBeNull();
     expect(finalizeResponse(notModified, { requestId: "req-304", durationMs: 1 }).body).toBeNull();
+  });
+
+  it("preserves multiple Set-Cookie headers", () => {
+    const response = new Response(null, { status: 302 });
+    response.headers.append("Set-Cookie", "a=1; Path=/");
+    response.headers.append("Set-Cookie", "b=2; Path=/");
+
+    const finalized = finalizeResponse(response, { requestId: "req-cookie", durationMs: 1 });
+
+    expect(finalized.headers.getSetCookie()).toEqual(["a=1; Path=/", "b=2; Path=/"]);
   });
 });
 

@@ -3,7 +3,6 @@ import {
   createLogger,
   elapsedMs,
   finalizeResponse,
-  getRequestLogger,
   newRequestId,
   serializeError,
   type Logger,
@@ -74,13 +73,24 @@ export const onRequest = defineMiddleware(async (context, next) => {
     });
     context.locals.logger = logger;
 
-    if (PROTECTED_ROUTES.some((route) => path.startsWith(route)) && !context.locals.user) {
+    if (
+      PROTECTED_ROUTES.some((route) => path.startsWith(route)) &&
+      !context.locals.user &&
+      !context.locals.requestFailed
+    ) {
       return completeRequest(context.redirect("/auth/signin"), { logger, requestId, method, path, startedAt });
     }
 
     return completeRequest(await next(), { logger, requestId, method, path, startedAt });
   } catch (error) {
-    const logger = context.locals.logger ?? getRequestLogger(context.locals);
+    context.locals.requestFailed = true;
+    const logger =
+      context.locals.logger ??
+      createLogger({
+        requestId,
+        cfRay: context.request.headers.get("cf-ray"),
+        userId: context.locals.user?.id,
+      });
 
     logger.error("http.request.failed", {
       method,

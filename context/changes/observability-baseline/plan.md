@@ -54,11 +54,11 @@ Cała logika obserwowalności żyje w jednym czystym module `src/lib/observabili
 
 - **Brak `context.response` w Astro 7** — nagłówki dodawaj, klonując `Response` zwrócony z `next()` (`new Headers(response.headers)` + nowy `Response`) albo ustawiaj `Astro.response.headers` w `500.astro`. Nie odwołuj się do `context.response`.
 - **Podwójne uruchomienie middleware przy 500** — `requestId` i `requestStartedAt` ustawiaj przez `??=`, nie nadpisuj ich w drugim przebiegu. Zaakceptuj dwa wpisy logu dla jednego żądania: `http.request.failed` z pierwszego przebiegu i `http.request` ze statusem 500 z renderu strony błędu.
-- **Klonowanie odpowiedzi** — zachowaj `status` i `statusText`; dla statusów 204 i 304 użyj `null` jako body, inaczej konstruktor `Response` rzuci wyjątek. `Server-Timing` dopisuj do istniejącej wartości, jeśli już jest.
+- **Klonowanie odpowiedzi** — zachowaj `status` i `statusText`; dla statusów 204 i 304 użyj `null` jako body, inaczej konstruktor `Response` rzuci wyjątek. Zachowaj inne metryki `Server-Timing`, a istniejącą metrykę `app` zastąp nowym pomiarem.
 - **Cookies sesji** — nie przenoś ich ręcznie; Astro dołącza cookies z `context.cookies` po powrocie z middleware, także do nowego `Response` i redirectów. Nie zmieniaj `createClient` ani `setAll`.
 - **Workers Logs na Free** — 0,5 GB/dzień i 7 dni retencji. Loguj jeden zwięzły wpis na żądanie plus wpisy operacji; nie loguj ciał ani nagłówków. Po przekroczeniu limitu Cloudflare przestaje przyjmować logi do końca dnia UTC.
 - **Jedno miejsce z `console`** — `console.info/warn/error` wolno wywoływać wyłącznie w `src/lib/observability.ts`; reszta kodu używa `Logger`. ESLint dostaje wyjątek tylko dla tego pliku.
-- **Brak PII** — logger odrzuca zdenylistowane klucze (`email`, `password`, `token`, `cookie`, `authorization`, `body`, `query`, `secret`, `apikey`, `key`) i nie serializuje stosu błędów. Komunikaty błędów Supabase nie zawierają adresu e-mail; nie przekazuj go do logów.
+- **Brak PII** — logger odrzuca klucze wrażliwe także w wariantach camelCase/snake_case (`token`, `password`, `secret`, `cookie`, `authorization`, `email`, `session`, `body`, `query`, `apikey`, `key`) i redaguje e-maile/JWT/Bearer w stringach; nie serializuje stosu błędów. Komunikaty błędów Supabase nie zawierają adresu e-mail; nie przekazuj go do logów.
 - **Zachowanie auth** — trasy signin/signup zachowują dotychczasowe przekierowania i komunikaty; zmienia się tylko logowanie i widoczność błędu signout. Nie zmieniaj logiki sesji ani potwierdzania e-maila.
 
 ## Phase 1: Fundament observability i logowanie żądań
@@ -82,7 +82,7 @@ Ta faza tworzy testowalny moduł obserwowalności i podłącza go do middleware.
 - `serializeError(error)` — zwraca `errorName`, `errorMessage` oraz `errorCode`/`errorStatus`, jeśli istnieją; nie zwraca stosu.
 - `newRequestId()` — `crypto.randomUUID()`.
 - `elapsedMs(startedAt, now?)` — zaokrąglony czas w ms z jedną cyfrą po przecinku.
-- `finalizeResponse(response, { requestId, durationMs })` — klonuje odpowiedź z `X-Request-Id` i `Server-Timing: app;dur=<ms>`; zachowuje status, statusText i body, a dla 204/304 używa `null` body; dopisuje `Server-Timing`, jeśli nagłówek już istnieje.
+- `finalizeResponse(response, { requestId, durationMs })` — klonuje odpowiedź z `X-Request-Id` i `Server-Timing: app;dur=<ms>`; zachowuje status, statusText i body, a dla 204/304 używa `null` body; zachowuje inne metryki `Server-Timing`, a istniejącą metrykę `app` zastępuje.
 - `getRequestLogger(locals)` — zwraca `locals.logger` albo tworzy fallback z `locals.requestId` lub nowym UUID.
 - `withOperation(logger, { name, budgetMs?, now? }, fn)` — mierzy czas, loguje `operation.completed` (info) lub `operation.slow` (warn) po przekroczeniu `budgetMs`, loguje `operation.failed` (error) z polami błędu i ponownie rzuca wyjątek; nie loguje wyniku operacji.
 
@@ -92,7 +92,14 @@ Kluczowy kontrakt finalizacji odpowiedzi:
 const headers = new Headers(response.headers);
 headers.set("X-Request-Id", requestId);
 const existing = headers.get("Server-Timing");
-headers.set("Server-Timing", existing ? `${existing}, app;dur=${durationMs}` : `app;dur=${durationMs}`);
+const metrics = existing
+  ? existing
+      .split(",")
+      .map((metric) => metric.trim())
+      .filter((metric) => metric.length > 0 && !/^app(?:;|$)/.test(metric))
+  : [];
+metrics.push(`app;dur=${durationMs}`);
+headers.set("Server-Timing", metrics.join(", "));
 const body = response.status === 204 || response.status === 304 ? null : response.body;
 return new Response(body, { status: response.status, statusText: response.statusText, headers });
 ```
@@ -207,7 +214,7 @@ Ta faza zamienia logi w widoczne dla użytkownika zachowanie: dodaje polską str
 
 #### 6. Testy tras auth
 
-**File**: `src/pages/api/auth/auth-routes.test.ts`
+**File**: `src/lib/auth-routes.test.ts`
 
 **Intent**: Udowodnić redirecty i logi tras auth bez prawdziwego Supabase i bez sieci.
 
@@ -299,7 +306,7 @@ Ta faza domyka pętlę: smoke weryfikuje nagłówki na zbudowanej aplikacji, CI 
 ### Unit Tests:
 
 - `src/lib/observability.test.ts`: kształt i poziomy logów, redakcja kluczy wrażliwych, przycinanie stringów, serializacja `Error` i obiektów błędów, `withOperation` dla sukcesu/limitu/wyjątku, `finalizeResponse` dla nagłówków i body 204, fallback `getRequestLogger`.
-- `src/pages/api/auth/auth-routes.test.ts`: redirecty signin/signup/signout, logi `operation.completed`, `auth.failed`, `auth.signout_failed`, zachowanie `?confirmed=1` i widoczność błędu signout. Mock `@/lib/supabase`; brak sieci i Supabase.
+- `src/lib/auth-routes.test.ts`: redirecty signin/signup/signout, logi `operation.completed`, `auth.failed`, `auth.signout_failed`, zachowanie `?confirmed=1` i widoczność błędu signout. Mock `@/lib/supabase`; brak sieci i Supabase.
 
 ### Integration Tests:
 

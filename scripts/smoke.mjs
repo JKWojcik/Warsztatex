@@ -40,7 +40,11 @@ async function request(path, { method = "GET", form } = {}) {
 }
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-const SERVER_TIMING_PATTERN = /^app;dur=\d+(?:\.\d+)?/;
+const SERVER_TIMING_PATTERN = /app;dur=\d+(?:\.\d+)?/;
+const OBSERVABILITY_HEADERS = {
+  "x-request-id": (value) => UUID_PATTERN.test(value),
+  "server-timing": (value) => SERVER_TIMING_PATTERN.test(value),
+};
 
 const steps = [
   [
@@ -48,13 +52,14 @@ const steps = [
     () => request("/"),
     {
       status: 200,
-      headers: {
-        "x-request-id": (value) => UUID_PATTERN.test(value),
-        "server-timing": (value) => SERVER_TIMING_PATTERN.test(value),
-      },
+      headers: OBSERVABILITY_HEADERS,
     },
   ],
-  ["dashboard redirects anonymous user", () => request("/dashboard"), { status: 302, location: "/auth/signin" }],
+  [
+    "dashboard redirects anonymous user",
+    () => request("/dashboard"),
+    { status: 302, location: "/auth/signin", headers: OBSERVABILITY_HEADERS },
+  ],
   [
     "signup creates account",
     () => request("/api/auth/signup", { method: "POST", form: { email, password } }),

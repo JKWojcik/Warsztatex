@@ -1,0 +1,140 @@
+import type { APIContext } from "astro";
+import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from "vitest";
+import { createClient } from "@/lib/supabase";
+import { onRequest } from "@/middleware";
+
+vi.mock("@/lib/supabase", () => ({
+  createClient: vi.fn(),
+}));
+
+type SupabaseClientStub = NonNullable<ReturnType<typeof createClient>>;
+type ConsoleSpy = MockInstance<typeof console.info>;
+
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+
+function createContext(path = "/dashboard", headers?: HeadersInit): APIContext {
+  const request = new Request(`http://localhost${path}`, { headers });
+
+  return {
+    request,
+    url: new URL(request.url),
+    locals: { user: null },
+    cookies: {} as APIContext["cookies"],
+    redirect: (location: string) => new Response(null, { status: 302, headers: { Location: location } }),
+  } as unknown as APIContext;
+}
+
+function createClientStub(getUser: () => Promise<unknown>): SupabaseClientStub {
+  return { auth: { getUser } } as unknown as SupabaseClientStub;
+}
+
+function parseLastEntry(spy: ConsoleSpy): Record<string, unknown> {
+  const line: unknown = spy.mock.calls.at(-1)?.[0];
+
+  if (typeof line !== "string") {
+    throw new Error("Expected a string log line");
+  }
+
+  const parsed: unknown = JSON.parse(line);
+
+  if (typeof parsed !== "object" || parsed === null) {
+    throw new Error("Expected a JSON object log entry");
+  }
+
+  return parsed as Record<string, unknown>;
+}
+
+describe("middleware", () => {
+  let infoSpy: ConsoleSpy;
+  let errorSpy: ConsoleSpy;
+
+  beforeEach(() => {
+    vi.mocked(createClient).mockReset();
+    infoSpy = vi.spyOn(console, "info").mockImplementation(() => undefined);
+    errorSpy = vi.spyOn(console, "error").mockImplementation(() => undefined);
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("redirects anonymous users from protected routes with observability headers", async () => {
+    vi.mocked(createClient).mockReturnValue(null);
+
+    const context = createContext("/dashboard");
+    const next = vi.fn(() => Promise.resolve(new Response("page")));
+    const response = (await onRequest(context, next)) as Response;
+
+    expect(response.status).toBe(302);
+    expect(response.headers.get("Location")).toBe("/auth/signin");
+    expect(response.headers.get("X-Request-Id")).toMatch(UUID_PATTERN);
+    expect(response.headers.get("Server-Timing")).toMatch(/^app;dur=[\d.]+$/);
+    expect(next).not.toHaveBeenCalled();
+    expect(parseLastEntry(infoSpy)).toMatchObject({
+      event: "http.request",
+      method: "GET",
+      path: "/dashboard",
+      status: 302,
+      outcome: "redirect",
+    });
+  });
+
+  it("preserves multiple Set-Cookie headers and logs the authenticated user", async () => {
+    vi.mocked(createClient).mockReturnValue(
+      createClientStub(() => Promise.resolve({ data: { user: { id: "user-1" } } })),
+    );
+
+    const nextResponse = new Response("ok", { status: 200 });
+    nextResponse.headers.append("Set-Cookie", "a=1; Path=/");
+    nextResponse.headers.append("Set-Cookie", "b=2; Path=/");
+    const context = createContext("/dashboard");
+    const response = (await onRequest(
+      context,
+      vi.fn(() => Promise.resolve(nextResponse)),
+    )) as Response;
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get("X-Request-Id")).toMatch(UUID_PATTERN);
+    expect(response.headers.get("Server-Timing")).toMatch(/^app;dur=[\d.]+$/);
+    expect(response.headers.getSetCookie()).toEqual(["a=1; Path=/", "b=2; Path=/"]);
+    expect(parseLastEntry(infoSpy)).toMatchObject({
+      event: "http.request",
+      path: "/dashboard",
+      status: 200,
+      userId: "user-1",
+      outcome: "ok",
+    });
+  });
+
+  it("logs failures with cfRay and rethrows", async () => {
+    vi.mocked(createClient).mockReturnValue(createClientStub(() => Promise.reject(new Error("auth unavailable"))));
+
+    const context = createContext("/dashboard", { "cf-ray": "ray-1" });
+    const next = vi.fn(() => Promise.resolve(new Response("unreachable")));
+
+    await expect(onRequest(context, next)).rejects.toThrow("auth unavailable");
+
+    expect(context.locals.requestFailed).toBe(true);
+    expect(next).not.toHaveBeenCalled();
+    expect(parseLastEntry(errorSpy)).toMatchObject({
+      event: "http.request.failed",
+      path: "/dashboard",
+      status: 500,
+      cfRay: "ray-1",
+      errorName: "Error",
+      errorMessage: "auth unavailable",
+    });
+  });
+
+  it("does not redirect a failed protected request while rendering the error page", async () => {
+    vi.mocked(createClient).mockReturnValue(null);
+
+    const context = createContext("/dashboard");
+    context.locals.requestFailed = true;
+    const next = vi.fn(() => Promise.resolve(new Response("error page", { status: 500 })));
+    const response = (await onRequest(context, next)) as Response;
+
+    expect(response.status).toBe(500);
+    expect(next).toHaveBeenCalledTimes(1);
+  });
+});

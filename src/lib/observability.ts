@@ -20,20 +20,15 @@ export interface OperationOptions {
   now?: () => number;
 }
 
-const SENSITIVE_KEYS = new Set([
-  "email",
-  "password",
-  "token",
-  "cookie",
-  "authorization",
-  "body",
-  "query",
-  "secret",
-  "apikey",
-  "key",
-]);
+const SENSITIVE_KEY_EXACT = new Set(["body", "query", "key"]);
+
+const SENSITIVE_KEY_PARTS = ["token", "password", "secret", "cookie", "authorization", "email", "session", "apikey"];
 
 const MAX_STRING_LENGTH = 512;
+
+const EMAIL_PATTERN = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;
+const JWT_PATTERN = /\beyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\b/g;
+const BEARER_PATTERN = /\bBearer\s+[A-Za-z0-9._~+/-]+=*/gi;
 
 type LogLevel = "info" | "warn" | "error";
 
@@ -41,16 +36,30 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
 }
 
+function isSensitiveKey(key: string): boolean {
+  const normalized = key.toLowerCase().replace(/[-_]/g, "");
+
+  return SENSITIVE_KEY_EXACT.has(normalized) || SENSITIVE_KEY_PARTS.some((part) => normalized.includes(part));
+}
+
+function redactString(value: string): string {
+  return value
+    .replace(EMAIL_PATTERN, "[redacted-email]")
+    .replace(JWT_PATTERN, "[redacted-token]")
+    .replace(BEARER_PATTERN, "Bearer [redacted-token]");
+}
+
 export function sanitizeFields(fields: LogFields): LogFields {
   const sanitized: LogFields = {};
 
   for (const [key, value] of Object.entries(fields)) {
-    if (value === undefined || SENSITIVE_KEYS.has(key.toLowerCase())) {
+    if (value === undefined || isSensitiveKey(key)) {
       continue;
     }
 
     if (typeof value === "string") {
-      sanitized[key] = value.length > MAX_STRING_LENGTH ? value.slice(0, MAX_STRING_LENGTH) : value;
+      const redacted = redactString(value);
+      sanitized[key] = redacted.length > MAX_STRING_LENGTH ? redacted.slice(0, MAX_STRING_LENGTH) : redacted;
     } else {
       sanitized[key] = value;
     }
@@ -68,11 +77,11 @@ export function createLogger(context: RequestLogContext): Logger {
 
   function write(level: LogLevel, event: string, fields: LogFields = {}): void {
     const entry: LogFields = {
+      ...sanitizeFields(fields),
       ts: new Date().toISOString(),
       level,
       event,
       ...baseFields,
-      ...sanitizeFields(fields),
     };
     const line = JSON.stringify(entry);
 

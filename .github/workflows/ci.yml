@@ -24,6 +24,12 @@ jobs:
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_KEY: ${{ secrets.SUPABASE_KEY }}
+      - name: Reject test routes in build
+        run: |
+          if grep -qE '"route": ".*\.test"' dist/server/entry.mjs; then
+            echo "Test file was emitted as an Astro route; move it outside src/pages." >&2
+            exit 1
+          fi
 
   smoke:
     runs-on: ubuntu-latest

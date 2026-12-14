@@ -9,7 +9,9 @@ if (requestId) {
 }
 
 if (requestStartedAt !== undefined) {
-  Astro.response.headers.set("Server-Timing", `app;dur=${elapsedMs(requestStartedAt)}`);
+  const timing = `app;dur=${elapsedMs(requestStartedAt)}`;
+  const existing = Astro.response.headers.get("Server-Timing");
+  Astro.response.headers.set("Server-Timing", existing ? `${existing}, ${timing}` : timing);
 }
 ---
 

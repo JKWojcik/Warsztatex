@@ -144,6 +144,7 @@ describe("auth API routes", () => {
       const logger = createLogger({ requestId: REQUEST_ID });
       const response = await signIn(createContext({ form: { email: EMAIL, password: PASSWORD }, logger }));
 
+      expect(response.status).toBe(302);
       expect(response.headers.get("Location")).toBe(`/auth/signin?error=${encodeURIComponent(authError.message)}`);
       expect(findEntry(warnSpy, "auth.failed")).toMatchObject({
         operation: "auth.signin",
@@ -162,6 +163,7 @@ describe("auth API routes", () => {
       const logger = createLogger({ requestId: REQUEST_ID });
       const response = await signIn(createContext({ form: { email: EMAIL, password: PASSWORD }, logger }));
 
+      expect(response.status).toBe(302);
       expect(response.headers.get("Location")).toBe(`/auth/signin?error=${encodeURIComponent(NOT_CONFIGURED_MESSAGE)}`);
       expect(findEntry(warnSpy, "auth.unavailable")).toMatchObject({ operation: "auth.signin" });
       expect(findEntry(infoSpy, "operation.completed")).toMatchObject({ operation: "auth.signin" });
@@ -180,6 +182,7 @@ describe("auth API routes", () => {
       const logger = createLogger({ requestId: REQUEST_ID });
       const response = await signUp(createContext({ form: { email: EMAIL, password: PASSWORD }, logger }));
 
+      expect(response.status).toBe(302);
       expect(response.headers.get("Location")).toBe("/auth/confirm-email?confirmed=1");
       expect(findEntry(infoSpy, "operation.completed")).toMatchObject({ operation: "auth.signup" });
       expect(logLines(infoSpy).join("\n")).not.toContain("session-token");
@@ -198,6 +201,7 @@ describe("auth API routes", () => {
       const logger = createLogger({ requestId: REQUEST_ID });
       const response = await signUp(createContext({ form: { email: EMAIL, password: PASSWORD }, logger }));
 
+      expect(response.status).toBe(302);
       expect(response.headers.get("Location")).toBe("/auth/confirm-email");
       expect(findEntry(infoSpy, "operation.completed")).toMatchObject({ operation: "auth.signup" });
       expectNoSensitiveData([infoSpy, warnSpy, errorSpy]);
@@ -213,6 +217,7 @@ describe("auth API routes", () => {
       const logger = createLogger({ requestId: REQUEST_ID });
       const response = await signUp(createContext({ form: { email: EMAIL, password: PASSWORD }, logger }));
 
+      expect(response.status).toBe(302);
       expect(response.headers.get("Location")).toBe(
         `/auth/signup?error=${encodeURIComponent("User already registered")}`,
       );
@@ -250,6 +255,7 @@ describe("auth API routes", () => {
       const logger = createLogger({ requestId: REQUEST_ID });
       const response = await signOut(createContext({ logger }));
 
+      expect(response.status).toBe(302);
       expect(response.headers.get("Location")).toBe(`/auth/signin?error=${encodeURIComponent("Network failure")}`);
       expect(findEntry(errorSpy, "auth.signout_failed")).toMatchObject({
         operation: "auth.signout",
@@ -265,6 +271,7 @@ describe("auth API routes", () => {
       const logger = createLogger({ requestId: REQUEST_ID });
       const response = await signOut(createContext({ logger }));
 
+      expect(response.status).toBe(302);
       expect(response.headers.get("Location")).toBe(`/auth/signin?error=${encodeURIComponent(NOT_CONFIGURED_MESSAGE)}`);
       expect(findEntry(errorSpy, "auth.signout_failed")).toMatchObject({
         operation: "auth.signout",

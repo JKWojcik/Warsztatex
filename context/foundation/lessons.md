@@ -29,3 +29,10 @@
 - **Problem**: Agent rezygnuje z testów albo zakłada brak możliwości, gdy zadanie wymaga Dockera lub Linuksa, przez co weryfikacja jest niepełna lub niepotrzebnie trafia do użytkownika.
 - **Rule**: Komputer działa na Windows, ale dostępny jest WSL z Ubuntu i Dockerem — używaj `wsl.exe` do uruchamiania testów, kontenerów i weryfikacji wymagających Linuksa zamiast zgłaszać brak możliwości. Gdy test wymaga dłużej działających usług, utrzymaj sesję WSL, bo środowisko może usypiać między wywołaniami.
 - **Applies to**: plan, implement
+
+## Review przed pushem na master
+
+- **Context**: Przepływ pracy po implementacji, przed pushem i deployem.
+- **Problem**: Na master trafia kod bez wcześniejszego review, przez co błędy i odstępstwa od planu są wykrywane dopiero po wdrożeniu.
+- **Rule**: Proponuj i przeprowadzaj review implementacji przed pushem zmian na master. Commity lokalne są dozwolone, ale pushuj dopiero sprawdzony kod.
+- **Applies to**: plan, implement, impl-review

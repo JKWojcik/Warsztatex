@@ -164,10 +164,10 @@ Aplikacja działa pod `http://localhost:4321`. Jeśli `SUPABASE_URL` lub `SUPABA
 │ │ ├── auth/ # formularze logowania i rejestracji (React)
 │ │ └── ui/ # komponenty UI (button, LibBadge)
 │ ├── layouts/Layout.astro
-│ ├── lib/ # supabase.ts, observability.ts (+ test), database.types.ts (generowany), config-status.ts, utils.ts
+│ ├── lib/ # supabase.ts, observability.ts (+ test), auth-routes.test.ts, database.types.ts (generowany), config-status.ts, utils.ts
 │ ├── middleware.ts # sesja użytkownika, requestId i nagłówki odpowiedzi
 │ ├── pages/
-│ │ ├── api/auth/ # signin.ts, signup.ts, signout.ts (+ auth-routes.test.ts)
+│ │ ├── api/auth/ # signin.ts, signup.ts, signout.ts
 │ │ ├── auth/ # signin, signup, confirm-email
 │ │ ├── 500.astro # strona błędu serwera z requestId
 │ │ ├── dashboard.astro
@@ -215,7 +215,7 @@ Testy jednostkowe JS/TS uruchamiane są przez `npm test` (Vitest); warstwę dany
 npm test
 ```
 
-`src/lib/observability.test.ts` pokrywa logger, sanityzację pól wrażliwych, `serializeError`, `finalizeResponse` i `withOperation`; `src/pages/api/auth/auth-routes.test.ts` sprawdza trasy signin, signup i signout z zamockowanym klientem Supabase, w tym brak danych wrażliwych w logach. Testy nie wymagają Dockera ani działającego Supabase.
+`src/lib/observability.test.ts` pokrywa logger, sanityzację pól wrażliwych, `serializeError`, `finalizeResponse` i `withOperation`; `src/lib/auth-routes.test.ts` sprawdza trasy signin, signup i signout z zamockowanym klientem Supabase, w tym brak danych wrażliwych w logach. Testy nie wymagają Dockera ani działającego Supabase.
 
 ### Testy bazy danych (pgTAP)
 
@@ -269,7 +269,7 @@ Logi mają postać jednej linii JSON na zdarzenie (przykład sformatowany do czy
 }
 ```
 
-Pola bazowe każdego wpisu to `ts`, `level`, `event` i `requestId`; `cfRay` i `userId` pojawiają się, gdy są dostępne. Zdarzenie `http.request` dodaje `method`, `path`, `status`, `durationMs` i `outcome` (`ok`, `redirect`, `client_error`, `error`). `Logger` z `src/lib/observability.ts` usuwa pola wrażliwe (`email`, `password`, `token`, `cookie`, `authorization`, `body`, `query`, `secret`, `apikey`, `key`), skraca stringi do 512 znaków, a błędy serializuje bez stack trace'a. Nie loguj PII — adresów e-mail, haseł, cookies, tokenów, treści żądań ani danych klientów.
+Pola bazowe każdego wpisu to `ts`, `level`, `event` i `requestId`; `cfRay` i `userId` pojawiają się, gdy są dostępne. Zdarzenie `http.request` dodaje `method`, `path`, `status`, `durationMs` i `outcome` (`ok`, `redirect`, `client_error`, `error`). `Logger` z `src/lib/observability.ts` normalizuje nazwy kluczy (camelCase/snake_case) i odrzuca warianty `email`, `password`, `token`, `cookie`, `authorization`, `session`, `secret`, `apikey`, `body`, `query` i `key`; w stringach redaguje e-maile, JWT i nagłówki `Bearer`, skraca je do 512 znaków, a błędy serializuje bez stack trace'a. Nie loguj PII — adresów e-mail, haseł, cookies, tokenów, treści żądań ani danych klientów.
 
 Operacje serwerowe opakowuj `withOperation(logger, { name, budgetMs }, fn)`: sukces loguje `operation.completed`, przekroczenie budżetu `operation.slow`, a wyjątek `operation.failed` (ponownie rzucony). Docelowe wyszukiwanie AI ma budżet 10 s (`budgetMs: 10_000`), zgodny z wymaganiem odpowiedzi w ≤ 10 s.
 
