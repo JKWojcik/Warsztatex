@@ -1,6 +1,6 @@
 begin;
 
-select plan(8);
+select plan(11);
 
 insert into auth.users (instance_id, id, aud, role, email, encrypted_password, email_confirmed_at)
 values
@@ -99,6 +99,30 @@ with inserted as (
 )
 select is(user_id, '11111111-1111-1111-1111-111111111111'::uuid, 'Insert bez user_id przyjmuje tożsamość A')
 from inserted;
+
+with updated_own as (
+  update public.owner_isolation_probe
+  set note = 'wiersz A1 po aktualizacji'
+  where id = 'aaaaaaaa-0000-0000-0000-000000000001'
+  returning 1 as touched
+)
+select is(count(*)::int, 1, 'A aktualizuje własny wiersz') from updated_own;
+
+with deleted_own as (
+  delete from public.owner_isolation_probe
+  where note = 'wiersz A3 bez user_id'
+  returning 1 as touched
+)
+select is(count(*)::int, 1, 'A usuwa własny wiersz') from deleted_own;
+
+set local role anon;
+set local request.jwt.claims = '{}';
+
+select is(
+  (select count(*)::int from public.owner_isolation_probe),
+  0,
+  'Anon nie widzi żadnych wierszy'
+);
 
 reset role;
 

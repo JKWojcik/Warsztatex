@@ -13,7 +13,7 @@
     "smoke": "node scripts/smoke.mjs",
     "db:reset": "supabase db reset",
     "db:test": "supabase test db",
-    "db:types": "supabase gen types typescript --local --schema public > src/lib/database.types.ts"
+    "db:types": "node scripts/db-types.mjs"
   },
   "dependencies": {
     "@astrojs/check": "^0.9.12",

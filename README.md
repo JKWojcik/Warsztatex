@@ -252,6 +252,8 @@ npx supabase db push
 
 `supabase db reset` działa wyłącznie lokalnie — nigdy nie kieruj go na projekt zdalny. `db push` uruchamia wszystkie nieaplikowane migracje po kolei i nie cofa zmian, dlatego błąd w migracji naprawia się nową, korygującą migracją. Szczegóły wzorca i nazewnictwa opisuje `supabase/migrations/README.md`.
 
+Przed pierwszym `db push` i przed każdą migracją zmieniającą schemat potwierdź, że projekt ma aktualny backup lub point-in-time recovery i że umiesz go przywrócić. Migracje są forward-only, a `on delete cascade` do `auth.users` usuwa historię konta bez możliwości cofnięcia.
+
 Wdrożenie awaryjne z lokalnej maszyny:
 
 ```bash

@@ -65,6 +65,19 @@ create policy "<table>_delete_own" on public.<table>
 
 Każda tabela powiązana (np. `vehicles` wskazujące na `clients`) dostaje własne `user_id` z tym samym `default auth.uid()` i kompletem czterech polityk. Nie polegaj na FK do tabeli nadrzędnej ani na `join` wewnątrz polityki: RLS działa per tabela, a polityka z `join` jest wolniejsza i łatwo ją ominąć. Relację do rodzica trzymaj przez FK (`references public.<parent> (id) on delete cascade`), a `user_id` jest jej niezależnym zabezpieczeniem.
 
+Żeby FK nie pozwolił wskazać rodzica innego konta, tabela nadrzędna dostaje `unique (id, user_id)`, a tabela powiązana — composite FK po obu kolumnach:
+
+```sql
+-- na tabeli nadrzędnej
+alter table public.clients
+  add constraint clients_id_user_id_key unique (id, user_id);
+
+-- w tabeli powiązanej
+client_id uuid not null,
+foreign key (client_id, user_id)
+  references public.clients (id, user_id) on delete cascade
+```
+
 ## Weryfikacja lokalna
 
 Po każdej zmianie schematu uruchom po kolei (wymaga Dockera i `npx supabase start`):
