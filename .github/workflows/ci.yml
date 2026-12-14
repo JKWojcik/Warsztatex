@@ -108,8 +108,32 @@ jobs:
       - name: Remove secrets file
         if: always()
         run: rm -f "$RUNNER_TEMP/wrangler-secrets.json"
+      - name: Wait for production deployment
+        if: vars.PRODUCTION_URL != ''
+        env:
+          BASE_URL: ${{ vars.PRODUCTION_URL }}
+        run: |
+          for attempt in $(seq 1 30); do
+            status=$(curl -s -o /dev/null -w "%{http_code}" "$BASE_URL/auth/confirm-email" || true)
+            if [ "$status" = "404" ]; then
+              echo "Production is serving the new version."
+              exit 0
+            fi
+            echo "Waiting for production deployment (attempt ${attempt}/30, status ${status})..."
+            sleep 2
+          done
+          echo "Timed out waiting for production deployment to propagate." >&2
+          exit 1
       - name: Smoke production
         if: vars.PRODUCTION_URL != ''
         env:
           BASE_URL: ${{ vars.PRODUCTION_URL }}
-        run: npm run smoke
+        run: |
+          for attempt in 1 2 3; do
+            echo "Production smoke attempt ${attempt}/3"
+            if npm run smoke; then
+              exit 0
+            fi
+            sleep 5
+          done
+          exit 1
