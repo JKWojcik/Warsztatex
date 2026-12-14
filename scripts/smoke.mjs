@@ -36,6 +36,7 @@ async function request(path, { method = "GET", form } = {}) {
     status: response.status,
     location: response.headers.get("location") ?? "",
     headers: Object.fromEntries(response.headers),
+    body: await response.text(),
   };
 }
 
@@ -63,7 +64,22 @@ const steps = [
   [
     "signup creates account",
     () => request("/api/auth/signup", { method: "POST", form: { email, password } }),
-    { status: 302, location: "/auth/confirm-email" },
+    { status: 302, location: "/dashboard" },
+  ],
+  [
+    "signed-in home renders with observability headers",
+    () => request("/"),
+    { status: 200, headers: OBSERVABILITY_HEADERS },
+  ],
+  [
+    "signed-in auth signin redirects to dashboard",
+    () => request("/auth/signin"),
+    { status: 302, location: "/dashboard", headers: OBSERVABILITY_HEADERS },
+  ],
+  [
+    "signed-in auth signup redirects to dashboard",
+    () => request("/auth/signup"),
+    { status: 302, location: "/dashboard", headers: OBSERVABILITY_HEADERS },
   ],
   [
     "signin rejects wrong password",
@@ -73,11 +89,21 @@ const steps = [
   [
     "signin accepts correct password",
     () => request("/api/auth/signin", { method: "POST", form: { email, password } }),
-    { status: 302, location: "/" },
+    { status: 302, location: "/dashboard" },
   ],
   ["dashboard renders for signed-in user", () => request("/dashboard"), { status: 200 }],
   ["signout clears session", () => request("/api/auth/signout", { method: "POST" }), { status: 302, location: "/" }],
   ["dashboard redirects after signout", () => request("/dashboard"), { status: 302, location: "/auth/signin" }],
+  [
+    "confirm-email route is gone",
+    () => request("/auth/confirm-email"),
+    { status: 404, headers: OBSERVABILITY_HEADERS },
+  ],
+  [
+    "unknown route shows Polish 404",
+    () => request("/nie-ma-takiej-strony"),
+    { status: 404, headers: OBSERVABILITY_HEADERS, bodyIncludes: "Nie znaleziono strony" },
+  ],
 ];
 
 let failed = 0;
@@ -88,11 +114,15 @@ for (const [name, run, expected] of steps) {
   const headersOk = Object.entries(expected.headers ?? {}).every(([header, check]) =>
     check(actual.headers[header] ?? ""),
   );
-  const ok = statusOk && locationOk && headersOk;
+  const bodyOk = expected.bodyIncludes === undefined || actual.body.includes(expected.bodyIncludes);
+  const ok = statusOk && locationOk && headersOk && bodyOk;
   console.log(`${ok ? "PASS" : "FAIL"}  ${name}  -> ${actual.status} ${actual.location}`);
   if (!ok) {
     failed++;
     console.log(`      expected ${expected.status} ${expected.location ?? ""}`);
+    if (expected.bodyIncludes !== undefined) {
+      console.log(`      body should contain: ${expected.bodyIncludes}`);
+    }
     for (const header of Object.keys(expected.headers ?? {})) {
       console.log(`      ${header}: ${actual.headers[header] ?? "(missing)"}`);
     }

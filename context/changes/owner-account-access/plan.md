@@ -497,30 +497,30 @@ Ta faza aktualizuje bezzależnościowy smoke do nowego przepływu, dokumentuje s
 
 #### Automated
 
-- [x] 3.1 Unit tests pass: `npm test`
-- [x] 3.2 Lint passes: `npm run lint`
-- [x] 3.3 Typecheck passes: `npx astro sync && npx astro check`
-- [x] 3.4 Build passes: `npm run build`
+- [x] 3.1 Unit tests pass: `npm test` — 035ac79
+- [x] 3.2 Lint passes: `npm run lint` — 035ac79
+- [x] 3.3 Typecheck passes: `npx astro sync && npx astro check` — 035ac79
+- [x] 3.4 Build passes: `npm run build` — 035ac79
 
 #### Manual
 
-- [x] 3.5 Wrong password shows „Nieprawidłowy adres e-mail lub hasło.”
-- [x] 3.6 Sign-up with an existing e-mail shows „Konto z tym adresem e-mail już istnieje.”
-- [x] 3.7 Sign-out failure shows a Polish error on the panel, and missing Supabase configuration shows a Polish message on sign-in/sign-up
-- [x] 3.8 A non-existent route returns 404 with the Polish 404 page and Polish title
+- [x] 3.5 Wrong password shows „Nieprawidłowy adres e-mail lub hasło.” — 035ac79
+- [x] 3.6 Sign-up with an existing e-mail shows „Konto z tym adresem e-mail już istnieje.” — 035ac79
+- [x] 3.7 Sign-out failure shows a Polish error on the panel, and missing Supabase configuration shows a Polish message on sign-in/sign-up — 035ac79
+- [x] 3.8 A non-existent route returns 404 with the Polish 404 page and Polish title — 035ac79
 
 ### Phase 4: Smoke, dokumentacja i weryfikacja
 
 #### Automated
 
-- [ ] 4.1 Lint passes: `npm run lint`
-- [ ] 4.2 Unit tests pass: `npm test`
-- [ ] 4.3 Typecheck passes: `npx astro sync && npx astro check`
-- [ ] 4.4 Build passes: `npm run build`
-- [ ] 4.5 Smoke passes: `BASE_URL=http://localhost:4321 npm run smoke`
-- [ ] 4.6 No stale references: `git grep -n "/auth/confirm-email" -- src README.md AGENTS.md` returns no matches
+- [x] 4.1 Lint passes: `npm run lint`
+- [x] 4.2 Unit tests pass: `npm test`
+- [x] 4.3 Typecheck passes: `npx astro sync && npx astro check`
+- [x] 4.4 Build passes: `npm run build`
+- [x] 4.5 Smoke passes: `BASE_URL=http://localhost:4321 npm run smoke`
+- [x] 4.6 No stale references: `git grep -n "/auth/confirm-email" -- src README.md AGENTS.md` returns no matches
 
 #### Manual
 
-- [ ] 4.7 README and AGENTS.md accurately describe the Polish start screen, redirects and removed confirm-email
-- [ ] 4.8 Full UX walkthrough on preview passes: Polish start, sign-up → dashboard, sign-out → start, sign-in → dashboard, auth redirects, Polish error messages and Polish 404 page
+- [x] 4.7 README and AGENTS.md accurately describe the Polish start screen, redirects and removed confirm-email
+- [x] 4.8 Full UX walkthrough on preview passes: Polish start, sign-up → dashboard, sign-out → start, sign-in → dashboard, auth redirects, Polish error messages and Polish 404 page

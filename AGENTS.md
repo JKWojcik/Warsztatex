@@ -27,7 +27,7 @@ Warsztatex is an Astro 7 SSR app (React 19 islands, Tailwind 4, Supabase auth) f
 ## Architecture and style
 
 - Prefer `.astro`; add a React island with `client:load` only where it renders interaction.
-- `src/middleware.ts` resolves `Astro.locals.user` on every request, assigns `requestId`/`logger` to locals and finalizes every response with `X-Request-Id` and `Server-Timing`. Add new protected prefixes to `PROTECTED_ROUTES`; the type lives in `src/env.d.ts`.
+- `src/middleware.ts` resolves `Astro.locals.user` on every request, assigns `requestId`/`logger` to locals and finalizes every response with `X-Request-Id` and `Server-Timing`. Authenticated requests to `/auth/*` are redirected to `/dashboard` (`AUTH_ROUTE_PREFIX`), so new auth screens or protected routes require consciously updating the matching list or rule (`AUTH_ROUTE_PREFIX` / `PROTECTED_ROUTES`); the type lives in `src/env.d.ts`.
 - Astro sessions are disabled (`session: false`) and the Cloudflare adapter uses `imageService: "passthrough"`; auth is Supabase cookie-based. Do not add KV/IMAGES bindings unless a feature needs them.
 - API routes under `src/pages/api/` export uppercase methods, parse `formData()` and redirect with `?error=`; copy `src/pages/api/auth/signin.ts`. Handlers log through `withOperation` and the request `Logger`, never raw `console`.
 - Use the `@/*` alias for `src/*`. Tailwind 4 runs via the Vite plugin with no Tailwind config. shadcn/ui uses the "new-york" style in `src/components/ui`; merge classes with `cn()` from `@/lib/utils`.

@@ -7,7 +7,9 @@ Aplikacja webowa dla właściciela warsztatu samochodowego. Zapisuje historię u
 ### Zaimplementowane
 
 - Astro 7 w trybie SSR (`output: "server"`) z React 19 i TypeScript.
-- Supabase Auth: rejestracja, logowanie, wylogowanie oraz ochrona `/dashboard` przez middleware.
+- Supabase Auth: rejestracja, logowanie, wylogowanie oraz ochrona `/dashboard` przez middleware. Logowanie i rejestracja kończą się w panelu, a zalogowany użytkownik jest przekierowywany z `/auth/*` do `/dashboard`.
+- Polski interfejs i produktowy ekran startowy „Warsztatex”: gość widzi „Zaloguj się” i „Załóż konto”, a zalogowany „Przejdź do panelu” i „Wyloguj się”. Formularze auth, komunikaty błędów i strona 404 są po polsku.
+- Uwierzytelnianie bez potwierdzania e-maila: rejestracja od razu tworzy sesję i prowadzi do panelu, a aplikacja nie obsługuje ekranu potwierdzenia e-maila.
 - Fundament warstwy danych: migracja bazowa ze schematem `private`, kanoniczny szablon tabeli właścicielskiej w `supabase/migrations/README.md` i typowany klient Supabase (`src/lib/database.types.ts` generowany przez `npm run db:types`).
 - Izolacja danych per konto: RLS z czterema politykami na tabelę oraz testy pgTAP (`supabase/tests/database/`) uruchamiane przez `npm run db:test`.
 - Adapter Cloudflare Workers (`@astrojs/cloudflare`) i konfiguracja Wrangler.
@@ -21,8 +23,6 @@ Aplikacja webowa dla właściciela warsztatu samochodowego. Zapisuje historię u
 - Model danych i CRUD klientów, aut oraz usług z datą wykonania — tabele produktowe w `public` powstaną według szablonu z `supabase/migrations/README.md`.
 - Wyszukiwanie AI po polsku z odpowiedzią wskazującą zapisane usługi.
 - Speech-to-text dla języka polskiego.
-
-Strona główna i `/dashboard` to widoki startowe startera (nagłówek „10x Astro Starter”). Nie ma jeszcze interfejsu produktu. W `supabase/` znajdują się `config.toml`, migracja bazowa i szablon w `migrations/`, testy pgTAP w `tests/database/` oraz pusty `seed.sql`; nie ma natomiast tabel produktowych. Zależności do integracji AI i speech-to-text nie są dodane do `package.json`.
 
 ## Zakres MVP
 
@@ -113,7 +113,7 @@ SUPABASE_KEY=<anon key z npx supabase status>
 - Podgląd maili: `http://localhost:54324`
 - Zatrzymanie: `npx supabase stop`
 
-W lokalnej konfiguracji potwierdzanie e-maila jest wyłączone (`[auth.email] enable_confirmations = false` w `supabase/config.toml`), więc konto można utworzyć i od razu się zalogować.
+W lokalnej konfiguracji potwierdzanie e-maila jest wyłączone (`[auth.email] enable_confirmations = false` w `supabase/config.toml`), więc konto można utworzyć i od razu się zalogować. Aplikacja nie obsługuje potwierdzania e-maila, więc ta opcja musi pozostać wyłączona.
 
 ### Wariant chmurowy
 
@@ -124,7 +124,7 @@ SUPABASE_URL=https://<project-ref>.supabase.co
 SUPABASE_KEY=<anon-key>
 ```
 
-Aby logowanie działało od razu po rejestracji, wyłącz potwierdzanie e-maila w Authentication → Email → Confirm email.
+Aby logowanie działało od razu po rejestracji, wyłącz potwierdzanie e-maila w Authentication → Email → Confirm email. Aplikacja nie obsługuje potwierdzania e-maila, więc `enable_confirmations` musi być wyłączone również w chmurze.
 
 4. Uruchom serwer deweloperski:
 
@@ -164,11 +164,12 @@ Aplikacja działa pod `http://localhost:4321`. Jeśli `SUPABASE_URL` lub `SUPABA
 │ │ ├── auth/ # formularze logowania i rejestracji (React)
 │ │ └── ui/ # komponenty UI (button, LibBadge)
 │ ├── layouts/Layout.astro
-│ ├── lib/ # supabase.ts, observability.ts (+ test), auth-routes.test.ts, database.types.ts (generowany), config-status.ts, utils.ts
-│ ├── middleware.ts # sesja użytkownika, requestId i nagłówki odpowiedzi
+│ ├── lib/ # supabase.ts, observability.ts (+ test), auth-errors.ts (+ test), auth-routes.test.ts, database.types.ts (generowany), config-status.ts, utils.ts
+│ ├── middleware.ts # sesja użytkownika, redirecty auth i nagłówki odpowiedzi
 │ ├── pages/
 │ │ ├── api/auth/ # signin.ts, signup.ts, signout.ts
-│ │ ├── auth/ # signin, signup, confirm-email
+│ │ ├── auth/ # signin, signup
+│ │ ├── 404.astro # polska strona nie znalezionych tras
 │ │ ├── 500.astro # strona błędu serwera z requestId
 │ │ ├── dashboard.astro
 │ │ └── index.astro
@@ -189,17 +190,16 @@ Aplikacja działa pod `http://localhost:4321`. Jeśli `SUPABASE_URL` lub `SUPABA
 
 ## Uwierzytelnianie
 
-| Ścieżka               | Metoda | Opis                                                       |
-| --------------------- | ------ | ---------------------------------------------------------- |
-| `/auth/signin`        | GET    | Formularz logowania                                        |
-| `/auth/signup`        | GET    | Formularz rejestracji                                      |
-| `/auth/confirm-email` | GET    | Komunikat po rejestracji                                   |
-| `/api/auth/signin`    | POST   | Logowanie; sukces przekierowuje do `/`                     |
-| `/api/auth/signup`    | POST   | Rejestracja; sukces przekierowuje do `/auth/confirm-email` |
-| `/api/auth/signout`   | POST   | Wylogowanie; przekierowuje do `/`                          |
-| `/dashboard`          | GET    | Trasa chroniona                                            |
+| Ścieżka             | Metoda | Opis                                                                                                |
+| ------------------- | ------ | --------------------------------------------------------------------------------------------------- |
+| `/auth/signin`      | GET    | Formularz logowania                                                                                 |
+| `/auth/signup`      | GET    | Formularz rejestracji                                                                               |
+| `/api/auth/signin`  | POST   | Logowanie; sukces przekierowuje do `/dashboard`                                                     |
+| `/api/auth/signup`  | POST   | Rejestracja; sukces przekierowuje do `/dashboard`, a bez sesji do `/auth/signin?info=confirm-email` |
+| `/api/auth/signout` | POST   | Wylogowanie; przekierowuje do `/`                                                                   |
+| `/dashboard`        | GET    | Trasa chroniona                                                                                     |
 
-`src/lib/supabase.ts` tworzy klienta Supabase SSR z sesją opartą na cookies. `src/middleware.ts` działa przy każdym żądaniu: pobiera użytkownika, nadaje `requestId`, tworzy `Logger` i finalizuje odpowiedź nagłówkami `X-Request-Id` oraz `Server-Timing`. Lista chronionych tras to `PROTECTED_ROUTES = ["/dashboard"]`; dopasowanie odbywa się przez `startsWith`, a niezalogowany użytkownik jest przekierowywany do `/auth/signin`.
+`src/lib/supabase.ts` tworzy klienta Supabase SSR z sesją opartą na cookies. `src/middleware.ts` działa przy każdym żądaniu: pobiera użytkownika, nadaje `requestId`, tworzy `Logger` i finalizuje odpowiedź nagłówkami `X-Request-Id` oraz `Server-Timing`. Lista chronionych tras to `PROTECTED_ROUTES = ["/dashboard"]`; dopasowanie odbywa się przez `startsWith`, a niezalogowany użytkownik jest przekierowywany do `/auth/signin`. Zalogowany użytkownik odwiedzający `/auth/*` jest przekierowywany do `/dashboard`.
 
 Projekt nie ma jeszcze tabel produktowych — `public` pozostaje pusty, a aplikacja korzysta wyłącznie z wbudowanej tabeli `auth.users`. Istnieje migracja bazowa tworząca schemat `private`; nowe tabele powstaną według szablonu z `supabase/migrations/README.md`.
 
@@ -215,7 +215,7 @@ Testy jednostkowe JS/TS uruchamiane są przez `npm test` (Vitest); warstwę dany
 npm test
 ```
 
-`src/lib/observability.test.ts` pokrywa logger, sanityzację pól wrażliwych, `serializeError`, `finalizeResponse` i `withOperation`; `src/lib/auth-routes.test.ts` sprawdza trasy signin, signup i signout z zamockowanym klientem Supabase, w tym brak danych wrażliwych w logach. Testy nie wymagają Dockera ani działającego Supabase.
+`src/lib/observability.test.ts` pokrywa logger, sanityzację pól wrażliwych, `serializeError`, `finalizeResponse` i `withOperation`; `src/lib/auth-errors.test.ts` sprawdza mapowanie błędów Supabase na polskie komunikaty, fallback po komunikacie i stałą braku konfiguracji; `src/lib/auth-routes.test.ts` sprawdza trasy signin, signup i signout z zamockowanym klientem Supabase, w tym brak danych wrażliwych w logach. Testy nie wymagają Dockera ani działającego Supabase.
 
 ### Testy bazy danych (pgTAP)
 
@@ -233,7 +233,7 @@ Pliku `src/lib/database.types.ts` nie edytuj ręcznie — jest generowany przez 
 
 ### Smoke test uwierzytelniania i nagłówków
 
-`npm run smoke` uruchamia `scripts/smoke.mjs` — skrypt Node bez zależności, który wykonuje żądania HTTP do działającego serwera. Domyślnie używa `BASE_URL=http://localhost:4321`. Kroki: strona główna z asercjami nagłówków observability (`X-Request-Id` jest UUID, `Server-Timing` zaczyna się od `app;dur=` i zawiera liczbę), przekierowanie `/dashboard`, rejestracja, odrzucenie błędnego hasła, logowanie, `/dashboard` dla zalogowanego użytkownika, wylogowanie i ponowne przekierowanie `/dashboard`. Skrypt kończy się kodem 1, jeśli którykolwiek krok się nie powiedzie.
+`npm run smoke` uruchamia `scripts/smoke.mjs` — skrypt Node bez zależności, który wykonuje żądania HTTP do działającego serwera. Domyślnie używa `BASE_URL=http://localhost:4321`. Kroki: strona główna z asercjami nagłówków observability (`X-Request-Id` jest UUID, `Server-Timing` zaczyna się od `app;dur=` i zawiera liczbę), przekierowanie `/dashboard`, rejestracja → `/dashboard`, zalogowany start z nagłówkami, przekierowanie zalogowanego z `/auth/signin` i `/auth/signup` do `/dashboard`, odrzucenie błędnego hasła, logowanie → `/dashboard`, `/dashboard` dla zalogowanego użytkownika, wylogowanie, ponowne przekierowanie `/dashboard`, 404 dla usuniętego ekranu potwierdzenia e-maila i polska strona 404 dla nieistniejącej trasy. Skrypt kończy się kodem 1, jeśli którykolwiek krok się nie powiedzie.
 
 ```bash
 npm run dev
