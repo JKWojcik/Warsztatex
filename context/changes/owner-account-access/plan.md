@@ -456,32 +456,32 @@ Ta faza aktualizuje bezzależnościowy smoke do nowego przepływu, dokumentuje s
 
 #### Automated
 
-- [x] 1.1 Lint passes: `npm run lint`
-- [x] 1.2 Unit tests pass: `npm test`
-- [x] 1.3 Typecheck passes: `npx astro sync && npx astro check`
-- [x] 1.4 Build passes: `npm run build`
+- [x] 1.1 Lint passes: `npm run lint` — 8c45b5a
+- [x] 1.2 Unit tests pass: `npm test` — 8c45b5a
+- [x] 1.3 Typecheck passes: `npx astro sync && npx astro check` — 8c45b5a
+- [x] 1.4 Build passes: `npm run build` — 8c45b5a
 
 #### Manual
 
-- [x] 1.5 Anonymous `/` shows the Polish minimal start screen with „Zaloguj się” and „Załóż konto”, without marketing cards
-- [x] 1.6 Logged-in `/` shows „Przejdź do panelu” and „Wyloguj się”, without auth CTAs or e-mail
-- [x] 1.7 Sign-in/sign-up pages, validation messages, password toggle and panel are in Polish
-- [x] 1.8 Page titles and `<html lang="pl">` are present on all translated screens
+- [x] 1.5 Anonymous `/` shows the Polish minimal start screen with „Zaloguj się” and „Załóż konto”, without marketing cards — 8c45b5a
+- [x] 1.6 Logged-in `/` shows „Przejdź do panelu” and „Wyloguj się”, without auth CTAs or e-mail — 8c45b5a
+- [x] 1.7 Sign-in/sign-up pages, validation messages, password toggle and panel are in Polish — 8c45b5a
+- [x] 1.8 Page titles and `<html lang="pl">` are present on all translated screens — 8c45b5a
 
 ### Phase 2: Pętla logowania i przekierowania
 
 #### Automated
 
-- [ ] 2.1 Unit tests pass: `npm test`
-- [ ] 2.2 Lint passes: `npm run lint`
-- [ ] 2.3 Typecheck passes: `npx astro sync && npx astro check`
-- [ ] 2.4 Build passes: `npm run build`
+- [x] 2.1 Unit tests pass: `npm test`
+- [x] 2.2 Lint passes: `npm run lint`
+- [x] 2.3 Typecheck passes: `npx astro sync && npx astro check`
+- [x] 2.4 Build passes: `npm run build`
 
 #### Manual
 
-- [ ] 2.5 Sign-up with confirmations off lands on `/dashboard`; sign-out returns to `/`
-- [ ] 2.6 Sign-in lands on `/dashboard`; authenticated `/auth/signin` and `/auth/signup` redirect to `/dashboard` with observability headers
-- [ ] 2.7 `/auth/confirm-email` returns 404 and there is no redirect loop between `/auth/*` and `/dashboard`
+- [x] 2.5 Sign-up with confirmations off lands on `/dashboard`; sign-out returns to `/`
+- [x] 2.6 Sign-in lands on `/dashboard`; authenticated `/auth/signin` and `/auth/signup` redirect to `/dashboard` with observability headers
+- [x] 2.7 `/auth/confirm-email` returns 404 and there is no redirect loop between `/auth/*` and `/dashboard`
 
 ### Phase 3: Polskie komunikaty błędów
 

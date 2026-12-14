@@ -3,6 +3,7 @@ import Layout from "@/layouts/Layout.astro";
 import SignInForm from "@/components/auth/SignInForm";
 
 const error = Astro.url.searchParams.get("error");
+const info = Astro.url.searchParams.get("info");
 ---
 
 <Layout title="Zaloguj się — Warsztatex">
@@ -11,6 +12,11 @@ const error = Astro.url.searchParams.get("error");
       <h1 class="mb-6 bg-gradient-to-r from-blue-200 to-purple-200 bg-clip-text text-center text-2xl font-bold text-transparent">
         Zaloguj się
       </h1>
+      {info === "confirm-email" && (
+        <p class="mb-4 text-center text-sm text-blue-100/80">
+          Konto zostało utworzone. Sprawdź e-mail, aby je potwierdzić, i zaloguj się.
+        </p>
+      )}
       <SignInForm serverError={error} client:load />
       <p class="mt-4 text-center text-sm text-blue-100/60">
         Nie masz konta?{" "}

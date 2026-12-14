@@ -10,6 +10,7 @@ import {
 import { createClient } from "@/lib/supabase";
 
 const PROTECTED_ROUTES = ["/dashboard"];
+const AUTH_ROUTE_PREFIX = "/auth/";
 
 type RequestOutcome = "ok" | "redirect" | "client_error" | "error";
 
@@ -72,6 +73,10 @@ export const onRequest = defineMiddleware(async (context, next) => {
       userId: context.locals.user?.id,
     });
     context.locals.logger = logger;
+
+    if (path.startsWith(AUTH_ROUTE_PREFIX) && context.locals.user && !context.locals.requestFailed) {
+      return completeRequest(context.redirect("/dashboard"), { logger, requestId, method, path, startedAt });
+    }
 
     if (
       PROTECTED_ROUTES.some((route) => path.startsWith(route)) &&

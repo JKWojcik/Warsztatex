@@ -79,6 +79,68 @@ describe("middleware", () => {
     });
   });
 
+  it("redirects authenticated users from auth routes to the dashboard", async () => {
+    vi.mocked(createClient).mockReturnValue(
+      createClientStub(() => Promise.resolve({ data: { user: { id: "user-1" } } })),
+    );
+
+    const context = createContext("/auth/signin");
+    const next = vi.fn(() => Promise.resolve(new Response("page")));
+    const response = (await onRequest(context, next)) as Response;
+
+    expect(response.status).toBe(302);
+    expect(response.headers.get("Location")).toBe("/dashboard");
+    expect(response.headers.get("X-Request-Id")).toMatch(UUID_PATTERN);
+    expect(response.headers.get("Server-Timing")).toMatch(/^app;dur=[\d.]+$/);
+    expect(next).not.toHaveBeenCalled();
+    expect(parseLastEntry(infoSpy)).toMatchObject({
+      event: "http.request",
+      method: "GET",
+      path: "/auth/signin",
+      status: 302,
+      outcome: "redirect",
+    });
+  });
+
+  it("redirects authenticated users from the signup screen to the dashboard", async () => {
+    vi.mocked(createClient).mockReturnValue(
+      createClientStub(() => Promise.resolve({ data: { user: { id: "user-1" } } })),
+    );
+
+    const context = createContext("/auth/signup");
+    const next = vi.fn(() => Promise.resolve(new Response("page")));
+    const response = (await onRequest(context, next)) as Response;
+
+    expect(response.status).toBe(302);
+    expect(response.headers.get("Location")).toBe("/dashboard");
+    expect(next).not.toHaveBeenCalled();
+  });
+
+  it("renders auth screens for anonymous users", async () => {
+    vi.mocked(createClient).mockReturnValue(null);
+
+    const context = createContext("/auth/signin");
+    const next = vi.fn(() => Promise.resolve(new Response("signin page", { status: 200 })));
+    const response = (await onRequest(context, next)) as Response;
+
+    expect(response.status).toBe(200);
+    expect(next).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not redirect a failed auth request while rendering the error page", async () => {
+    vi.mocked(createClient).mockReturnValue(
+      createClientStub(() => Promise.resolve({ data: { user: { id: "user-1" } } })),
+    );
+
+    const context = createContext("/auth/signin");
+    context.locals.requestFailed = true;
+    const next = vi.fn(() => Promise.resolve(new Response("error page", { status: 500 })));
+    const response = (await onRequest(context, next)) as Response;
+
+    expect(response.status).toBe(500);
+    expect(next).toHaveBeenCalledTimes(1);
+  });
+
   it("preserves multiple Set-Cookie headers and logs the authenticated user", async () => {
     vi.mocked(createClient).mockReturnValue(
       createClientStub(() => Promise.resolve({ data: { user: { id: "user-1" } } })),

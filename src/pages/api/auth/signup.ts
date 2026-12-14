@@ -23,6 +23,6 @@ export const POST: APIRoute = async (context) => {
       return context.redirect(`/auth/signup?error=${encodeURIComponent(error.message)}`);
     }
 
-    return context.redirect(`/auth/confirm-email${data.session ? "?confirmed=1" : ""}`);
+    return context.redirect(data.session ? "/dashboard" : "/auth/signin?info=confirm-email");
   });
 };
