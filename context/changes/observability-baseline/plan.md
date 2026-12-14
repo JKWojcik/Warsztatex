@@ -384,15 +384,15 @@ Ta faza domyka pętlę: smoke weryfikuje nagłówki na zbudowanej aplikacji, CI 
 
 #### Automated
 
-- [x] 3.1 Unit tests pass: `npm test`
-- [x] 3.2 Lint passes: `npm run lint`
-- [x] 3.3 Typecheck passes: `npx astro sync && npx astro check`
-- [x] 3.4 Build passes: `npm run build`
-- [x] 3.5 Smoke passes with header assertions: `npm run smoke`
-- [x] 3.6 Latest CI run is green: `gh run list --workflow=ci.yml --limit 1`
+- [x] 3.1 Unit tests pass: `npm test` — 07a20ce
+- [x] 3.2 Lint passes: `npm run lint` — 07a20ce
+- [x] 3.3 Typecheck passes: `npx astro sync && npx astro check` — 07a20ce
+- [x] 3.4 Build passes: `npm run build` — 07a20ce
+- [x] 3.5 Smoke passes with header assertions: `npm run smoke` — 07a20ce
+- [x] 3.6 Latest CI run is green: `gh run list --workflow=ci.yml --limit 1` — 07a20ce
 
 #### Manual
 
-- [x] 3.7 README and AGENTS.md describe observability, tests and CI accurately
-- [ ] 3.8 CI log shows `npm test` and unchanged deploy job
-- [ ] 3.9 Post-deploy Workers Logs or `wrangler tail` shows JSON fields and headers
+- [x] 3.7 README and AGENTS.md describe observability, tests and CI accurately — 07a20ce
+- [x] 3.8 CI log shows `npm test` and unchanged deploy job — 07a20ce
+- [x] 3.9 Post-deploy Workers Logs or `wrangler tail` shows JSON fields and headers — 07a20ce
