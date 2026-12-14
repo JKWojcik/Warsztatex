@@ -256,7 +256,7 @@ Zachowaj istniejące testy tras chronionych i brak danych wrażliwych w logach.
 
 ### Overview
 
-Ta faza usuwa angielskie komunikaty Supabase z interfejsu: znane błędy dostają konkretne polskie teksty, nieznane — bezpieczny polski fallback, a techniczny szczegół pozostaje w logach. Naprawia też widoczność błędu wylogowania po dodaniu przekierowania auth.
+Ta faza usuwa angielskie komunikaty Supabase z interfejsu: znane błędy dostają konkretne polskie teksty, nieznane — bezpieczny polski fallback, a techniczny szczegół pozostaje w logach. Naprawia też widoczność błędu wylogowania po dodaniu przekierowania auth i zastępuje domyślną angielską stronę 404 polską stroną aplikacji.
 
 ### Changes Required:
 
@@ -306,7 +306,15 @@ Mapa kodów: `invalid_credentials` / `invalid_grant` → „Nieprawidłowy adres
 
 **Contract**: Zaimportuj `AUTH_NOT_CONFIGURED_MESSAGE` z `@/lib/auth-errors` i użyj go w `message` wpisu Supabase. `docsUrl`, `docsLabel` i logika `missingConfigs` bez zmian.
 
-#### 6. Testy mapowania i tras
+#### 6. Polska strona 404
+
+**File**: `src/pages/404.astro` (nowy)
+
+**Intent**: Zastąpić domyślną angielską stronę 404 Astro polską stroną w motywie aplikacji.
+
+**Contract**: Nowy `src/pages/404.astro` renderuje `Layout` z tytułem „Nie znaleziono strony — Warsztatex”, nagłówkiem „Nie znaleziono strony”, zdaniem „Ta strona nie istnieje lub została przeniesiona.” i linkiem „Wróć na stronę główną” do `/`. Zachowaj kosmiczny styl (tło `bg-cosmic`, karta). Astro ma zwracać status 404; nie zmieniaj `500.astro` ani middleware. Nagłówki `X-Request-Id`/`Server-Timing` zapewnia middleware.
+
+#### 7. Testy mapowania i tras
 
 **Files**: `src/lib/auth-errors.test.ts` (nowy), `src/lib/auth-routes.test.ts`
 
@@ -328,6 +336,7 @@ Mapa kodów: `invalid_credentials` / `invalid_grant` → „Nieprawidłowy adres
 - Wrong password shows „Nieprawidłowy adres e-mail lub hasło.”
 - Sign-up with an existing e-mail shows „Konto z tym adresem e-mail już istnieje.”
 - Sign-out failure shows a Polish error on the panel, and missing Supabase configuration shows a Polish message on sign-in/sign-up
+- A non-existent route returns 404 with the Polish 404 page and Polish title
 
 **Implementation Note**: After completing this phase and all automated verification passes, pause here for manual confirmation that Polish error messages and sign-out failure visibility are correct before proceeding to the final phase.
 
@@ -353,6 +362,7 @@ Ta faza aktualizuje bezzależnościowy smoke do nowego przepływu, dokumentuje s
 - dodaj po rejestracji: zalogowany `GET /` → 200 z nagłówkami, zalogowany `GET /auth/signin` → 302 `/dashboard`, zalogowany `GET /auth/signup` → 302 `/dashboard`;
 - „signin accepts correct password” → 302 `/dashboard`;
 - po wylogowaniu dodaj `GET /auth/confirm-email` → 404;
+- dodaj `GET /nie-ma-takiej-strony` → 404 z polską treścią (np. „Nie znaleziono strony”);
 - zachowaj istniejące kroki i asercje nagłówków (`X-Request-Id`, `Server-Timing`) oraz zerową liczbę zależności.
 
 #### 2. README
@@ -377,7 +387,7 @@ Ta faza aktualizuje bezzależnościowy smoke do nowego przepływu, dokumentuje s
 
 **Intent**: Potwierdzić, że zmiana spełnia kryteria S-01 na poziomie kodu, builda i rzeczywistego przepływu HTTP.
 
-**Contract**: Uruchom po kolei `npx astro sync`, `npm run lint`, `npm test`, `npx astro check`, `npm run build` oraz smoke na lokalnym Supabase (zgodnie z lekcją projektu użyj WSL Docker, jeśli Docker nie działa bezpośrednio na Windows). Sprawdź, że w `src/` i dokumentacji nie pozostały odwołania do `confirm-email`; jedyne dozwolone odwołanie to asercja 404 w `scripts/smoke.mjs`.
+**Contract**: Uruchom po kolei `npx astro sync`, `npm run lint`, `npm test`, `npx astro check`, `npm run build` oraz smoke na lokalnym Supabase (zgodnie z lekcją projektu użyj WSL Docker, jeśli Docker nie działa bezpośrednio na Windows). Sprawdź, że w `src/` i dokumentacji nie pozostały odwołania do trasy `/auth/confirm-email`; dozwolone są parametr `?info=confirm-email` oraz asercja 404 w `scripts/smoke.mjs`.
 
 ### Success Criteria:
 
@@ -388,12 +398,12 @@ Ta faza aktualizuje bezzależnościowy smoke do nowego przepływu, dokumentuje s
 - Typecheck passes: `npx astro sync && npx astro check`
 - Build passes: `npm run build`
 - Smoke passes: `BASE_URL=http://localhost:4321 npm run smoke`
-- No stale references: `git grep -n "confirm-email" -- src scripts README.md AGENTS.md` returns no matches
+- No stale references: `git grep -n "/auth/confirm-email" -- src README.md AGENTS.md` returns no matches
 
 #### Manual Verification:
 
 - README and AGENTS.md accurately describe the Polish start screen, redirects and removed confirm-email
-- Full UX walkthrough on preview passes: Polish start, sign-up → dashboard, sign-out → start, sign-in → dashboard, auth redirects and Polish error messages
+- Full UX walkthrough on preview passes: Polish start, sign-up → dashboard, sign-out → start, sign-in → dashboard, auth redirects, Polish error messages and Polish 404 page
 
 **Implementation Note**: After completing this phase and all automated verification passes, pause here for human acceptance of the documentation and final walkthrough before treating the change as ready for implementation review.
 
@@ -472,31 +482,32 @@ Ta faza aktualizuje bezzależnościowy smoke do nowego przepływu, dokumentuje s
 
 #### Automated
 
-- [x] 2.1 Unit tests pass: `npm test`
-- [x] 2.2 Lint passes: `npm run lint`
-- [x] 2.3 Typecheck passes: `npx astro sync && npx astro check`
-- [x] 2.4 Build passes: `npm run build`
+- [x] 2.1 Unit tests pass: `npm test` — bbb2f84
+- [x] 2.2 Lint passes: `npm run lint` — bbb2f84
+- [x] 2.3 Typecheck passes: `npx astro sync && npx astro check` — bbb2f84
+- [x] 2.4 Build passes: `npm run build` — bbb2f84
 
 #### Manual
 
-- [x] 2.5 Sign-up with confirmations off lands on `/dashboard`; sign-out returns to `/`
-- [x] 2.6 Sign-in lands on `/dashboard`; authenticated `/auth/signin` and `/auth/signup` redirect to `/dashboard` with observability headers
-- [x] 2.7 `/auth/confirm-email` returns 404 and there is no redirect loop between `/auth/*` and `/dashboard`
+- [x] 2.5 Sign-up with confirmations off lands on `/dashboard`; sign-out returns to `/` — bbb2f84
+- [x] 2.6 Sign-in lands on `/dashboard`; authenticated `/auth/signin` and `/auth/signup` redirect to `/dashboard` with observability headers — bbb2f84
+- [x] 2.7 `/auth/confirm-email` returns 404 and there is no redirect loop between `/auth/*` and `/dashboard` — bbb2f84
 
 ### Phase 3: Polskie komunikaty błędów
 
 #### Automated
 
-- [ ] 3.1 Unit tests pass: `npm test`
-- [ ] 3.2 Lint passes: `npm run lint`
-- [ ] 3.3 Typecheck passes: `npx astro sync && npx astro check`
-- [ ] 3.4 Build passes: `npm run build`
+- [x] 3.1 Unit tests pass: `npm test`
+- [x] 3.2 Lint passes: `npm run lint`
+- [x] 3.3 Typecheck passes: `npx astro sync && npx astro check`
+- [x] 3.4 Build passes: `npm run build`
 
 #### Manual
 
-- [ ] 3.5 Wrong password shows „Nieprawidłowy adres e-mail lub hasło.”
-- [ ] 3.6 Sign-up with an existing e-mail shows „Konto z tym adresem e-mail już istnieje.”
-- [ ] 3.7 Sign-out failure shows a Polish error on the panel, and missing Supabase configuration shows a Polish message on sign-in/sign-up
+- [x] 3.5 Wrong password shows „Nieprawidłowy adres e-mail lub hasło.”
+- [x] 3.6 Sign-up with an existing e-mail shows „Konto z tym adresem e-mail już istnieje.”
+- [x] 3.7 Sign-out failure shows a Polish error on the panel, and missing Supabase configuration shows a Polish message on sign-in/sign-up
+- [x] 3.8 A non-existent route returns 404 with the Polish 404 page and Polish title
 
 ### Phase 4: Smoke, dokumentacja i weryfikacja
 
@@ -507,9 +518,9 @@ Ta faza aktualizuje bezzależnościowy smoke do nowego przepływu, dokumentuje s
 - [ ] 4.3 Typecheck passes: `npx astro sync && npx astro check`
 - [ ] 4.4 Build passes: `npm run build`
 - [ ] 4.5 Smoke passes: `BASE_URL=http://localhost:4321 npm run smoke`
-- [ ] 4.6 No stale references: `git grep -n "confirm-email" -- src README.md AGENTS.md` returns no matches
+- [ ] 4.6 No stale references: `git grep -n "/auth/confirm-email" -- src README.md AGENTS.md` returns no matches
 
 #### Manual
 
 - [ ] 4.7 README and AGENTS.md accurately describe the Polish start screen, redirects and removed confirm-email
-- [ ] 4.8 Full UX walkthrough on preview passes: Polish start, sign-up → dashboard, sign-out → start, sign-in → dashboard, auth redirects and Polish error messages
+- [ ] 4.8 Full UX walkthrough on preview passes: Polish start, sign-up → dashboard, sign-out → start, sign-in → dashboard, auth redirects, Polish error messages and Polish 404 page

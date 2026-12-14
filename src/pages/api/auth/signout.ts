@@ -1,8 +1,7 @@
 import type { APIRoute } from "astro";
+import { AUTH_NOT_CONFIGURED_MESSAGE, mapAuthError } from "@/lib/auth-errors";
 import { getRequestLogger, serializeError, withOperation } from "@/lib/observability";
 import { createClient } from "@/lib/supabase";
-
-const NOT_CONFIGURED_MESSAGE = "Supabase is not configured";
 
 export const POST: APIRoute = async (context) => {
   const logger = getRequestLogger(context.locals);
@@ -12,16 +11,17 @@ export const POST: APIRoute = async (context) => {
     if (!supabase) {
       logger.error("auth.signout_failed", {
         operation: "auth.signout",
-        errorMessage: NOT_CONFIGURED_MESSAGE,
+        errorMessage: AUTH_NOT_CONFIGURED_MESSAGE,
       });
-      return context.redirect(`/auth/signin?error=${encodeURIComponent(NOT_CONFIGURED_MESSAGE)}`);
+      return context.redirect(`/auth/signin?error=${encodeURIComponent(AUTH_NOT_CONFIGURED_MESSAGE)}`);
     }
 
     const { error } = await supabase.auth.signOut();
 
     if (error) {
       logger.error("auth.signout_failed", { operation: "auth.signout", ...serializeError(error) });
-      return context.redirect(`/auth/signin?error=${encodeURIComponent(error.message)}`);
+      const target = context.locals.user ? "/dashboard" : "/auth/signin";
+      return context.redirect(`${target}?error=${encodeURIComponent(mapAuthError(error))}`);
     }
 
     return context.redirect("/");

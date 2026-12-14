@@ -2,6 +2,7 @@
 import Layout from "@/layouts/Layout.astro";
 
 const { user } = Astro.locals;
+const error = Astro.url.searchParams.get("error");
 ---
 
 <Layout title="Panel — Warsztatex">
@@ -14,6 +15,11 @@ const { user } = Astro.locals;
         Witaj, <span class="font-semibold text-white">{user?.email}</span>
       </p>
       <p class="mt-2 text-sm text-blue-100/50">Ta strona jest dostępna tylko dla zalogowanych użytkowników.</p>
+      {error && (
+        <p role="alert" class="mt-6 rounded-lg border border-red-500/30 bg-red-900/30 px-3 py-2 text-sm text-red-300">
+          {error}
+        </p>
+      )}
       <form method="POST" action="/api/auth/signout" class="mt-6">
         <button
           type="submit"

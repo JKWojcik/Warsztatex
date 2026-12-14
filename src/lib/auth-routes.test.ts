@@ -13,7 +13,11 @@ vi.mock("@/lib/supabase", () => ({
 const EMAIL = "user@example.com";
 const PASSWORD = "super-secret-password";
 const REQUEST_ID = "req-auth-routes";
-const NOT_CONFIGURED_MESSAGE = "Supabase is not configured";
+const NOT_CONFIGURED_MESSAGE = "Supabase nie jest skonfigurowany — funkcje uwierzytelniania są wyłączone.";
+const INVALID_CREDENTIALS_MESSAGE = "Nieprawidłowy adres e-mail lub hasło.";
+const EMAIL_EXISTS_MESSAGE = "Konto z tym adresem e-mail już istnieje.";
+const SESSION_EXPIRED_MESSAGE = "Sesja wygasła. Zaloguj się ponownie.";
+const GENERIC_ERROR_MESSAGE = "Nie udało się wykonać operacji. Spróbuj ponownie.";
 
 type ConsoleSpy = MockInstance<typeof console.info>;
 
@@ -22,6 +26,11 @@ type SupabaseClientStub = NonNullable<ReturnType<typeof createClient>>;
 interface Credentials {
   email: string;
   password: string;
+}
+
+interface TestUser {
+  id: string;
+  email: string;
 }
 
 interface AuthStub {
@@ -36,7 +45,15 @@ function stubClient(auth: AuthStub): SupabaseClientStub {
   return { auth } as unknown as SupabaseClientStub;
 }
 
-function createContext({ form, logger }: { form?: Record<string, string>; logger: Logger }): APIContext {
+function createContext({
+  form,
+  logger,
+  user = null,
+}: {
+  form?: Record<string, string>;
+  logger: Logger;
+  user?: TestUser | null;
+}): APIContext {
   const body = new FormData();
 
   for (const [key, value] of Object.entries(form ?? {})) {
@@ -45,7 +62,7 @@ function createContext({ form, logger }: { form?: Record<string, string>; logger
 
   return {
     request: new Request("http://localhost/api/auth", { method: "POST", body }),
-    locals: { user: null, requestId: REQUEST_ID, logger },
+    locals: { user, requestId: REQUEST_ID, logger },
     redirect: (path: string) => new Response(null, { status: 302, headers: { Location: path } }),
     cookies: {},
   } as unknown as APIContext;
@@ -132,7 +149,7 @@ describe("auth API routes", () => {
       expectNoSensitiveData([infoSpy, warnSpy, errorSpy]);
     });
 
-    it("logs auth.failed and keeps the Supabase error redirect", async () => {
+    it("logs auth.failed and redirects with the mapped Polish error", async () => {
       const authError = Object.assign(new Error("Invalid login credentials"), {
         code: "invalid_credentials",
         status: 400,
@@ -145,7 +162,9 @@ describe("auth API routes", () => {
       const response = await signIn(createContext({ form: { email: EMAIL, password: PASSWORD }, logger }));
 
       expect(response.status).toBe(302);
-      expect(response.headers.get("Location")).toBe(`/auth/signin?error=${encodeURIComponent(authError.message)}`);
+      expect(response.headers.get("Location")).toBe(
+        `/auth/signin?error=${encodeURIComponent(INVALID_CREDENTIALS_MESSAGE)}`,
+      );
       expect(findEntry(warnSpy, "auth.failed")).toMatchObject({
         operation: "auth.signin",
         errorName: "Error",
@@ -207,7 +226,7 @@ describe("auth API routes", () => {
       expectNoSensitiveData([infoSpy, warnSpy, errorSpy]);
     });
 
-    it("logs auth.failed and keeps the Supabase error redirect", async () => {
+    it("logs auth.failed and redirects with the mapped Polish error", async () => {
       vi.mocked(createClient).mockReturnValue(
         stubClient({
           signUp: () => Promise.resolve({ data: { session: null }, error: new Error("User already registered") }),
@@ -218,9 +237,7 @@ describe("auth API routes", () => {
       const response = await signUp(createContext({ form: { email: EMAIL, password: PASSWORD }, logger }));
 
       expect(response.status).toBe(302);
-      expect(response.headers.get("Location")).toBe(
-        `/auth/signup?error=${encodeURIComponent("User already registered")}`,
-      );
+      expect(response.headers.get("Location")).toBe(`/auth/signup?error=${encodeURIComponent(EMAIL_EXISTS_MESSAGE)}`);
       expect(findEntry(warnSpy, "auth.failed")).toMatchObject({
         operation: "auth.signup",
         errorName: "Error",
@@ -247,7 +264,7 @@ describe("auth API routes", () => {
       expect(logLines(errorSpy)).toHaveLength(0);
     });
 
-    it("logs auth.signout_failed and redirects to signin on signOut error", async () => {
+    it("redirects anonymous users to signin with the Polish fallback on signOut error", async () => {
       vi.mocked(createClient).mockReturnValue(
         stubClient({ signOut: () => Promise.resolve({ error: new Error("Network failure") }) }),
       );
@@ -256,13 +273,33 @@ describe("auth API routes", () => {
       const response = await signOut(createContext({ logger }));
 
       expect(response.status).toBe(302);
-      expect(response.headers.get("Location")).toBe(`/auth/signin?error=${encodeURIComponent("Network failure")}`);
+      expect(response.headers.get("Location")).toBe(`/auth/signin?error=${encodeURIComponent(GENERIC_ERROR_MESSAGE)}`);
       expect(findEntry(errorSpy, "auth.signout_failed")).toMatchObject({
         operation: "auth.signout",
         errorName: "Error",
         errorMessage: "Network failure",
       });
       expect(findEntry(infoSpy, "operation.completed")).toMatchObject({ operation: "auth.signout" });
+      expectNoSensitiveData([infoSpy, warnSpy, errorSpy]);
+    });
+
+    it("redirects signed-in users to the dashboard with the mapped Polish error on signOut error", async () => {
+      const authError = Object.assign(new Error("Session not found"), { code: "session_not_found" });
+      vi.mocked(createClient).mockReturnValue(stubClient({ signOut: () => Promise.resolve({ error: authError }) }));
+
+      const logger = createLogger({ requestId: REQUEST_ID });
+      const response = await signOut(createContext({ logger, user: { id: "user-1", email: EMAIL } }));
+
+      expect(response.status).toBe(302);
+      expect(response.headers.get("Location")).toBe(`/dashboard?error=${encodeURIComponent(SESSION_EXPIRED_MESSAGE)}`);
+      expect(findEntry(errorSpy, "auth.signout_failed")).toMatchObject({
+        operation: "auth.signout",
+        errorName: "Error",
+        errorMessage: "Session not found",
+        errorCode: "session_not_found",
+      });
+      expect(findEntry(infoSpy, "operation.completed")).toMatchObject({ operation: "auth.signout" });
+      expectNoSensitiveData([infoSpy, warnSpy, errorSpy]);
     });
 
     it("logs auth.signout_failed and redirects to signin when Supabase is not configured", async () => {
