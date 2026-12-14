@@ -352,33 +352,33 @@ Ta faza domyka pętlę: smoke weryfikuje nagłówki na zbudowanej aplikacji, CI 
 
 #### Automated
 
-- [x] 1.1 Unit tests pass: `npm test`
-- [x] 1.2 Lint passes: `npm run lint`
-- [x] 1.3 Typecheck passes: `npx astro sync && npx astro check`
-- [x] 1.4 Build passes: `npm run build`
+- [x] 1.1 Unit tests pass: `npm test` — c1e0912
+- [x] 1.2 Lint passes: `npm run lint` — c1e0912
+- [x] 1.3 Typecheck passes: `npx astro sync && npx astro check` — c1e0912
+- [x] 1.4 Build passes: `npm run build` — c1e0912
 
 #### Manual
 
-- [x] 1.5 Home response exposes `X-Request-Id`, `Server-Timing` and logs `http.request`
-- [x] 1.6 Anonymous `/dashboard` redirect carries headers and logs status 302
-- [x] 1.7 Authenticated request log includes `userId` and no PII
-- [x] 1.8 Supabase session cookies are still set on redirects
+- [x] 1.5 Home response exposes `X-Request-Id`, `Server-Timing` and logs `http.request` — c1e0912
+- [x] 1.6 Anonymous `/dashboard` redirect carries headers and logs status 302 — c1e0912
+- [x] 1.7 Authenticated request log includes `userId` and no PII — c1e0912
+- [x] 1.8 Supabase session cookies are still set on redirects — c1e0912
 
 ### Phase 2: Widoczne błędy i operacje auth
 
 #### Automated
 
-- [ ] 2.1 Unit tests pass including auth route tests: `npm test`
-- [ ] 2.2 Lint passes: `npm run lint`
-- [ ] 2.3 Typecheck passes: `npx astro sync && npx astro check`
-- [ ] 2.4 Build passes: `npm run build`
+- [x] 2.1 Unit tests pass including auth route tests: `npm test`
+- [x] 2.2 Lint passes: `npm run lint`
+- [x] 2.3 Typecheck passes: `npx astro sync && npx astro check`
+- [x] 2.4 Build passes: `npm run build`
 
 #### Manual
 
-- [ ] 2.5 500 page renders in Polish with `requestId`, headers and no stack
-- [ ] 2.6 Signout error is visible on signin page
-- [ ] 2.7 Signin, signup and signout flows unchanged with working Supabase
-- [ ] 2.8 Auth error logs contain operation, duration and error fields without PII
+- [x] 2.5 500 page renders in Polish with `requestId`, headers and no stack
+- [x] 2.6 Signout error is visible on signin page
+- [x] 2.7 Signin, signup and signout flows unchanged with working Supabase
+- [x] 2.8 Auth error logs contain operation, duration and error fields without PII
 
 ### Phase 3: Weryfikacja, CI i dokumentacja
 

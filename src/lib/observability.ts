@@ -161,7 +161,14 @@ export function finalizeResponse(
   headers.set("X-Request-Id", requestId);
 
   const existing = headers.get("Server-Timing");
-  headers.set("Server-Timing", existing ? `${existing}, app;dur=${durationMs}` : `app;dur=${durationMs}`);
+  const metrics = existing
+    ? existing
+        .split(",")
+        .map((metric) => metric.trim())
+        .filter((metric) => metric.length > 0 && !/^app(?:;|$)/.test(metric))
+    : [];
+  metrics.push(`app;dur=${durationMs}`);
+  headers.set("Server-Timing", metrics.join(", "));
 
   const body = response.status === 204 || response.status === 304 ? null : response.body;
 

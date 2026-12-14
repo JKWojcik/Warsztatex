@@ -1,20 +1,28 @@
 import type { APIRoute } from "astro";
+import { getRequestLogger, serializeError, withOperation } from "@/lib/observability";
 import { createClient } from "@/lib/supabase";
 
 export const POST: APIRoute = async (context) => {
-  const form = await context.request.formData();
-  const email = form.get("email") as string;
-  const password = form.get("password") as string;
+  const logger = getRequestLogger(context.locals);
 
-  const supabase = createClient(context.request.headers, context.cookies);
-  if (!supabase) {
-    return context.redirect(`/auth/signin?error=${encodeURIComponent("Supabase is not configured")}`);
-  }
-  const { error } = await supabase.auth.signInWithPassword({ email, password });
+  return withOperation(logger, { name: "auth.signin" }, async () => {
+    const form = await context.request.formData();
+    const email = form.get("email") as string;
+    const password = form.get("password") as string;
 
-  if (error) {
-    return context.redirect(`/auth/signin?error=${encodeURIComponent(error.message)}`);
-  }
+    const supabase = createClient(context.request.headers, context.cookies);
+    if (!supabase) {
+      logger.warn("auth.unavailable", { operation: "auth.signin" });
+      return context.redirect(`/auth/signin?error=${encodeURIComponent("Supabase is not configured")}`);
+    }
 
-  return context.redirect("/");
+    const { error } = await supabase.auth.signInWithPassword({ email, password });
+
+    if (error) {
+      logger.warn("auth.failed", { operation: "auth.signin", ...serializeError(error) });
+      return context.redirect(`/auth/signin?error=${encodeURIComponent(error.message)}`);
+    }
+
+    return context.redirect("/");
+  });
 };

@@ -216,6 +216,14 @@ describe("finalizeResponse", () => {
     expect(finalized.headers.get("Server-Timing")).toBe("db;dur=5, app;dur=7");
   });
 
+  it("replaces an existing app metric in Server-Timing without duplicating it", () => {
+    const response = new Response(null, { headers: { "Server-Timing": "db;dur=5, app;dur=10" } });
+
+    const finalized = finalizeResponse(response, { requestId: "req-timing", durationMs: 7 });
+
+    expect(finalized.headers.get("Server-Timing")).toBe("db;dur=5, app;dur=7");
+  });
+
   it("returns a null body for 204 and 304 responses", () => {
     const noContent = new Response(null, { status: 204 });
     const notModified = new Response(null, { status: 304 });
