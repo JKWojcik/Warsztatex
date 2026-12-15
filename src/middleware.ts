@@ -19,6 +19,7 @@ const PROTECTED_ROUTES = [
   "/services",
 ];
 const AUTH_ROUTE_PREFIX = "/auth/";
+const UNSAFE_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 
 type RequestOutcome = "ok" | "redirect" | "client_error" | "error";
 
@@ -57,11 +58,44 @@ function completeRequest(response: Response, completion: RequestCompletion): Res
   return finalizeResponse(response, { requestId: completion.requestId, durationMs });
 }
 
+function isSameOriginRequest(request: Request, url: URL): boolean {
+  const origin = request.headers.get("origin");
+
+  if (origin) {
+    try {
+      return new URL(origin).origin === url.origin;
+    } catch {
+      return false;
+    }
+  }
+
+  const fetchSite = request.headers.get("sec-fetch-site");
+
+  if (fetchSite) {
+    return fetchSite === "same-origin" || fetchSite === "none";
+  }
+
+  return true;
+}
+
 export const onRequest = defineMiddleware(async (context, next) => {
   const requestId = (context.locals.requestId ??= newRequestId());
   const startedAt = (context.locals.requestStartedAt ??= performance.now());
   const method = context.request.method;
   const path = context.url.pathname;
+  const cfRay = context.request.headers.get("cf-ray");
+  const initialLogger = createLogger({ requestId, cfRay, userId: undefined });
+  context.locals.logger = initialLogger;
+
+  if (UNSAFE_METHODS.has(method.toUpperCase()) && !isSameOriginRequest(context.request, context.url)) {
+    return completeRequest(new Response("Nieprawidłowe żądanie.", { status: 403 }), {
+      logger: initialLogger,
+      requestId,
+      method,
+      path,
+      startedAt,
+    });
+  }
 
   try {
     const supabase = createClient(context.request.headers, context.cookies);
@@ -77,7 +111,7 @@ export const onRequest = defineMiddleware(async (context, next) => {
 
     const logger = createLogger({
       requestId,
-      cfRay: context.request.headers.get("cf-ray"),
+      cfRay,
       userId: context.locals.user?.id,
     });
     context.locals.logger = logger;

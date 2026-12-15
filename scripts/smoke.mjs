@@ -642,6 +642,11 @@ const steps = anonymousMode
               { status: 200, headers: OBSERVABILITY_HEADERS, bodyIncludes: clientUpdatedMessage },
             ],
             [
+              "vehicle edit search keeps the current owner",
+              () => request(`/vehicles/${createdVehicleId}/edit?q=brak-${stamp}`),
+              { status: 200, headers: OBSERVABILITY_HEADERS, bodyIncludes: updatedClientName },
+            ],
+            [
               "vehicle edit form renders the saved values",
               () => request(`/vehicles/${createdVehicleId}/edit`),
               { status: 200, headers: OBSERVABILITY_HEADERS, bodyIncludes: registrationNumber },
@@ -669,6 +674,16 @@ const steps = anonymousMode
               "vehicle page shows the updated vehicle",
               () => request(`/vehicles/${createdVehicleId}?info=vehicle-updated`),
               { status: 200, headers: OBSERVABILITY_HEADERS, bodyIncludes: updatedRegistrationNumber },
+            ],
+            [
+              "vehicle page shows the updated make",
+              () => request(`/vehicles/${createdVehicleId}?info=vehicle-updated`),
+              { status: 200, headers: OBSERVABILITY_HEADERS, bodyIncludes: updatedVehicleMake },
+            ],
+            [
+              "vehicle page shows the updated model",
+              () => request(`/vehicles/${createdVehicleId}?info=vehicle-updated`),
+              { status: 200, headers: OBSERVABILITY_HEADERS, bodyIncludes: updatedVehicleModel },
             ],
             [
               "vehicle page confirms the vehicle update",

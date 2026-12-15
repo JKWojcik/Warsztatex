@@ -276,6 +276,68 @@ describe("middleware", () => {
     });
   });
 
+  it("rejects a cross-site POST with a mismatched Origin", async () => {
+    vi.mocked(createClient).mockReturnValue(null);
+
+    const context = createContext("/api/clients", { origin: "https://evil.example" }, "POST");
+    const next = vi.fn(() => Promise.resolve(new Response("endpoint")));
+    const response = (await onRequest(context, next)) as Response;
+
+    expect(response.status).toBe(403);
+    expect(response.headers.get("X-Request-Id")).toMatch(UUID_PATTERN);
+    expect(response.headers.get("Server-Timing")).toMatch(/^app;dur=[\d.]+$/);
+    expect(next).not.toHaveBeenCalled();
+    expect(parseLastEntry(infoSpy)).toMatchObject({
+      event: "http.request",
+      method: "POST",
+      path: "/api/clients",
+      status: 403,
+      outcome: "client_error",
+    });
+  });
+
+  it("rejects a cross-site POST reported by Sec-Fetch-Site", async () => {
+    const context = createContext("/auth/signin", { "sec-fetch-site": "cross-site" }, "POST");
+    const next = vi.fn(() => Promise.resolve(new Response("page")));
+    const response = (await onRequest(context, next)) as Response;
+
+    expect(response.status).toBe(403);
+    expect(next).not.toHaveBeenCalled();
+  });
+
+  it("allows a same-origin POST", async () => {
+    vi.mocked(createClient).mockReturnValue(null);
+
+    const context = createContext("/auth/signin", { origin: "http://localhost" }, "POST");
+    const next = vi.fn(() => Promise.resolve(new Response("page", { status: 200 })));
+    const response = (await onRequest(context, next)) as Response;
+
+    expect(response.status).toBe(200);
+    expect(next).toHaveBeenCalledTimes(1);
+  });
+
+  it("allows a POST without Origin or Sec-Fetch-Site", async () => {
+    vi.mocked(createClient).mockReturnValue(null);
+
+    const context = createContext("/auth/signin", undefined, "POST");
+    const next = vi.fn(() => Promise.resolve(new Response("page", { status: 200 })));
+    const response = (await onRequest(context, next)) as Response;
+
+    expect(response.status).toBe(200);
+    expect(next).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not block cross-site GET requests", async () => {
+    vi.mocked(createClient).mockReturnValue(null);
+
+    const context = createContext("/auth/signin", { origin: "https://evil.example" }, "GET");
+    const next = vi.fn(() => Promise.resolve(new Response("page", { status: 200 })));
+    const response = (await onRequest(context, next)) as Response;
+
+    expect(response.status).toBe(200);
+    expect(next).toHaveBeenCalledTimes(1);
+  });
+
   it("logs failures with cfRay and rethrows", async () => {
     vi.mocked(createClient).mockReturnValue(createClientStub(() => Promise.reject(new Error("auth unavailable"))));
 

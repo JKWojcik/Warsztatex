@@ -2,15 +2,8 @@
 import Layout from "@/layouts/Layout.astro";
 import RecordsNav from "@/components/records/RecordsNav.astro";
 import { getRequestLogger, withOperation } from "@/lib/observability";
-import { updateServiceRecord } from "@/lib/record-updates";
-import {
-  RECORD_INVALID_FORM_MESSAGE,
-  currentDateInEuropeWarsaw,
-  isUuid,
-  parseServiceFields,
-  readRecordErrorCode,
-  readServiceFieldsInput,
-} from "@/lib/records";
+import { submitServiceEdit } from "@/lib/record-edit";
+import { RECORD_INVALID_FORM_MESSAGE, currentDateInEuropeWarsaw, isUuid, readRecordErrorCode } from "@/lib/records";
 import { createClient } from "@/lib/supabase";
 
 interface ServiceFieldsValues {
@@ -130,34 +123,30 @@ if (isValidId) {
       }
 
       if (form) {
-        values = readServiceFieldsInput(form);
+        const result = await withOperation(logger, { name: "records.service.update" }, () =>
+          submitServiceEdit(supabase, serviceId, form, today),
+        );
 
-        const parsed = parseServiceFields(form, today);
+        if (result.status === "updated") {
+          return Astro.redirect(`/vehicles/${record.vehicle_id}?info=service-updated`, 303);
+        }
 
-        if (!parsed.ok) {
+        if (result.status === "not_found") {
+          logger.warn("records.service_update_not_found", { operation: "records.service.update" });
+          notFound = true;
+        } else if (result.status === "invalid") {
           logger.warn("records.invalid_form", { operation: "records.service.update" });
-          formError = parsed.error;
+          formError = result.message;
+          values = result.values;
           Astro.response.status = 400;
         } else {
-          const result = await withOperation(logger, { name: "records.service.update" }, () =>
-            updateServiceRecord(supabase, serviceId, parsed.value),
-          );
-
-          if (result.status === "updated") {
-            return Astro.redirect(`/vehicles/${record.vehicle_id}?info=service-updated`, 303);
-          }
-
-          if (result.status === "not_found") {
-            logger.warn("records.service_update_not_found", { operation: "records.service.update" });
-            notFound = true;
-          } else {
-            logger.error("records.service_update_failed", {
-              operation: "records.service.update",
-              errorCode: result.errorCode,
-            });
-            formError = result.message;
-            Astro.response.status = 500;
-          }
+          logger.error("records.service_update_failed", {
+            operation: "records.service.update",
+            errorCode: result.errorCode,
+          });
+          formError = result.message;
+          values = result.values;
+          Astro.response.status = 500;
         }
       }
 
@@ -187,6 +176,8 @@ if (isValidId) {
 
 if (notFound) {
   Astro.response.status = 404;
+} else if (loadFailed) {
+  Astro.response.status = 503;
 }
 
 const backHref = vehicleId ? `/vehicles/${vehicleId}` : "/vehicles";
@@ -281,11 +272,13 @@ const backHref = vehicleId ? `/vehicles/${vehicleId}` : "/vehicles";
               </button>
             </form>
           )}
-          <p class="mt-4 text-center text-sm text-blue-100/60">
-            <a href={backHref} class="text-purple-300 hover:underline">
-              Wróć do auta
-            </a>
-          </p>
+          {!loadFailed && (
+            <p class="mt-4 text-center text-sm text-blue-100/60">
+              <a href={backHref} class="text-purple-300 hover:underline">
+                Wróć do auta
+              </a>
+            </p>
+          )}
         </>
       )}
     </div>

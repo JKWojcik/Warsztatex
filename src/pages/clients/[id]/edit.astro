@@ -2,15 +2,8 @@
 import Layout from "@/layouts/Layout.astro";
 import RecordsNav from "@/components/records/RecordsNav.astro";
 import { getRequestLogger, withOperation } from "@/lib/observability";
-import { updateClientRecord } from "@/lib/record-updates";
-import {
-  RECORD_INVALID_FORM_MESSAGE,
-  isUuid,
-  parseClientForm,
-  readClientInput,
-  readRecordErrorCode,
-  type ClientFormValues,
-} from "@/lib/records";
+import { submitClientEdit } from "@/lib/record-edit";
+import { RECORD_INVALID_FORM_MESSAGE, isUuid, readRecordErrorCode, type ClientFormValues } from "@/lib/records";
 import { createClient } from "@/lib/supabase";
 
 const { user } = Astro.locals;
@@ -48,34 +41,30 @@ if (isValidId) {
     }
 
     if (form) {
-      values = readClientInput(form);
+      const result = await withOperation(logger, { name: "records.client.update" }, () =>
+        submitClientEdit(supabase, clientId, form),
+      );
 
-      const parsed = parseClientForm(form);
+      if (result.status === "updated") {
+        return Astro.redirect(`/clients/${clientId}?info=client-updated`, 303);
+      }
 
-      if (!parsed.ok) {
+      if (result.status === "not_found") {
+        logger.warn("records.client_update_not_found", { operation: "records.client.update" });
+        notFound = true;
+      } else if (result.status === "invalid") {
         logger.warn("records.invalid_form", { operation: "records.client.update" });
-        formError = parsed.error;
+        formError = result.message;
+        values = result.values;
         Astro.response.status = 400;
       } else {
-        const result = await withOperation(logger, { name: "records.client.update" }, () =>
-          updateClientRecord(supabase, clientId, parsed.value),
-        );
-
-        if (result.status === "updated") {
-          return Astro.redirect(`/clients/${clientId}?info=client-updated`, 303);
-        }
-
-        if (result.status === "not_found") {
-          logger.warn("records.client_update_not_found", { operation: "records.client.update" });
-          notFound = true;
-        } else {
-          logger.error("records.client_update_failed", {
-            operation: "records.client.update",
-            errorCode: result.errorCode,
-          });
-          formError = result.message;
-          Astro.response.status = 500;
-        }
+        logger.error("records.client_update_failed", {
+          operation: "records.client.update",
+          errorCode: result.errorCode,
+        });
+        formError = result.message;
+        values = result.values;
+        Astro.response.status = 500;
       }
     }
   } else {
@@ -109,6 +98,8 @@ if (isValidId) {
 
 if (notFound) {
   Astro.response.status = 404;
+} else if (loadFailed) {
+  Astro.response.status = 503;
 }
 ---
 
