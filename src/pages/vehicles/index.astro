@@ -276,6 +276,7 @@ const createdArrow = sort === "newest" ? "▼" : sort === "oldest" ? "▲" : "";
                       Dodano {createdArrow}
                     </a>
                   </th>
+                  <th class="px-4 py-3 font-medium">Edycja</th>
                 </tr>
               </thead>
               <tbody class="divide-y divide-white/10">
@@ -293,6 +294,11 @@ const createdArrow = sort === "newest" ? "▼" : sort === "oldest" ? "▲" : "";
                       </a>
                     </td>
                     <td class="px-4 py-3 text-blue-100/60">{formatRecordDate(vehicle.created_at)}</td>
+                    <td class="px-4 py-3">
+                      <a href={`/vehicles/${vehicle.id}/edit`} class="text-purple-300 hover:underline">
+                        Edytuj
+                      </a>
+                    </td>
                   </tr>
                 ))}
               </tbody>

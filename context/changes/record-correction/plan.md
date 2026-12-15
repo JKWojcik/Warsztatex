@@ -411,31 +411,31 @@ Brak migracji i zmian schematu. Polityki `update`, indeksy i composite FK już i
 
 #### Automated
 
-- [x] 2.1 Testy jednostkowe przechodzą: `npm test`
-- [x] 2.2 Lint przechodzi: `npm run lint`
-- [x] 2.3 Typecheck przechodzi: `npx astro sync && npx astro check`
-- [x] 2.4 Build przechodzi: `npm run build`
+- [x] 2.1 Testy jednostkowe przechodzą: `npm test` — 096a067
+- [x] 2.2 Lint przechodzi: `npm run lint` — 096a067
+- [x] 2.3 Typecheck przechodzi: `npx astro sync && npx astro check` — 096a067
+- [x] 2.4 Build przechodzi: `npm run build` — 096a067
 
 #### Manual
 
-- [x] 2.5 Z listy klientów i ze strony klienta dochodzi się do `/clients/[id]/edit`; formularz jest wypełniony, a zapis wraca na stronę klienta z komunikatem „Dane klienta zostały zaktualizowane.” i nowymi danymi.
-- [x] 2.6 Błędne dane pokazują polski komunikat, zachowują wpisane wartości i nie zmieniają zapisu; nieznany lub cudzy UUID daje 404.
-- [x] 2.7 Link „Edytuj” w tabeli klientów nie koliduje z klikalnym wierszem — otwiera edycję, nie stronę klienta.
+- [x] 2.5 Z listy klientów i ze strony klienta dochodzi się do `/clients/[id]/edit`; formularz jest wypełniony, a zapis wraca na stronę klienta z komunikatem „Dane klienta zostały zaktualizowane.” i nowymi danymi. — 096a067
+- [x] 2.6 Błędne dane pokazują polski komunikat, zachowują wpisane wartości i nie zmieniają zapisu; nieznany lub cudzy UUID daje 404. — 096a067
+- [x] 2.7 Link „Edytuj” w tabeli klientów nie koliduje z klikalnym wierszem — otwiera edycję, nie stronę klienta. — 096a067
 
 ### Phase 3: Edycja auta
 
 #### Automated
 
-- [ ] 3.1 Testy jednostkowe przechodzą: `npm test`
-- [ ] 3.2 Lint przechodzi: `npm run lint`
-- [ ] 3.3 Typecheck przechodzi: `npx astro sync && npx astro check`
-- [ ] 3.4 Build przechodzi: `npm run build`
+- [x] 3.1 Testy jednostkowe przechodzą: `npm test`
+- [x] 3.2 Lint przechodzi: `npm run lint`
+- [x] 3.3 Typecheck przechodzi: `npx astro sync && npx astro check`
+- [x] 3.4 Build przechodzi: `npm run build`
 
 #### Manual
 
-- [ ] 3.5 Edycja auta działa z listy aut, strony auta i tabeli aut klienta; formularz jest wypełniony, a zapis wraca z komunikatem „Dane auta zostały zaktualizowane.”.
-- [ ] 3.6 Zmiana właściciela przenosi auto z całą historią usług do nowego klienta; informacja o tym jest widoczna w formularzu, a po zapisie auto znika z listy starego klienta i pojawia się u nowego.
-- [ ] 3.7 Duplikat numeru rejestracyjnego pokazuje polski komunikat, zachowuje wpisane wartości i nie zmienia danych; nieznany lub cudzy UUID daje 404; zmiana marki/modelu poprawnie przestawia auto w sortowaniu.
+- [x] 3.5 Edycja auta działa z listy aut, strony auta i tabeli aut klienta; formularz jest wypełniony, a zapis wraca z komunikatem „Dane auta zostały zaktualizowane.”.
+- [x] 3.6 Zmiana właściciela przenosi auto z całą historią usług do nowego klienta; informacja o tym jest widoczna w formularzu, a po zapisie auto znika z listy starego klienta i pojawia się u nowego.
+- [x] 3.7 Duplikat numeru rejestracyjnego pokazuje polski komunikat, zachowuje wpisane wartości i nie zmienia danych; nieznany lub cudzy UUID daje 404; zmiana marki/modelu poprawnie przestawia auto w sortowaniu.
 
 ### Phase 4: Edycja usługi
 

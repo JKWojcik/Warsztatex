@@ -257,7 +257,9 @@ if (notFound) {
 
 const infoCode = Astro.url.searchParams.get("info");
 const infoMessage =
-  infoCode === "service-created" || infoCode === "vehicle-created" ? normalizeRecordInfoMessage(infoCode) : null;
+  infoCode === "service-created" || infoCode === "vehicle-created" || infoCode === "vehicle-updated"
+    ? normalizeRecordInfoMessage(infoCode)
+    : null;
 
 let pageTitle = "Auto — Warsztatex";
 
@@ -315,12 +317,20 @@ if (notFound) {
                     </a>
                   </p>
                 </div>
-                <a
-                  href={`/services/new?vehicle=${vehicle.id}`}
-                  class="inline-flex items-center justify-center rounded-lg bg-purple-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-purple-500"
-                >
-                  Dodaj usługę
-                </a>
+                <div class="flex flex-wrap items-center gap-2">
+                  <a
+                    href={`/vehicles/${vehicle.id}/edit`}
+                    class="inline-flex items-center justify-center rounded-lg border border-white/20 bg-white/10 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-white/20"
+                  >
+                    Edytuj
+                  </a>
+                  <a
+                    href={`/services/new?vehicle=${vehicle.id}`}
+                    class="inline-flex items-center justify-center rounded-lg bg-purple-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-purple-500"
+                  >
+                    Dodaj usługę
+                  </a>
+                </div>
               </div>
               {infoMessage && (
                 <p class="mb-4 rounded-lg border border-emerald-500/30 bg-emerald-900/30 px-3 py-2 text-sm text-emerald-300">
