@@ -257,7 +257,10 @@ if (notFound) {
 
 const infoCode = Astro.url.searchParams.get("info");
 const infoMessage =
-  infoCode === "service-created" || infoCode === "vehicle-created" || infoCode === "vehicle-updated"
+  infoCode === "service-created" ||
+  infoCode === "service-updated" ||
+  infoCode === "vehicle-created" ||
+  infoCode === "vehicle-updated"
     ? normalizeRecordInfoMessage(infoCode)
     : null;
 
@@ -466,6 +469,7 @@ if (notFound) {
                                   Dodano {createdArrow}
                                 </a>
                               </th>
+                              <th class="px-3 py-2 font-medium">Edycja</th>
                             </tr>
                           </thead>
                           <tbody class="divide-y divide-white/10">
@@ -477,6 +481,11 @@ if (notFound) {
                                 <td class="px-3 py-2 whitespace-pre-line text-white">{service.description}</td>
                                 <td class="px-3 py-2 whitespace-nowrap text-blue-100/60">
                                   {formatRecordDate(service.created_at)}
+                                </td>
+                                <td class="px-3 py-2 whitespace-nowrap">
+                                  <a href={`/services/${service.id}/edit`} class="text-purple-300 hover:underline">
+                                    Edytuj
+                                  </a>
                                 </td>
                               </tr>
                             ))}

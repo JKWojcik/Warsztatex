@@ -1,0 +1,293 @@
+---
+import Layout from "@/layouts/Layout.astro";
+import RecordsNav from "@/components/records/RecordsNav.astro";
+import { getRequestLogger, withOperation } from "@/lib/observability";
+import { updateServiceRecord } from "@/lib/record-updates";
+import {
+  RECORD_INVALID_FORM_MESSAGE,
+  currentDateInEuropeWarsaw,
+  isUuid,
+  parseServiceFields,
+  readRecordErrorCode,
+  readServiceFieldsInput,
+} from "@/lib/records";
+import { createClient } from "@/lib/supabase";
+
+interface ServiceFieldsValues {
+  serviceDate: string;
+  description: string;
+}
+
+interface ServiceVehicle {
+  id: string;
+  make: string;
+  model: string;
+  registration_number: string;
+  client_id: string;
+}
+
+const { user } = Astro.locals;
+
+if (!user) {
+  return Astro.redirect("/auth/signin");
+}
+
+const supabase = createClient(Astro.request.headers, Astro.cookies);
+
+if (!supabase) {
+  return Astro.redirect("/auth/signin");
+}
+
+const serviceId = Astro.params.id ?? "";
+const isValidId = isUuid(serviceId);
+const logger = getRequestLogger(Astro.locals);
+const isUpdate = Astro.request.method === "POST";
+const today = currentDateInEuropeWarsaw();
+
+let values: ServiceFieldsValues = { serviceDate: today, description: "" };
+let vehicleId: string | null = null;
+let vehicle: ServiceVehicle | null = null;
+let ownerName: string | null = null;
+let notFound = !isValidId;
+let loadFailed = false;
+let vehicleFailed = false;
+let formError: string | null = null;
+
+const loadVehicleContext = async (targetVehicleId: string) => {
+  return withOperation(logger, { name: "records.service_edit.vehicle" }, async () => {
+    const { data: vehicleData, error: vehicleError } = await supabase
+      .from("vehicles")
+      .select("id, make, model, registration_number, client_id")
+      .eq("id", targetVehicleId)
+      .maybeSingle();
+
+    if (vehicleError) {
+      logger.error("records.service_edit_vehicle_failed", {
+        operation: "records.service_edit.vehicle",
+        errorCode: readRecordErrorCode(vehicleError) ?? undefined,
+      });
+      return null;
+    }
+
+    if (!vehicleData) {
+      return { vehicle: null, ownerName: null };
+    }
+
+    const { data: ownerData, error: ownerError } = await supabase
+      .from("clients")
+      .select("full_name")
+      .eq("id", vehicleData.client_id)
+      .maybeSingle();
+
+    if (ownerError) {
+      logger.error("records.service_edit_vehicle_failed", {
+        operation: "records.service_edit.vehicle",
+        errorCode: readRecordErrorCode(ownerError) ?? undefined,
+      });
+      return null;
+    }
+
+    return { vehicle: vehicleData, ownerName: ownerData?.full_name ?? null };
+  });
+};
+
+if (isValidId) {
+  const recordResult = await withOperation(logger, { name: "records.service_edit.view" }, async () => {
+    const { data, error } = await supabase
+      .from("services")
+      .select("id, vehicle_id, service_date, description")
+      .eq("id", serviceId)
+      .maybeSingle();
+
+    if (error) {
+      logger.error("records.service_edit_failed", {
+        operation: "records.service_edit.view",
+        errorCode: readRecordErrorCode(error) ?? undefined,
+      });
+      return { ok: false as const };
+    }
+
+    return { ok: true as const, service: data };
+  });
+
+  if (!recordResult.ok) {
+    loadFailed = true;
+  } else if (recordResult.service === null) {
+    notFound = true;
+  } else {
+    const record = recordResult.service;
+    vehicleId = record.vehicle_id;
+
+    if (isUpdate) {
+      let form: FormData | null = null;
+
+      try {
+        form = await Astro.request.formData();
+      } catch {
+        logger.warn("records.invalid_form", { operation: "records.service.update" });
+        formError = RECORD_INVALID_FORM_MESSAGE;
+        Astro.response.status = 400;
+      }
+
+      if (form) {
+        values = readServiceFieldsInput(form);
+
+        const parsed = parseServiceFields(form, today);
+
+        if (!parsed.ok) {
+          logger.warn("records.invalid_form", { operation: "records.service.update" });
+          formError = parsed.error;
+          Astro.response.status = 400;
+        } else {
+          const result = await withOperation(logger, { name: "records.service.update" }, () =>
+            updateServiceRecord(supabase, serviceId, parsed.value),
+          );
+
+          if (result.status === "updated") {
+            return Astro.redirect(`/vehicles/${record.vehicle_id}?info=service-updated`, 303);
+          }
+
+          if (result.status === "not_found") {
+            logger.warn("records.service_update_not_found", { operation: "records.service.update" });
+            notFound = true;
+          } else {
+            logger.error("records.service_update_failed", {
+              operation: "records.service.update",
+              errorCode: result.errorCode,
+            });
+            formError = result.message;
+            Astro.response.status = 500;
+          }
+        }
+      }
+
+      if (!notFound) {
+        const context = await loadVehicleContext(record.vehicle_id);
+
+        if (context === null) {
+          vehicleFailed = true;
+        } else {
+          vehicle = context.vehicle;
+          ownerName = context.ownerName;
+        }
+      }
+    } else {
+      values = { serviceDate: record.service_date, description: record.description };
+      const context = await loadVehicleContext(record.vehicle_id);
+
+      if (context === null) {
+        vehicleFailed = true;
+      } else {
+        vehicle = context.vehicle;
+        ownerName = context.ownerName;
+      }
+    }
+  }
+}
+
+if (notFound) {
+  Astro.response.status = 404;
+}
+
+const backHref = vehicleId ? `/vehicles/${vehicleId}` : "/vehicles";
+---
+
+<Layout title="Edytuj usługę — Warsztatex">
+  <div class="bg-cosmic min-h-screen p-4 text-white sm:p-8">
+    <RecordsNav />
+    <div class="mx-auto mt-6 w-full max-w-md rounded-2xl border border-white/10 bg-white/10 p-8 text-white backdrop-blur-xl">
+      {notFound ? (
+        <div class="text-center">
+          <h1 class="mb-3 bg-gradient-to-r from-blue-200 to-purple-200 bg-clip-text text-2xl font-bold text-transparent">
+            Nie znaleziono usługi
+          </h1>
+          <p class="mb-6 text-blue-100/80">Usługa nie istnieje lub nie masz do niej dostępu.</p>
+          <a href="/vehicles" class="text-sm text-purple-300 hover:underline">
+            Wróć do listy aut
+          </a>
+        </div>
+      ) : (
+        <>
+          <h1 class="mb-6 bg-gradient-to-r from-blue-200 to-purple-200 bg-clip-text text-center text-2xl font-bold text-transparent">
+            Edytuj usługę
+          </h1>
+          {loadFailed && (
+            <p
+              role="alert"
+              class="mb-4 rounded-lg border border-red-500/30 bg-red-900/30 px-3 py-2 text-sm text-red-300"
+            >
+              Nie udało się pobrać danych usługi. Spróbuj ponownie.
+            </p>
+          )}
+          {vehicleFailed && (
+            <p
+              role="alert"
+              class="mb-4 rounded-lg border border-amber-500/30 bg-amber-900/30 px-3 py-2 text-sm text-amber-200"
+            >
+              Nie udało się pobrać danych auta. Możesz mimo to zapisać zmiany.
+            </p>
+          )}
+          {formError && (
+            <p
+              role="alert"
+              class="mb-4 rounded-lg border border-red-500/30 bg-red-900/30 px-3 py-2 text-sm text-red-300"
+            >
+              {formError}
+            </p>
+          )}
+          {!loadFailed && (
+            <form method="POST" action={Astro.url.pathname} class="space-y-4">
+              {vehicle && (
+                <div class="rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm">
+                  <p class="font-medium text-white">{vehicle.registration_number}</p>
+                  <p class="font-mono text-blue-100/60">
+                    {vehicle.make} {vehicle.model}
+                  </p>
+                  {ownerName && <p class="text-blue-100/60">{ownerName}</p>}
+                </div>
+              )}
+              <div>
+                <label for="service_date" class="mb-1 block text-sm text-blue-100/80">
+                  Data wykonania
+                </label>
+                <input
+                  id="service_date"
+                  name="service_date"
+                  type="date"
+                  required
+                  max={today}
+                  value={values.serviceDate}
+                  class="w-full rounded-lg border border-white/20 bg-white/10 px-3 py-2 text-white transition-colors focus:ring-2 focus:ring-purple-400 focus:outline-none"
+                />
+              </div>
+              <div>
+                <label for="description" class="mb-1 block text-sm text-blue-100/80">
+                  Opis usługi
+                </label>
+                <textarea
+                  id="description"
+                  name="description"
+                  required
+                  maxlength="2000"
+                  rows="5"
+                  class="w-full rounded-lg border border-white/20 bg-white/10 px-3 py-2 text-white placeholder-white/40 transition-colors focus:ring-2 focus:ring-purple-400 focus:outline-none"
+                >{values.description}</textarea>
+              </div>
+              <button
+                type="submit"
+                class="w-full rounded-lg bg-purple-600 px-4 py-2 font-medium text-white transition-colors hover:bg-purple-500"
+              >
+                Zapisz zmiany
+              </button>
+            </form>
+          )}
+          <p class="mt-4 text-center text-sm text-blue-100/60">
+            <a href={backHref} class="text-purple-300 hover:underline">
+              Wróć do auta
+            </a>
+          </p>
+        </>
+      )}
+    </div>
+  </div>
+</Layout>

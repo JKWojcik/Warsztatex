@@ -426,30 +426,30 @@ Brak migracji i zmian schematu. Polityki `update`, indeksy i composite FK już i
 
 #### Automated
 
-- [x] 3.1 Testy jednostkowe przechodzą: `npm test`
-- [x] 3.2 Lint przechodzi: `npm run lint`
-- [x] 3.3 Typecheck przechodzi: `npx astro sync && npx astro check`
-- [x] 3.4 Build przechodzi: `npm run build`
+- [x] 3.1 Testy jednostkowe przechodzą: `npm test` — f6679e2
+- [x] 3.2 Lint przechodzi: `npm run lint` — f6679e2
+- [x] 3.3 Typecheck przechodzi: `npx astro sync && npx astro check` — f6679e2
+- [x] 3.4 Build przechodzi: `npm run build` — f6679e2
 
 #### Manual
 
-- [x] 3.5 Edycja auta działa z listy aut, strony auta i tabeli aut klienta; formularz jest wypełniony, a zapis wraca z komunikatem „Dane auta zostały zaktualizowane.”.
-- [x] 3.6 Zmiana właściciela przenosi auto z całą historią usług do nowego klienta; informacja o tym jest widoczna w formularzu, a po zapisie auto znika z listy starego klienta i pojawia się u nowego.
-- [x] 3.7 Duplikat numeru rejestracyjnego pokazuje polski komunikat, zachowuje wpisane wartości i nie zmienia danych; nieznany lub cudzy UUID daje 404; zmiana marki/modelu poprawnie przestawia auto w sortowaniu.
+- [x] 3.5 Edycja auta działa z listy aut, strony auta i tabeli aut klienta; formularz jest wypełniony, a zapis wraca z komunikatem „Dane auta zostały zaktualizowane.”. — f6679e2
+- [x] 3.6 Zmiana właściciela przenosi auto z całą historią usług do nowego klienta; informacja o tym jest widoczna w formularzu, a po zapisie auto znika z listy starego klienta i pojawia się u nowego. — f6679e2
+- [x] 3.7 Duplikat numeru rejestracyjnego pokazuje polski komunikat, zachowuje wpisane wartości i nie zmienia danych; nieznany lub cudzy UUID daje 404; zmiana marki/modelu poprawnie przestawia auto w sortowaniu. — f6679e2
 
 ### Phase 4: Edycja usługi
 
 #### Automated
 
-- [ ] 4.1 Testy jednostkowe przechodzą: `npm test`
-- [ ] 4.2 Lint przechodzi: `npm run lint`
-- [ ] 4.3 Typecheck przechodzi: `npx astro sync && npx astro check`
-- [ ] 4.4 Build przechodzi: `npm run build`
+- [x] 4.1 Testy jednostkowe przechodzą: `npm test`
+- [x] 4.2 Lint przechodzi: `npm run lint`
+- [x] 4.3 Typecheck przechodzi: `npx astro sync && npx astro check`
+- [x] 4.4 Build przechodzi: `npm run build`
 
 #### Manual
 
-- [ ] 4.5 Link „Edytuj” w każdym wierszu usług otwiera formularz z zapisaną datą i opisem; zapis wraca na stronę auta z komunikatem „Usługa została zaktualizowana.” i nowymi wartościami.
-- [ ] 4.6 Przyszła data pokazuje polski błąd, zachowuje wpisany opis i nie zmienia zapisu; zmiana daty poprawnie przestawia usługę w sortowaniu; w formularzu nie ma możliwości zmiany auta.
+- [x] 4.5 Link „Edytuj” w każdym wierszu usług otwiera formularz z zapisaną datą i opisem; zapis wraca na stronę auta z komunikatem „Usługa została zaktualizowana.” i nowymi wartościami.
+- [x] 4.6 Przyszła data pokazuje polski błąd, zachowuje wpisany opis i nie zmienia zapisu; zmiana daty poprawnie przestawia usługę w sortowaniu; w formularzu nie ma możliwości zmiany auta.
 
 ### Phase 5: Izolacja w bazie, smoke, dokumentacja i pełna weryfikacja
 
