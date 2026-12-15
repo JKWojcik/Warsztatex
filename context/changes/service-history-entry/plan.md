@@ -518,14 +518,14 @@ Zakres dodany po ukończeniu faz 1–4 na wyraźną prośbę właściciela. Rozs
 
 #### Automated
 
-- [x] 5.1 Lint przechodzi: `npm run lint`
-- [x] 5.2 Testy jednostkowe przechodzą: `npm test`
-- [x] 5.3 Typecheck przechodzi: `npx astro sync && npx astro check`
-- [x] 5.4 Build przechodzi: `npm run build`
-- [x] 5.5 Baza i typy przechodzą na czystym stanie: `npm run db:reset && npm run db:test && npm run db:types`
-- [x] 5.6 Smoke przechodzi z krokami list i usług: `SMOKE_WRITE_STEPS=1 BASE_URL=http://localhost:4321 npm run smoke`
+- [x] 5.1 Lint przechodzi: `npm run lint` — 1652180
+- [x] 5.2 Testy jednostkowe przechodzą: `npm test` — 1652180
+- [x] 5.3 Typecheck przechodzi: `npx astro sync && npx astro check` — 1652180
+- [x] 5.4 Build przechodzi: `npm run build` — 1652180
+- [x] 5.5 Baza i typy przechodzą na czystym stanie: `npm run db:reset && npm run db:test && npm run db:types` — 1652180
+- [x] 5.6 Smoke przechodzi z krokami list i usług: `SMOKE_WRITE_STEPS=1 BASE_URL=http://localhost:4321 npm run smoke` — 1652180
 
 #### Manual
 
-- [x] 5.7 Live search filtruje bez przeładowania, zachowuje sortowanie i nie miga przyciskami; bez JS formularz działa klasycznie
-- [x] 5.8 Klikalne wiersze, domyślne sortowanie po numerze, numer jako pierwsza kolumna, formularz usługi tylko z auta i link e-mail → panel działają w przeglądarce
+- [x] 5.7 Live search filtruje bez przeładowania, zachowuje sortowanie i nie miga przyciskami; bez JS formularz działa klasycznie — 1652180
+- [x] 5.8 Klikalne wiersze, domyślne sortowanie po numerze, numer jako pierwsza kolumna, formularz usługi tylko z auta i link e-mail → panel działają w przeglądarce — 1652180
