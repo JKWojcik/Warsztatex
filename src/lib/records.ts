@@ -22,6 +22,12 @@ export const SERVICE_CREATED_MESSAGE = "Usługa została zapisana.";
 
 export const SERVICE_FILTER_INVALID_MESSAGE = "Nieprawidłowy filtr listy usług. Sprawdź daty i spróbuj ponownie.";
 
+export const SERVICE_PAGE_SIZE = 25;
+
+export const LIST_PAGE_SIZE = 25;
+
+export const LIST_FILTER_INVALID_MESSAGE = "Nieprawidłowy filtr listy. Popraw frazę i spróbuj ponownie.";
+
 const CLIENT_NAME_MAX_LENGTH = 120;
 const CLIENT_PHONE_MAX_LENGTH = 40;
 const VEHICLE_MAKE_MAX_LENGTH = 80;
@@ -161,7 +167,7 @@ export function parseServiceFilter(params: URLSearchParams): ParseFormResult<Ser
   const from = readTrimmedParam(params, "from");
   const to = readTrimmedParam(params, "to");
 
-  if (q.length > SERVICE_FILTER_QUERY_MAX_LENGTH) {
+  if (q.length > SERVICE_FILTER_QUERY_MAX_LENGTH || q.includes("*")) {
     return { ok: false, error: SERVICE_FILTER_INVALID_MESSAGE };
   }
 
@@ -174,6 +180,78 @@ export function parseServiceFilter(params: URLSearchParams): ParseFormResult<Ser
   }
 
   return { ok: true, value: { q, from, to } };
+}
+
+export function parsePage(value: string | null | undefined): number {
+  const trimmed = value?.trim() ?? "";
+
+  if (!/^\d+$/.test(trimmed)) {
+    return 1;
+  }
+
+  const page = Number.parseInt(trimmed, 10);
+
+  return Number.isSafeInteger(page) && page >= 1 && page <= 10000 ? page : 1;
+}
+
+export function parseListQuery(params: URLSearchParams): ParseFormResult<string> {
+  const q = readTrimmedParam(params, "q");
+
+  if (q.length > 100 || /[,"()*]/.test(q)) {
+    return { ok: false, error: LIST_FILTER_INVALID_MESSAGE };
+  }
+
+  return { ok: true, value: q };
+}
+
+export const CLIENT_SORT_OPTIONS = ["name", "name-desc", "cars", "cars-desc", "newest", "oldest"] as const;
+export type ClientSort = (typeof CLIENT_SORT_OPTIONS)[number];
+
+export const VEHICLE_SORT_OPTIONS = [
+  "make",
+  "make-desc",
+  "plate",
+  "plate-desc",
+  "owner",
+  "owner-desc",
+  "newest",
+  "oldest",
+] as const;
+export type VehicleSort = (typeof VEHICLE_SORT_OPTIONS)[number];
+
+export const SERVICE_SORT_OPTIONS = [
+  "date-desc",
+  "date-asc",
+  "created-desc",
+  "created-asc",
+  "description",
+  "description-desc",
+] as const;
+export type ServiceSort = (typeof SERVICE_SORT_OPTIONS)[number];
+
+function parseSort<T extends string>(value: string | null | undefined, options: readonly T[], fallback: T): T {
+  return options.includes(value as T) ? (value as T) : fallback;
+}
+
+export function parseClientSort(value: string | null | undefined): ClientSort {
+  return parseSort(value, CLIENT_SORT_OPTIONS, "name");
+}
+
+export function parseVehicleSort(value: string | null | undefined): VehicleSort {
+  return parseSort(value, VEHICLE_SORT_OPTIONS, "plate");
+}
+
+export function parseServiceSort(value: string | null | undefined): ServiceSort {
+  return parseSort(value, SERVICE_SORT_OPTIONS, "date-desc");
+}
+
+export function formatRecordDate(value: string): string {
+  return new Intl.DateTimeFormat("pl-PL", {
+    timeZone: "Europe/Warsaw",
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+  }).format(new Date(value));
 }
 
 export function currentDateInEuropeWarsaw(): string {
@@ -194,6 +272,18 @@ export function formatServiceDate(isoDate: string): string {
 
 export function escapeLikePattern(value: string): string {
   return value.replace(/[\\%_]/g, "\\$&");
+}
+
+export function clientSearchFilter(q: string): string {
+  const pattern = `%${escapeLikePattern(q)}%`;
+
+  return `full_name.ilike.${pattern},phone.ilike.${pattern}`;
+}
+
+export function vehicleSearchFilter(q: string): string {
+  const pattern = `%${escapeLikePattern(q)}%`;
+
+  return `make.ilike.${pattern},model.ilike.${pattern},registration_number.ilike.${pattern}`;
 }
 
 export function readRecordErrorCode(error: unknown): string | null {

@@ -7,28 +7,28 @@ export type Database = {
           Tables: {
             "clients": {
                   Row: {
-                    "created_at": string,"full_name": string,"id": string,"phone": string,"user_id": string
+                    "created_at": string,"full_name": string,"full_name_sort": string | null,"id": string,"phone": string,"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"full_name": string,"id"?: string,"phone": string,"user_id"?: string
+                    "created_at"?: string,"full_name": string,"full_name_sort"?: never,"id"?: string,"phone": string,"user_id"?: string
                   }
                   Update: {
-                    "created_at"?: string,"full_name"?: string,"id"?: string,"phone"?: string,"user_id"?: string
+                    "created_at"?: string,"full_name"?: string,"full_name_sort"?: never,"id"?: string,"phone"?: string,"user_id"?: string
                   }
                   Relationships: [
                     
                   ]
                 },"services": {
                   Row: {
-                    "created_at": string,"description": string,"id": string,"service_date": string,"user_id": string,"vehicle_id": string
+                    "created_at": string,"description": string,"description_sort": string | null,"id": string,"service_date": string,"user_id": string,"vehicle_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"description": string,"id"?: string,"service_date": string,"user_id"?: string,"vehicle_id": string
+                    "created_at"?: string,"description": string,"description_sort"?: never,"id"?: string,"service_date": string,"user_id"?: string,"vehicle_id": string
                   }
                   Update: {
-                    "created_at"?: string,"description"?: string,"id"?: string,"service_date"?: string,"user_id"?: string,"vehicle_id"?: string
+                    "created_at"?: string,"description"?: string,"description_sort"?: never,"id"?: string,"service_date"?: string,"user_id"?: string,"vehicle_id"?: string
                   }
                   Relationships: [
                     {
@@ -37,18 +37,24 @@ export type Database = {
 isOneToOne: false
       referencedRelation: "vehicles"
       referencedColumns: ["id","user_id"]
+    },{
+      foreignKeyName: "services_vehicle_owner_fkey"
+      columns: ["vehicle_id","user_id"]
+isOneToOne: false
+      referencedRelation: "vehicles_with_owners"
+      referencedColumns: ["id","user_id"]
     }
                   ]
                 },"vehicles": {
                   Row: {
-                    "client_id": string,"created_at": string,"id": string,"make": string,"model": string,"registration_number": string,"user_id": string
+                    "client_id": string,"created_at": string,"id": string,"make": string,"make_sort": string | null,"model": string,"model_sort": string | null,"registration_number": string,"registration_number_sort": string | null,"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "client_id": string,"created_at"?: string,"id"?: string,"make": string,"model": string,"registration_number": string,"user_id"?: string
+                    "client_id": string,"created_at"?: string,"id"?: string,"make": string,"make_sort"?: never,"model": string,"model_sort"?: never,"registration_number": string,"registration_number_sort"?: never,"user_id"?: string
                   }
                   Update: {
-                    "client_id"?: string,"created_at"?: string,"id"?: string,"make"?: string,"model"?: string,"registration_number"?: string,"user_id"?: string
+                    "client_id"?: string,"created_at"?: string,"id"?: string,"make"?: string,"make_sort"?: never,"model"?: string,"model_sort"?: never,"registration_number"?: string,"registration_number_sort"?: never,"user_id"?: string
                   }
                   Relationships: [
                     {
@@ -57,12 +63,46 @@ isOneToOne: false
 isOneToOne: false
       referencedRelation: "clients"
       referencedColumns: ["id","user_id"]
+    },{
+      foreignKeyName: "vehicles_client_owner_fkey"
+      columns: ["client_id","user_id"]
+isOneToOne: false
+      referencedRelation: "clients_with_counts"
+      referencedColumns: ["id","user_id"]
     }
                   ]
                 }
           }
           Views: {
-            [_ in never]: never
+            "clients_with_counts": {
+                  Row: {
+                    "created_at": string,"full_name": string,"full_name_sort": string | null,"id": string,"phone": string,"user_id": string,"vehicle_count": number | null
+                  }
+                  ComputedFields: never
+                  Relationships: [
+                    
+                  ]
+                },"vehicles_with_owners": {
+                  Row: {
+                    "client_id": string,"client_name": string,"client_name_sort": string | null,"created_at": string,"id": string,"make": string,"make_sort": string | null,"model": string,"model_sort": string | null,"registration_number": string,"registration_number_sort": string | null,"user_id": string
+                  }
+                  ComputedFields: never
+                  Relationships: [
+                    {
+      foreignKeyName: "vehicles_client_owner_fkey"
+      columns: ["client_id","user_id"]
+isOneToOne: false
+      referencedRelation: "clients"
+      referencedColumns: ["id","user_id"]
+    },{
+      foreignKeyName: "vehicles_client_owner_fkey"
+      columns: ["client_id","user_id"]
+isOneToOne: false
+      referencedRelation: "clients_with_counts"
+      referencedColumns: ["id","user_id"]
+    }
+                  ]
+                }
           }
           Functions: {
             [_ in never]: never

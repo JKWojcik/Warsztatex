@@ -2,12 +2,7 @@
 import Layout from "@/layouts/Layout.astro";
 import RecordsNav from "@/components/records/RecordsNav.astro";
 import { getRequestLogger, withOperation } from "@/lib/observability";
-import {
-  currentDateInEuropeWarsaw,
-  normalizeRecordErrorMessage,
-  normalizeRecordInfoMessage,
-  readRecordErrorCode,
-} from "@/lib/records";
+import { currentDateInEuropeWarsaw, isUuid, normalizeRecordErrorMessage, readRecordErrorCode } from "@/lib/records";
 import { createClient } from "@/lib/supabase";
 
 const { user } = Astro.locals;
@@ -22,54 +17,81 @@ if (!supabase) {
   return Astro.redirect("/auth/signin");
 }
 
+const requestedVehicleId = Astro.url.searchParams.get("vehicle") ?? "";
+const hasValidVehicleId = requestedVehicleId.length > 0 && isUuid(requestedVehicleId);
+const error = normalizeRecordErrorMessage(Astro.url.searchParams.get("error"));
+
+if (!hasValidVehicleId && !error) {
+  return Astro.redirect("/vehicles");
+}
+
+interface ServiceVehicle {
+  id: string;
+  make: string;
+  model: string;
+  registration_number: string;
+  client_id: string;
+}
+
 const logger = getRequestLogger(Astro.locals);
 
-const vehicles = await withOperation(logger, { name: "records.service_form.options" }, async () => {
-  const [vehiclesResult, clientsResult] = await Promise.all([
-    supabase
+let loadFailed = false;
+let vehicle: ServiceVehicle | null = null;
+let ownerName: string | null = null;
+
+if (hasValidVehicleId) {
+  const vehicleResult = await withOperation(logger, { name: "records.service_form.vehicle" }, async () => {
+    const { data, error: queryError } = await supabase
       .from("vehicles")
       .select("id, make, model, registration_number, client_id")
-      .order("make")
-      .order("model")
-      .order("registration_number"),
-    supabase.from("clients").select("id, full_name"),
-  ]);
+      .eq("id", requestedVehicleId)
+      .maybeSingle();
 
-  if (vehiclesResult.error) {
-    logger.error("records.service_form_failed", {
-      operation: "records.service_form.options",
-      errorCode: readRecordErrorCode(vehiclesResult.error) ?? undefined,
+    if (queryError) {
+      logger.error("records.service_form_failed", {
+        operation: "records.service_form.vehicle",
+        errorCode: readRecordErrorCode(queryError) ?? undefined,
+      });
+      return { ok: false as const };
+    }
+
+    return { ok: true as const, vehicle: data };
+  });
+
+  loadFailed = !vehicleResult.ok;
+  vehicle = vehicleResult.ok ? vehicleResult.vehicle : null;
+
+  if (vehicle) {
+    const ownerResult = await withOperation(logger, { name: "records.service_form.owner" }, async () => {
+      const { data, error: ownerError } = await supabase
+        .from("clients")
+        .select("full_name")
+        .eq("id", vehicle?.client_id ?? "")
+        .maybeSingle();
+
+      if (ownerError) {
+        logger.error("records.service_form_failed", {
+          operation: "records.service_form.owner",
+          errorCode: readRecordErrorCode(ownerError) ?? undefined,
+        });
+        return { ok: false as const };
+      }
+
+      return { ok: true as const, name: data?.full_name ?? null };
     });
-    return null;
+
+    ownerName = ownerResult.ok ? ownerResult.name : null;
   }
+}
 
-  if (clientsResult.error) {
-    logger.error("records.service_form_failed", {
-      operation: "records.service_form.options",
-      errorCode: readRecordErrorCode(clientsResult.error) ?? undefined,
-    });
-    return null;
-  }
+const notFound = hasValidVehicleId && !loadFailed && vehicle === null;
 
-  const clientNames = new Map<string, string>();
-  for (const client of clientsResult.data) {
-    clientNames.set(client.id, client.full_name);
-  }
+if (notFound) {
+  Astro.response.status = 404;
+}
 
-  return vehiclesResult.data.map((vehicle) => ({
-    ...vehicle,
-    clientName: clientNames.get(vehicle.client_id) ?? "Nieznany klient",
-  }));
-});
-
-const loadFailed = vehicles === null;
-const vehicleOptions = vehicles ?? [];
-const error = normalizeRecordErrorMessage(Astro.url.searchParams.get("error"));
-const info = normalizeRecordInfoMessage(Astro.url.searchParams.get("info"));
-const requestedVehicleId = Astro.url.searchParams.get("vehicle") ?? "";
-const selectedVehicleId = vehicleOptions.some((vehicle) => vehicle.id === requestedVehicleId) ? requestedVehicleId : "";
-const backHref = selectedVehicleId ? `/vehicles/${selectedVehicleId}` : "/vehicles";
 const defaultServiceDate = currentDateInEuropeWarsaw();
+const backHref = vehicle ? `/vehicles/${vehicle.id}` : "/vehicles";
 ---
 
 <Layout title="Dodaj usługę — Warsztatex">
@@ -84,43 +106,36 @@ const defaultServiceDate = currentDateInEuropeWarsaw();
           {error}
         </p>
       )}
-      {info && (
-        <p class="mb-4 rounded-lg border border-emerald-500/30 bg-emerald-900/30 px-3 py-2 text-sm text-emerald-300">
-          {info}
-        </p>
-      )}
-      {loadFailed ? (
-        <p role="alert" class="rounded-lg border border-red-500/30 bg-red-900/30 px-3 py-2 text-sm text-red-300">
-          Nie udało się pobrać listy aut. Spróbuj ponownie.
-        </p>
-      ) : vehicleOptions.length === 0 ? (
+      {!hasValidVehicleId ? (
         <div class="text-center">
-          <p class="mb-4 text-blue-100/80">Nie masz jeszcze aut. Dodaj auto, aby zapisać usługę.</p>
-          <a
-            href="/vehicles/new"
-            class="inline-flex items-center justify-center rounded-lg bg-purple-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-purple-500"
-          >
-            Dodaj auto
+          <h2 class="mb-3 text-xl font-semibold text-white">Brak wybranego auta</h2>
+          <p class="mb-6 text-blue-100/80">Wybierz auto z listy, aby dodać usługę.</p>
+          <a href="/vehicles" class="text-sm text-purple-300 hover:underline">
+            Wróć do listy aut
+          </a>
+        </div>
+      ) : loadFailed ? (
+        <p role="alert" class="rounded-lg border border-red-500/30 bg-red-900/30 px-3 py-2 text-sm text-red-300">
+          Nie udało się pobrać danych auta. Spróbuj ponownie.
+        </p>
+      ) : notFound || !vehicle ? (
+        <div class="text-center">
+          <h2 class="mb-3 text-xl font-semibold text-white">Nie znaleziono auta</h2>
+          <p class="mb-6 text-blue-100/80">Auto nie istnieje lub nie masz do niego dostępu.</p>
+          <a href="/vehicles" class="text-sm text-purple-300 hover:underline">
+            Wróć do listy aut
           </a>
         </div>
       ) : (
         <form method="POST" action="/api/services" class="space-y-4">
-          <div>
-            <label for="vehicle_id" class="mb-1 block text-sm text-blue-100/80">
-              Auto
-            </label>
-            <select
-              id="vehicle_id"
-              name="vehicle_id"
-              required
-              class="w-full rounded-lg border border-white/20 bg-white/10 px-3 py-2 text-white transition-colors focus:ring-2 focus:ring-purple-400 focus:outline-none"
-            >
-              {vehicleOptions.map((vehicle) => (
-                <option value={vehicle.id} selected={vehicle.id === selectedVehicleId} class="bg-slate-900">
-                  {vehicle.make} {vehicle.model} — {vehicle.registration_number} ({vehicle.clientName})
-                </option>
-              ))}
-            </select>
+          <input type="hidden" name="vehicle_id" value={vehicle.id} />
+          <div class="rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm">
+            <p class="font-medium text-white">{vehicle.registration_number}</p>
+            <p class="font-mono text-blue-100/60">
+              {vehicle.make}
+              {vehicle.model}
+            </p>
+            {ownerName && <p class="text-blue-100/60">{ownerName}</p>}
           </div>
           <div>
             <label for="service_date" class="mb-1 block text-sm text-blue-100/80">
@@ -158,7 +173,7 @@ const defaultServiceDate = currentDateInEuropeWarsaw();
       )}
       <p class="mt-4 text-center text-sm text-blue-100/60">
         <a href={backHref} class="text-purple-300 hover:underline">
-          {selectedVehicleId ? "Wróć do auta" : "Wróć do listy aut"}
+          {vehicle ? "Wróć do auta" : "Wróć do listy aut"}
         </a>
       </p>
     </div>

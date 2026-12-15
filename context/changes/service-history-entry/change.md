@@ -1,7 +1,7 @@
 ---
 change_id: service-history-entry
 title: Zapis usługi i lista usług auta (S-03 z roadmapy)
-status: implemented
+status: impl_reviewed
 created: 2026-12-15
 updated: 2026-12-15
 archived_at: null
@@ -10,3 +10,5 @@ archived_at: null
 ## Notes
 
 S-03 z @context/foundation/roadmap.md
+
+Rozszerzenia list, tabel i UX po review dopisane do planu jako Phase 5 (Addendum, 2026-12-15).

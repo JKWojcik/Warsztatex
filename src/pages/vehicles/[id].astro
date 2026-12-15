@@ -1,14 +1,19 @@
 ---
 import Layout from "@/layouts/Layout.astro";
 import RecordsNav from "@/components/records/RecordsNav.astro";
+import LiveSearch from "@/components/records/LiveSearch.astro";
 import { getRequestLogger, withOperation } from "@/lib/observability";
 import {
   SERVICE_FILTER_INVALID_MESSAGE,
+  SERVICE_PAGE_SIZE,
   escapeLikePattern,
+  formatRecordDate,
   formatServiceDate,
   isUuid,
   normalizeRecordInfoMessage,
   parseServiceFilter,
+  parsePage,
+  parseServiceSort,
   readRecordErrorCode,
 } from "@/lib/records";
 import { createClient } from "@/lib/supabase";
@@ -25,6 +30,7 @@ interface ServiceRecord {
   id: string;
   service_date: string;
   description: string;
+  created_at: string;
 }
 
 const { user } = Astro.locals;
@@ -39,16 +45,58 @@ const isValidId = isUuid(vehicleId);
 const filterResult = parseServiceFilter(Astro.url.searchParams);
 const filter = filterResult.ok ? filterResult.value : null;
 const filterError = filterResult.ok ? null : SERVICE_FILTER_INVALID_MESSAGE;
+const filterBlocked = !filterResult.ok;
 const filterActive = filter !== null && (filter.q.length > 0 || filter.from.length > 0 || filter.to.length > 0);
 const filterQuery = Astro.url.searchParams.get("q") ?? "";
 const filterFrom = Astro.url.searchParams.get("from") ?? "";
 const filterTo = Astro.url.searchParams.get("to") ?? "";
+const page = parsePage(Astro.url.searchParams.get("page"));
+const sort = parseServiceSort(Astro.url.searchParams.get("sort"));
+
+function buildQuery(targetPage: number, targetSort: string): string {
+  const params = new URLSearchParams();
+
+  if (filter) {
+    if (filter.q.length > 0) {
+      params.set("q", filter.q);
+    }
+
+    if (filter.from.length > 0) {
+      params.set("from", filter.from);
+    }
+
+    if (filter.to.length > 0) {
+      params.set("to", filter.to);
+    }
+  }
+
+  if (targetSort !== "date-desc") {
+    params.set("sort", targetSort);
+  }
+
+  if (targetPage > 1) {
+    params.set("page", String(targetPage));
+  }
+
+  const search = params.toString();
+
+  return search ? `${Astro.url.pathname}?${search}` : Astro.url.pathname;
+}
+
+const dateSortHref = buildQuery(1, sort === "date-desc" ? "date-asc" : "date-desc");
+const createdSortHref = buildQuery(1, sort === "created-desc" ? "created-asc" : "created-desc");
+const descriptionSortHref = buildQuery(1, sort === "description" ? "description-desc" : "description");
+const dateArrow = sort === "date-desc" ? "▼" : sort === "date-asc" ? "▲" : "";
+const createdArrow = sort === "created-desc" ? "▼" : sort === "created-asc" ? "▲" : "";
+const descriptionArrow = sort === "description" ? "▲" : sort === "description-desc" ? "▼" : "";
 
 let vehicle: VehicleRecord | null = null;
 let services: ServiceRecord[] = [];
+let totalServices = 0;
 let ownerName: string | null = null;
 let ownerFailed = false;
-let loadFailed = false;
+let vehicleFailed = false;
+let servicesFailed = false;
 
 if (isValidId) {
   const supabase = createClient(Astro.request.headers, Astro.cookies);
@@ -78,7 +126,50 @@ if (isValidId) {
       return { ok: true as const, vehicle: data };
     }),
     withOperation(logger, { name: "records.vehicle.services" }, async () => {
-      let query = supabase.from("services").select("id, service_date, description").eq("vehicle_id", vehicleId);
+      if (filterBlocked) {
+        return { ok: true as const, services: [], total: 0 };
+      }
+
+      let countQuery = supabase
+        .from("services")
+        .select("id", { count: "exact", head: true })
+        .eq("vehicle_id", vehicleId);
+
+      if (filter) {
+        if (filter.q.length > 0) {
+          countQuery = countQuery.ilike("description", `%${escapeLikePattern(filter.q)}%`);
+        }
+
+        if (filter.from.length > 0) {
+          countQuery = countQuery.gte("service_date", filter.from);
+        }
+
+        if (filter.to.length > 0) {
+          countQuery = countQuery.lte("service_date", filter.to);
+        }
+      }
+
+      const { count, error: countError } = await countQuery;
+
+      if (countError) {
+        logger.error("records.vehicle_services_failed", {
+          operation: "records.vehicle.services",
+          errorCode: readRecordErrorCode(countError) ?? undefined,
+        });
+        return { ok: false as const };
+      }
+
+      const total = count ?? 0;
+      const totalPages = Math.max(1, Math.ceil(total / SERVICE_PAGE_SIZE));
+
+      if (total > 0 && page > totalPages) {
+        return { ok: true as const, services: [], total };
+      }
+
+      let query = supabase
+        .from("services")
+        .select("id, service_date, description, created_at")
+        .eq("vehicle_id", vehicleId);
 
       if (filter) {
         if (filter.q.length > 0) {
@@ -94,9 +185,23 @@ if (isValidId) {
         }
       }
 
-      const { data, error } = await query
-        .order("service_date", { ascending: false })
-        .order("created_at", { ascending: false });
+      const orderedQuery =
+        sort === "date-asc"
+          ? query.order("service_date").order("created_at").order("id")
+          : sort === "created-desc"
+            ? query.order("created_at", { ascending: false }).order("id", { ascending: false })
+            : sort === "created-asc"
+              ? query.order("created_at").order("id")
+              : sort === "description"
+                ? query.order("description_sort").order("id")
+                : sort === "description-desc"
+                  ? query.order("description_sort", { ascending: false }).order("id", { ascending: false })
+                  : query
+                      .order("service_date", { ascending: false })
+                      .order("created_at", { ascending: false })
+                      .order("id", { ascending: false });
+
+      const { data, error } = await orderedQuery.range((page - 1) * SERVICE_PAGE_SIZE, page * SERVICE_PAGE_SIZE - 1);
 
       if (error) {
         logger.error("records.vehicle_services_failed", {
@@ -106,12 +211,13 @@ if (isValidId) {
         return { ok: false as const };
       }
 
-      return { ok: true as const, services: data };
+      return { ok: true as const, services: data, total };
     }),
   ]);
 
   vehicle = vehicleResult.ok ? vehicleResult.vehicle : null;
   services = servicesResult.ok ? servicesResult.services : [];
+  totalServices = servicesResult.ok ? servicesResult.total : 0;
 
   if (vehicle) {
     const ownerId = vehicle.client_id;
@@ -137,17 +243,21 @@ if (isValidId) {
     }
   }
 
-  loadFailed = !vehicleResult.ok || !servicesResult.ok;
+  vehicleFailed = !vehicleResult.ok;
+  servicesFailed = !servicesResult.ok;
 }
 
-const notFound = !isValidId || (vehicle === null && !loadFailed);
+const notFound = !isValidId || (vehicle === null && !vehicleFailed);
+const totalPages = Math.max(1, Math.ceil(totalServices / SERVICE_PAGE_SIZE));
+const outOfRange = totalServices > 0 && page > totalPages;
 
 if (notFound) {
   Astro.response.status = 404;
 }
 
 const infoCode = Astro.url.searchParams.get("info");
-const infoMessage = infoCode === "service-created" ? normalizeRecordInfoMessage(infoCode) : null;
+const infoMessage =
+  infoCode === "service-created" || infoCode === "vehicle-created" ? normalizeRecordInfoMessage(infoCode) : null;
 
 let pageTitle = "Auto — Warsztatex";
 
@@ -174,12 +284,20 @@ if (notFound) {
         </div>
       ) : (
         <>
-          {loadFailed && (
+          {vehicleFailed && (
             <p
               role="alert"
               class="mb-4 rounded-lg border border-red-500/30 bg-red-900/30 px-3 py-2 text-sm text-red-300"
             >
               Nie udało się pobrać danych auta. Spróbuj ponownie.
+            </p>
+          )}
+          {servicesFailed && (
+            <p
+              role="alert"
+              class="mb-4 rounded-lg border border-red-500/30 bg-red-900/30 px-3 py-2 text-sm text-red-300"
+            >
+              Nie udało się pobrać historii usług. Spróbuj ponownie.
             </p>
           )}
           {vehicle && (
@@ -217,101 +335,182 @@ if (notFound) {
                   Nie udało się pobrać danych właściciela.
                 </p>
               )}
-              {filterError && (
-                <p
-                  role="alert"
-                  class="mb-4 rounded-lg border border-red-500/30 bg-red-900/30 px-3 py-2 text-sm text-red-300"
+              <form
+                method="GET"
+                action={Astro.url.pathname}
+                data-live-search
+                data-live-target="#records"
+                class="mb-4 flex flex-wrap items-center gap-2"
+              >
+                {sort !== "date-desc" && <input type="hidden" name="sort" value={sort} />}
+                <input
+                  name="q"
+                  type="text"
+                  maxlength="100"
+                  value={filterQuery}
+                  placeholder="Szukaj w opisie"
+                  aria-label="Szukaj w opisie"
+                  class="min-w-[200px] flex-1 rounded-lg border border-white/20 bg-white/10 px-3 py-1.5 text-sm text-white placeholder-white/40 transition-colors focus:ring-2 focus:ring-purple-400 focus:outline-none"
+                />
+                <input
+                  name="from"
+                  type="date"
+                  value={filterFrom}
+                  aria-label="Data od"
+                  class="w-[145px] rounded-lg border border-white/20 bg-white/10 px-3 py-1.5 text-sm text-white transition-colors focus:ring-2 focus:ring-purple-400 focus:outline-none"
+                />
+                <input
+                  name="to"
+                  type="date"
+                  value={filterTo}
+                  aria-label="Data do"
+                  class="w-[145px] rounded-lg border border-white/20 bg-white/10 px-3 py-1.5 text-sm text-white transition-colors focus:ring-2 focus:ring-purple-400 focus:outline-none"
+                />
+                <button
+                  type="submit"
+                  hidden
+                  class="rounded-lg bg-purple-600 px-3 py-1.5 text-sm font-medium text-white transition-colors hover:bg-purple-500"
                 >
-                  {filterError}
-                </p>
-              )}
-              <form method="GET" action={Astro.url.pathname} class="mb-6 space-y-4">
-                <div>
-                  <label for="q" class="mb-1 block text-sm text-blue-100/80">
-                    Szukaj w opisie
-                  </label>
-                  <input
-                    id="q"
-                    name="q"
-                    type="text"
-                    maxlength="100"
-                    value={filterQuery}
-                    class="w-full rounded-lg border border-white/20 bg-white/10 px-3 py-2 text-white placeholder-white/40 transition-colors focus:ring-2 focus:ring-purple-400 focus:outline-none"
-                  />
-                </div>
-                <div class="grid gap-4 sm:grid-cols-2">
-                  <div>
-                    <label for="from" class="mb-1 block text-sm text-blue-100/80">
-                      Od
-                    </label>
-                    <input
-                      id="from"
-                      name="from"
-                      type="date"
-                      value={filterFrom}
-                      class="w-full rounded-lg border border-white/20 bg-white/10 px-3 py-2 text-white transition-colors focus:ring-2 focus:ring-purple-400 focus:outline-none"
-                    />
-                  </div>
-                  <div>
-                    <label for="to" class="mb-1 block text-sm text-blue-100/80">
-                      Do
-                    </label>
-                    <input
-                      id="to"
-                      name="to"
-                      type="date"
-                      value={filterTo}
-                      class="w-full rounded-lg border border-white/20 bg-white/10 px-3 py-2 text-white transition-colors focus:ring-2 focus:ring-purple-400 focus:outline-none"
-                    />
-                  </div>
-                </div>
-                <div class="flex flex-wrap items-center gap-4">
-                  <button
-                    type="submit"
-                    class="rounded-lg bg-purple-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-purple-500"
-                  >
-                    Filtruj
-                  </button>
-                  <a href={Astro.url.pathname} class="text-sm text-purple-300 hover:underline">
-                    Wyczyść
-                  </a>
-                </div>
+                  Filtruj
+                </button>
+                <a href={Astro.url.pathname} class="px-2 text-sm text-purple-300 hover:underline">
+                  Wyczyść
+                </a>
               </form>
               <h2 class="mb-3 text-lg font-semibold text-white">Usługi</h2>
-              {!loadFailed &&
-                (services.length === 0 ? (
-                  filterActive ? (
-                    <div>
-                      <p class="mb-3 text-sm text-blue-100/60">Brak usług spełniających filtr.</p>
-                      <a href={Astro.url.pathname} class="text-sm text-purple-300 hover:underline">
-                        Wyczyść filtr
-                      </a>
-                    </div>
-                  ) : (
-                    <div>
-                      <p class="mb-4 text-blue-100/80">To auto nie ma jeszcze zapisanych usług.</p>
-                      <a
-                        href={`/services/new?vehicle=${vehicle.id}`}
-                        class="inline-flex items-center justify-center rounded-lg bg-purple-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-purple-500"
+              <div id="records">
+                {filterError && (
+                  <p
+                    role="alert"
+                    class="mb-4 rounded-lg border border-red-500/30 bg-red-900/30 px-3 py-2 text-sm text-red-300"
+                  >
+                    {filterError}
+                  </p>
+                )}
+                {!servicesFailed && (
+                  <>
+                    {filterBlocked ? (
+                      <p class="text-sm text-blue-100/60">Popraw filtr, aby zobaczyć historię.</p>
+                    ) : services.length === 0 ? (
+                      outOfRange ? (
+                        <div>
+                          <p class="mb-3 text-sm text-blue-100/60">Ta strona nie zawiera usług.</p>
+                          <a href={buildQuery(totalPages, sort)} class="text-sm text-purple-300 hover:underline">
+                            Przejdź do ostatniej strony
+                          </a>
+                        </div>
+                      ) : filterActive ? (
+                        <div>
+                          <p class="mb-3 text-sm text-blue-100/60">Brak usług spełniających filtr.</p>
+                          <a href={Astro.url.pathname} class="text-sm text-purple-300 hover:underline">
+                            Wyczyść filtr
+                          </a>
+                        </div>
+                      ) : (
+                        <div>
+                          <p class="mb-4 text-blue-100/80">To auto nie ma jeszcze zapisanych usług.</p>
+                          <a
+                            href={`/services/new?vehicle=${vehicle.id}`}
+                            class="inline-flex items-center justify-center rounded-lg bg-purple-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-purple-500"
+                          >
+                            Dodaj usługę
+                          </a>
+                        </div>
+                      )
+                    ) : (
+                      <div class="overflow-x-auto rounded-xl border border-white/10">
+                        <table class="w-full text-left text-sm">
+                          <thead class="border-b border-white/10 bg-slate-950/50 text-xs tracking-wide text-blue-100/80 uppercase">
+                            <tr>
+                              <th
+                                class="px-3 py-2 font-medium"
+                                aria-sort={
+                                  sort === "date-desc" ? "descending" : sort === "date-asc" ? "ascending" : "none"
+                                }
+                              >
+                                <a href={dateSortHref} class="hover:text-white">
+                                  Data {dateArrow}
+                                </a>
+                              </th>
+                              <th
+                                class="px-3 py-2 font-medium"
+                                aria-sort={
+                                  sort === "description"
+                                    ? "ascending"
+                                    : sort === "description-desc"
+                                      ? "descending"
+                                      : "none"
+                                }
+                              >
+                                <a href={descriptionSortHref} class="hover:text-white">
+                                  Opis {descriptionArrow}
+                                </a>
+                              </th>
+                              <th
+                                class="px-3 py-2 font-medium"
+                                aria-sort={
+                                  sort === "created-desc" ? "descending" : sort === "created-asc" ? "ascending" : "none"
+                                }
+                              >
+                                <a href={createdSortHref} class="hover:text-white">
+                                  Dodano {createdArrow}
+                                </a>
+                              </th>
+                            </tr>
+                          </thead>
+                          <tbody class="divide-y divide-white/10">
+                            {services.map((service) => (
+                              <tr class="hover:bg-white/5">
+                                <td class="px-3 py-2 font-mono whitespace-nowrap text-blue-100/60">
+                                  {formatServiceDate(service.service_date)}
+                                </td>
+                                <td class="px-3 py-2 whitespace-pre-line text-white">{service.description}</td>
+                                <td class="px-3 py-2 whitespace-nowrap text-blue-100/60">
+                                  {formatRecordDate(service.created_at)}
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    )}
+                    {!filterBlocked && (totalPages > 1 || outOfRange) && (
+                      <nav
+                        aria-label="Paginacja usług"
+                        class="mt-4 flex flex-wrap items-center justify-between gap-3 text-sm"
                       >
-                        Dodaj usługę
-                      </a>
-                    </div>
-                  )
-                ) : (
-                  <ul class="divide-y divide-white/10">
-                    {services.map((service) => (
-                      <li class="py-3">
-                        <p class="font-mono text-sm text-blue-100/60">{formatServiceDate(service.service_date)}</p>
-                        <p class="mt-1 whitespace-pre-line text-white">{service.description}</p>
-                      </li>
-                    ))}
-                  </ul>
-                ))}
+                        {page > 1 ? (
+                          <a
+                            href={buildQuery(Math.min(page - 1, totalPages), sort)}
+                            class="text-purple-300 hover:underline"
+                          >
+                            Poprzednia
+                          </a>
+                        ) : (
+                          <span></span>
+                        )}
+                        <span class="text-blue-100/60">
+                          {outOfRange
+                            ? `Strona ${page} z ${totalPages} (poza zakresem)`
+                            : `Strona ${page} z ${totalPages}`}
+                        </span>
+                        {page < totalPages ? (
+                          <a href={buildQuery(page + 1, sort)} class="text-purple-300 hover:underline">
+                            Następna
+                          </a>
+                        ) : (
+                          <span></span>
+                        )}
+                      </nav>
+                    )}
+                  </>
+                )}
+              </div>
             </>
           )}
         </>
       )}
     </div>
+    <LiveSearch />
   </div>
 </Layout>

@@ -10,19 +10,29 @@ import {
   SERVICE_CREATED_MESSAGE,
   SERVICE_DATE_INVALID_MESSAGE,
   SERVICE_FILTER_INVALID_MESSAGE,
+  SERVICE_PAGE_SIZE,
+  LIST_FILTER_INVALID_MESSAGE,
   VEHICLE_CREATED_MESSAGE,
   VEHICLE_NOT_FOUND_MESSAGE,
   currentDateInEuropeWarsaw,
+  clientSearchFilter,
   escapeLikePattern,
+  formatRecordDate,
   formatServiceDate,
   mapRecordError,
   normalizeRecordErrorMessage,
   normalizeRecordInfoMessage,
   parseClientForm,
+  parseClientSort,
+  parseListQuery,
+  parsePage,
   parseServiceFilter,
   parseServiceForm,
+  parseServiceSort,
   parseVehicleForm,
+  parseVehicleSort,
   readRecordErrorCode,
+  vehicleSearchFilter,
 } from "@/lib/records";
 
 const CLIENT_ID = "a1b2c3d4-0000-4000-8000-000000000001";
@@ -297,6 +307,13 @@ describe("parseServiceFilter", () => {
     });
   });
 
+  it("rejects the PostgREST asterisk wildcard alias", () => {
+    expect(parseServiceFilter(new URLSearchParams({ q: "*" }))).toEqual({
+      ok: false,
+      error: SERVICE_FILTER_INVALID_MESSAGE,
+    });
+  });
+
   it("rejects an inverted date range", () => {
     const params = new URLSearchParams({ from: "2026-12-31", to: "2026-01-01" });
 
@@ -315,6 +332,96 @@ describe("parseServiceFilter", () => {
   });
 });
 
+describe("parsePage", () => {
+  it("exposes a page size of 25", () => {
+    expect(SERVICE_PAGE_SIZE).toBe(25);
+  });
+
+  it("defaults to the first page", () => {
+    expect(parsePage(null)).toBe(1);
+    expect(parsePage(undefined)).toBe(1);
+    expect(parsePage("")).toBe(1);
+  });
+
+  it("accepts a positive page number", () => {
+    expect(parsePage("1")).toBe(1);
+    expect(parsePage("2")).toBe(2);
+    expect(parsePage(" 3 ")).toBe(3);
+  });
+
+  it.each(["0", "-1", "1.5", "abc", "10001"])("falls back to the first page for %s", (value) => {
+    expect(parsePage(value)).toBe(1);
+  });
+});
+
+describe("parseListQuery", () => {
+  it("accepts an empty query", () => {
+    expect(parseListQuery(new URLSearchParams())).toEqual({ ok: true, value: "" });
+  });
+
+  it("trims a plain query", () => {
+    expect(parseListQuery(new URLSearchParams({ q: "  Jan  " }))).toEqual({ ok: true, value: "Jan" });
+  });
+
+  it.each(["*", "a,b", 'a"b', "a(b)", "a".repeat(101)])("rejects the unsupported query %s", (value) => {
+    expect(parseListQuery(new URLSearchParams({ q: value }))).toEqual({
+      ok: false,
+      error: LIST_FILTER_INVALID_MESSAGE,
+    });
+  });
+});
+
+describe("search filter builders", () => {
+  it("builds the client OR filter", () => {
+    expect(clientSearchFilter("Jan")).toBe("full_name.ilike.%Jan%,phone.ilike.%Jan%");
+  });
+
+  it("builds the vehicle OR filter", () => {
+    expect(vehicleSearchFilter("WX 1234A")).toBe(
+      "make.ilike.%WX 1234A%,model.ilike.%WX 1234A%,registration_number.ilike.%WX 1234A%",
+    );
+  });
+
+  it("escapes LIKE wildcards inside both OR filters", () => {
+    expect(clientSearchFilter("100%")).toBe("full_name.ilike.%100\\%%,phone.ilike.%100\\%%");
+    expect(vehicleSearchFilter("a_b")).toBe("make.ilike.%a\\_b%,model.ilike.%a\\_b%,registration_number.ilike.%a\\_b%");
+  });
+});
+
+describe("sort parsers", () => {
+  it("defaults to the canonical order", () => {
+    expect(parseClientSort(null)).toBe("name");
+    expect(parseVehicleSort(undefined)).toBe("plate");
+    expect(parseServiceSort("")).toBe("date-desc");
+  });
+
+  it("accepts allowlisted values", () => {
+    expect(parseClientSort("name-desc")).toBe("name-desc");
+    expect(parseClientSort("cars")).toBe("cars");
+    expect(parseClientSort("cars-desc")).toBe("cars-desc");
+    expect(parseClientSort("newest")).toBe("newest");
+    expect(parseClientSort("oldest")).toBe("oldest");
+    expect(parseVehicleSort("make-desc")).toBe("make-desc");
+    expect(parseVehicleSort("newest")).toBe("newest");
+    expect(parseVehicleSort("plate")).toBe("plate");
+    expect(parseVehicleSort("plate-desc")).toBe("plate-desc");
+    expect(parseVehicleSort("owner")).toBe("owner");
+    expect(parseVehicleSort("owner-desc")).toBe("owner-desc");
+    expect(parseVehicleSort("oldest")).toBe("oldest");
+    expect(parseServiceSort("date-asc")).toBe("date-asc");
+    expect(parseServiceSort("created-desc")).toBe("created-desc");
+    expect(parseServiceSort("created-asc")).toBe("created-asc");
+    expect(parseServiceSort("description")).toBe("description");
+    expect(parseServiceSort("description-desc")).toBe("description-desc");
+  });
+
+  it.each(["nope", "NAME", "name asc", "created_at"])("falls back to the default for %s", (value) => {
+    expect(parseClientSort(value)).toBe("name");
+    expect(parseVehicleSort(value)).toBe("plate");
+    expect(parseServiceSort(value)).toBe("date-desc");
+  });
+});
+
 describe("escapeLikePattern", () => {
   it("leaves plain text unchanged", () => {
     expect(escapeLikePattern("wymiana oleju")).toBe("wymiana oleju");
@@ -324,6 +431,12 @@ describe("escapeLikePattern", () => {
     expect(escapeLikePattern("100%")).toBe("100\\%");
     expect(escapeLikePattern("olej_silnikowy")).toBe("olej\\_silnikowy");
     expect(escapeLikePattern("c:\\temp")).toBe("c:\\\\temp");
+  });
+});
+
+describe("formatRecordDate", () => {
+  it("formats a timestamp as dd.MM.yyyy in Warsaw time", () => {
+    expect(formatRecordDate("2026-12-15T10:00:00Z")).toBe("15.12.2026");
   });
 });
 

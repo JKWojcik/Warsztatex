@@ -12,7 +12,7 @@ Klienci i auta są gotowi (S-02): istnieją tabele z RLS, trasy `POST`, strony S
 
 ## Desired End State
 
-Właściciel otwiera stronę auta z listy aut lub ze strony klienta, widzi historię usług od najnowszej i filtr (tekst w opisie + zakres dat). Dodaje usługę z preselekcją auta, datą nie późniejszą niż dziś i wymaganym opisem; po zapisie wraca na stronę auta z polskim potwierdzeniem. Auto bez usług i filtr bez wyników mają osobne puste stany, a niepoprawne parametry filtra pokazują alert zamiast cichego zawężenia.
+Właściciel otwiera stronę auta z listy aut lub ze strony klienta, widzi historię usług od najnowszej i filtr (tekst w opisie + zakres dat). Dodaje usługę z auta, datą nie późniejszą niż dziś i wymaganym opisem; po zapisie wraca na stronę auta z polskim potwierdzeniem. Listy klientów i aut mają tabele z sortowaniem po nagłówkach, wyszukiwanie w locie, paginację i klikalne wiersze; numer rejestracyjny jest pierwszą kolumną i domyślnym sortowaniem aut.
 
 ## Key Decisions Made
 
@@ -26,12 +26,13 @@ Właściciel otwiera stronę auta z listy aut lub ze strony klienta, widzi histo
 | Formularz | Osobna strona `/services/new?vehicle=<uuid>` | Spójność z formularzami S-02, prosty redirect błędu, osobny pusty stan. |
 | Filtr listy | Tekst w opisie AND zakres dat (GET `q`, `from`, `to`) | Wybór użytkownika; bez JavaScriptu, walidacja parametrów po stronie serwera. |
 | Zakres | Minimalny + filtr; bez edycji, usuwania, liczników i AI | Edycja/usuwanie to S-05/S-06, oś czasu S-07, wyszukiwanie AI S-04. |
+| Listy i UX (Phase 5) | Tabele, sortowanie po nagłówkach, live search, klikalne wiersze, domyślnie numer rejestracyjny | Rozszerzenie po review: szybsze przeglądanie i spójne zachowanie list klientów/aut. |
 
 ## Scope
 
-**In scope:** migracja `services` i `unique (id, user_id)` na `vehicles`; RLS i pgTAP; typy z bazy; `records.ts` z walidacją daty/opisu, parserem filtra i eskejpowaniem LIKE; `POST /api/services`; zmiana redirectu `/api/vehicles`; strona auta z listą i filtrem; formularz usługi; linki ze strony klienta i listy aut; ochrona middleware; testy jednostkowe; smoke; README/AGENTS.
+**In scope:** migracja `services` i `unique (id, user_id)` na `vehicles`; RLS i pgTAP; typy z bazy; `records.ts` z walidacją daty/opisu, parserem filtra i eskejpowaniem LIKE; `POST /api/services`; zmiana redirectu `/api/vehicles`; strona auta z listą i filtrem; formularz usługi; linki ze strony klienta i listy aut; ochrona middleware; testy jednostkowe; smoke; README/AGENTS. Phase 5: widoki `clients_with_counts`/`vehicles_with_owners`, kolumny `*_sort`, tabele z sortowaniem po nagłówkach, live search, klikalne wiersze, domyślne sortowanie po numerze i uproszczony formularz usługi.
 
-**Out of scope:** edycja i usuwanie usług (S-05/S-06), oś czasu (S-07), AI/STT (S-04), globalna lista `/services`, liczniki usług, paginacja, pola tytułu/przebiegu/kosztu, nowe zależności i wyspy React, zmiany auth/observability/deploy.
+**Out of scope:** edycja i usuwanie usług (S-05/S-06), oś czasu (S-07), AI/STT (S-04), globalna lista `/services`, liczniki usług, infinite scroll, pola tytułu/przebiegu/kosztu, nowe zależności i wyspy React, zmiany auth/observability/deploy.
 
 ## Architecture / Approach
 
@@ -45,8 +46,9 @@ Zapis idzie przez `POST /api/services` w konwencji S-02: `formData()`, `withOper
 | 2. API zapisu i filtra | Parsery daty/filtra, `POST /api/services`, redirect auta, testy | Data w złej strefie czasowej lub nieskejpowany wzorzec LIKE |
 | 3. Ekrany produktu | Strona auta z listą i filtrem, formularz usługi, linki, middleware | Utrata parametrów filtra/auta przy błędach i niespójne puste stany |
 | 4. Smoke, dokumentacja i weryfikacja | Smoke z UUID auta, usługą i filtrem, README/AGENTS, pełne kontrole | Smoke bez UUID auta i dokumentacja niezgodna z nowym redirectem |
+| 5. Rozszerzenia list, tabel i UX | Widoki i sortowania, tabele, live search, klikalne wiersze, formularz usługi, navbar | Dryf filtrów count/data, migracje produkcyjne przed deployem |
 
-**Prerequisites:** Node 26, lokalny Supabase (Docker; w razie potrzeby WSL), zamknięte S-02 i F-02.
+**Prerequisites:** Node 26, lokalny Supabase (Docker; w razie potrzeby WSL), zamknięte S-02 i F-02. Lokalne `db:test` uruchamiaj po `db:reset` — testy kaskad zakładają czystą bazę.
 **Estimated effort:** około 2–3 sesji roboczych na cztery fazy; testy jednostkowe bez Dockera, pgTAP i smoke z lokalnym Supabase.
 
 ## Open Risks & Assumptions

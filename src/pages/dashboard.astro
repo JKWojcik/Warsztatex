@@ -17,7 +17,6 @@ const error = normalizeAuthErrorMessage(Astro.url.searchParams.get("error"));
       <p class="text-blue-100/80">
         Witaj, <span class="font-semibold text-white">{user?.email}</span>
       </p>
-      <p class="mt-2 text-sm text-blue-100/50">Ta strona jest dostępna tylko dla zalogowanych użytkowników.</p>
       {error && (
         <p role="alert" class="mt-6 rounded-lg border border-red-500/30 bg-red-900/30 px-3 py-2 text-sm text-red-300">
           {error}

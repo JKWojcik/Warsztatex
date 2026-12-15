@@ -35,7 +35,7 @@ Zalogowany właściciel otwiera stronę auta (`/vehicles/[id]`) z listy aut lub 
 - Nie dodajemy osi czasu, grupowania, sortowania konfigurowalnego ani wyszukiwania AI/semantycznego — to S-07/S-04.
 - Nie dodajemy globalnej strony `/services`, liczników usług na listach aut ani w panelu.
 - Nie dodajemy pól tytułu, typu usługi, przebiegu, kosztu ani załączników — wpis to opis + data.
-- Nie dodajemy paginacji ani infinite scrolla; filtr tekstowy i zakres dat to jedyne mechanizmy zawężania listy.
+- Nie dodajemy infinite scrolla; listy klientów/aut i historia usług mają paginację po 25 wpisów, filtry i sortowanie opisane w Phase 5 (addendum po pierwotnym zakresie S-03).
 - Nie dodajemy nowych wysp React, zależności ani bibliotek UI; formularze i filtr są serwerowe, z natywną walidacją HTML.
 - Nie zmieniamy przepływu auth, kontraktu observability, `wrangler.jsonc`, konfiguracji Supabase, joba `deploy` ani seeda.
 - Nie dodajemy automatycznych migracji produkcyjnych; produkcja pozostaje ręczna (`supabase link` + `supabase db push`).
@@ -357,6 +357,43 @@ Ta faza domyka zmianę: smoke pokrywa UUID auta, zapis usługi i filtr na zbudow
 
 ---
 
+## Phase 5: Rozszerzenia list, tabel i UX
+
+### Overview
+
+Zakres dodany po ukończeniu faz 1–4 na wyraźną prośbę właściciela. Rozszerza S-03 o listy klientów/aut i UX historii usług, nie zmieniając modelu usług ani izolacji danych. Obejmuje: szukanie, paginację, sortowanie po nagłówkach, tabele, live search, klikalne wiersze, uproszczony formularz usługi oraz poprawki nawigacji i stylów.
+
+### Changes Required:
+
+- Wspólne helpery filtrów, paginacji i sortowań w `src/lib/records.ts` (`parsePage`, `parseListQuery`, `parseClientSort`, `parseVehicleSort`, `parseServiceSort`, `clientSearchFilter`, `vehicleSearchFilter`), z testami jednostkowymi.
+- Migracja `20261215203000_list_sort_columns.sql`: `unaccent`, kolumny `full_name_sort`/`make_sort`/`model_sort`/`registration_number_sort`/`description_sort` i indeksy; migracja `20261215213000_list_views_and_description_sort.sql`: widoki `clients_with_counts`/`vehicles_with_owners` (`security_invoker`), `description_sort`, granty i `revoke` dla anon.
+- Listy `/clients`, `/vehicles` i auta klienta: wyszukiwanie `q`, paginacja 25, tabele z sortowaniem po nagłówkach (klienci: nazwa/`cars`/daty; auta: `make`/`plate`/`owner`/daty), domyślnie auta po numerze rejestracyjnym A–Z, numer pierwszy, klikalne wiersze i zwarty pasek filtrów.
+- Historia usług: sortowanie po dacie, dacie dodania i opisie; ten sam zwarty filtr; blokada listy przy niepoprawnym filtrze; live search.
+- `LiveSearch.astro` (debounce 300 ms, abort, zachowanie `sort`, bezpieczna podmiana `#records`, obsługa przekierowań) i `ClickableRows.astro` (bez linków, modyfikatorów i zaznaczania tekstu); przyciski submit ukryte w HTML z fallbackiem `noscript`.
+- `/services/new` wymaga `?vehicle=<id>`, pokazuje statyczne auto i ukryte `vehicle_id`, bez wyszukiwania/wyboru; brak parametru → `/vehicles`, nieznane auto → 404.
+- E-mail w `RecordsNav` linkuje do `/dashboard`; usunięte zbędne zdanie z panelu; style nagłówków tabel i para numer/marka zamienione.
+- Dokumentacja: README (trasy, sortowania, live search, widoki, migracje, smoke) i AGENTS (stan funkcji, brak klikalnych wierszy na historii usług).
+
+### Success Criteria:
+
+#### Automated Verification:
+
+- Lint przechodzi: `npm run lint`.
+- Testy jednostkowe przechodzą: `npm test`.
+- Typecheck przechodzi: `npx astro sync && npx astro check`.
+- Build przechodzi: `npm run build`.
+- Baza i typy przechodzą na czystym stanie: `npm run db:reset && npm run db:test && npm run db:types`.
+- Smoke przechodzi z krokami list i usług: `SMOKE_WRITE_STEPS=1 BASE_URL=http://localhost:4321 npm run smoke`.
+
+#### Manual Verification:
+
+- Live search filtruje bez przeładowania, zachowuje sortowanie i nie miga przyciskami; bez JS formularz działa klasycznie.
+- Klikalne wiersze, domyślne sortowanie po numerze, numer jako pierwsza kolumna, formularz usługi tylko z auta i link e-mail → panel działają w przeglądarce.
+
+**Implementation Note**: Faza domyka rozszerzenia po review; przy commicie uzupełnić SHA w Progress.
+
+---
+
 ## Testing Strategy
 
 ### Unit Tests:
@@ -476,3 +513,19 @@ Ta faza domyka zmianę: smoke pokrywa UUID auta, zapis usługi i filtr na zbudow
 
 - [x] 4.7 README i AGENTS.md poprawnie opisują usługi, trasę auta, filtr, tabele, testy oraz ręczną migrację produkcyjną — d6fe365
 - [x] 4.8 Pełny przegląd na preview i w logach potwierdza polski interfejs, brak PII, obecność nagłówków `X-Request-Id`/`Server-Timing` i działający przepływ auto → usługa → filtr — d6fe365
+
+### Phase 5: Rozszerzenia list, tabel i UX
+
+#### Automated
+
+- [x] 5.1 Lint przechodzi: `npm run lint`
+- [x] 5.2 Testy jednostkowe przechodzą: `npm test`
+- [x] 5.3 Typecheck przechodzi: `npx astro sync && npx astro check`
+- [x] 5.4 Build przechodzi: `npm run build`
+- [x] 5.5 Baza i typy przechodzą na czystym stanie: `npm run db:reset && npm run db:test && npm run db:types`
+- [x] 5.6 Smoke przechodzi z krokami list i usług: `SMOKE_WRITE_STEPS=1 BASE_URL=http://localhost:4321 npm run smoke`
+
+#### Manual
+
+- [x] 5.7 Live search filtruje bez przeładowania, zachowuje sortowanie i nie miga przyciskami; bez JS formularz działa klasycznie
+- [x] 5.8 Klikalne wiersze, domyślne sortowanie po numerze, numer jako pierwsza kolumna, formularz usługi tylko z auta i link e-mail → panel działają w przeglądarce

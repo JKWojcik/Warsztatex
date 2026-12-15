@@ -28,9 +28,13 @@ const links = [
   </div>
   {user && (
     <div class="ml-auto flex flex-wrap items-center gap-3">
-      <span class="max-w-[14rem] truncate text-xs text-blue-100/60" title={user.email}>
+      <a
+        href="/dashboard"
+        class="max-w-[14rem] truncate text-xs text-blue-100/60 hover:text-white hover:underline"
+        title={`Panel — ${user.email}`}
+      >
         {user.email}
-      </span>
+      </a>
       <form method="POST" action="/api/auth/signout">
         <button
           type="submit"

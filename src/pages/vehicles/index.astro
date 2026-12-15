@@ -1,8 +1,19 @@
 ---
 import Layout from "@/layouts/Layout.astro";
 import RecordsNav from "@/components/records/RecordsNav.astro";
+import LiveSearch from "@/components/records/LiveSearch.astro";
+import ClickableRows from "@/components/records/ClickableRows.astro";
 import { getRequestLogger, withOperation } from "@/lib/observability";
-import { readRecordErrorCode } from "@/lib/records";
+import {
+  LIST_FILTER_INVALID_MESSAGE,
+  LIST_PAGE_SIZE,
+  formatRecordDate,
+  parseListQuery,
+  parsePage,
+  parseVehicleSort,
+  readRecordErrorCode,
+  vehicleSearchFilter,
+} from "@/lib/records";
 import { createClient } from "@/lib/supabase";
 
 const { user } = Astro.locals;
@@ -19,53 +30,138 @@ if (!supabase) {
 
 const logger = getRequestLogger(Astro.locals);
 
-const vehicles = await withOperation(logger, { name: "records.vehicles.list" }, async () => {
-  const [vehiclesResult, clientsResult] = await Promise.all([
-    supabase
-      .from("vehicles")
-      .select("id, make, model, registration_number, client_id")
-      .order("make")
-      .order("model")
-      .order("registration_number"),
-    supabase.from("clients").select("id, full_name"),
-  ]);
+const filterResult = parseListQuery(Astro.url.searchParams);
+const filter = filterResult.ok ? filterResult.value : "";
+const filterError = filterResult.ok ? null : LIST_FILTER_INVALID_MESSAGE;
+const filterBlocked = !filterResult.ok;
+const filterActive = filter.length > 0;
+const filterQuery = Astro.url.searchParams.get("q") ?? "";
+const page = parsePage(Astro.url.searchParams.get("page"));
+const sort = parseVehicleSort(Astro.url.searchParams.get("sort"));
 
-  if (vehiclesResult.error) {
-    logger.error("records.vehicles_list_failed", {
-      operation: "records.vehicles.list",
-      errorCode: readRecordErrorCode(vehiclesResult.error) ?? undefined,
+interface VehicleListRow {
+  id: string;
+  make: string;
+  model: string;
+  registration_number: string;
+  client_id: string;
+  created_at: string;
+  client_name: string;
+}
+
+const vehicles = filterBlocked
+  ? { rows: [] as VehicleListRow[], total: 0 }
+  : await withOperation(logger, { name: "records.vehicles.list" }, async () => {
+      let countQuery = supabase.from("vehicles_with_owners").select("id", { count: "exact", head: true });
+
+      if (filterActive) {
+        countQuery = countQuery.or(vehicleSearchFilter(filter));
+      }
+
+      const { count, error: countError } = await countQuery;
+
+      if (countError) {
+        logger.error("records.vehicles_list_failed", {
+          operation: "records.vehicles.list",
+          errorCode: readRecordErrorCode(countError) ?? undefined,
+        });
+        return null;
+      }
+
+      const total = count ?? 0;
+      const totalPages = Math.max(1, Math.ceil(total / LIST_PAGE_SIZE));
+
+      if (total > 0 && page > totalPages) {
+        return { rows: [] as VehicleListRow[], total };
+      }
+
+      let query = supabase
+        .from("vehicles_with_owners")
+        .select("id, make, model, registration_number, client_id, created_at, client_name");
+
+      if (filterActive) {
+        query = query.or(vehicleSearchFilter(filter));
+      }
+
+      const orderedQuery =
+        sort === "make-desc"
+          ? query
+              .order("make_sort", { ascending: false })
+              .order("model_sort", { ascending: false })
+              .order("registration_number_sort", { ascending: false })
+              .order("id", { ascending: false })
+          : sort === "newest"
+            ? query.order("created_at", { ascending: false }).order("id", { ascending: false })
+            : sort === "oldest"
+              ? query.order("created_at").order("id")
+              : sort === "owner"
+                ? query.order("client_name_sort").order("make_sort").order("model_sort").order("id")
+                : sort === "owner-desc"
+                  ? query
+                      .order("client_name_sort", { ascending: false })
+                      .order("make_sort")
+                      .order("model_sort")
+                      .order("id")
+                  : sort === "plate"
+                    ? query.order("registration_number_sort").order("id")
+                    : sort === "plate-desc"
+                      ? query.order("registration_number_sort", { ascending: false }).order("id", { ascending: false })
+                      : query.order("make_sort").order("model_sort").order("registration_number_sort").order("id");
+
+      const { data, error } = await orderedQuery.range((page - 1) * LIST_PAGE_SIZE, page * LIST_PAGE_SIZE - 1);
+
+      if (error) {
+        logger.error("records.vehicles_list_failed", {
+          operation: "records.vehicles.list",
+          errorCode: readRecordErrorCode(error) ?? undefined,
+        });
+        return null;
+      }
+
+      return { rows: data, total };
     });
-    return null;
-  }
-
-  if (clientsResult.error) {
-    logger.error("records.vehicles_list_failed", {
-      operation: "records.vehicles.list",
-      errorCode: readRecordErrorCode(clientsResult.error) ?? undefined,
-    });
-    return null;
-  }
-
-  const clientNames = new Map<string, string>();
-  for (const client of clientsResult.data) {
-    clientNames.set(client.id, client.full_name);
-  }
-
-  return vehiclesResult.data.map((vehicle) => ({
-    ...vehicle,
-    clientName: clientNames.get(vehicle.client_id) ?? "Nieznany klient",
-  }));
-});
 
 const loadFailed = vehicles === null;
-const vehicleList = vehicles ?? [];
+const vehicleList = vehicles?.rows ?? [];
+const totalVehicles = vehicles?.total ?? 0;
+const totalPages = Math.max(1, Math.ceil(totalVehicles / LIST_PAGE_SIZE));
+const outOfRange = totalVehicles > 0 && page > totalPages;
+
+function buildQuery(targetPage: number, targetSort: string): string {
+  const params = new URLSearchParams();
+
+  if (filterActive) {
+    params.set("q", filter);
+  }
+
+  if (targetSort !== "plate") {
+    params.set("sort", targetSort);
+  }
+
+  if (targetPage > 1) {
+    params.set("page", String(targetPage));
+  }
+
+  const search = params.toString();
+
+  return search ? `/vehicles?${search}` : "/vehicles";
+}
+
+const makeSortHref = buildQuery(1, sort === "make" ? "make-desc" : "make");
+const plateSortHref = buildQuery(1, sort === "plate" ? "plate-desc" : "plate");
+const ownerSortHref = buildQuery(1, sort === "owner" ? "owner-desc" : "owner");
+const createdSortHref = buildQuery(1, sort === "newest" ? "oldest" : "newest");
+const makeArrow = sort === "make" ? "▲" : sort === "make-desc" ? "▼" : "";
+const plateArrow = sort === "plate" ? "▲" : sort === "plate-desc" ? "▼" : "";
+const ownerArrow = sort === "owner" ? "▲" : sort === "owner-desc" ? "▼" : "";
+const createdArrow = sort === "newest" ? "▼" : sort === "oldest" ? "▲" : "";
 ---
 
 <Layout title="Auta — Warsztatex">
   <div class="bg-cosmic min-h-screen p-4 text-white sm:p-8">
-    <div class="mx-auto w-full max-w-3xl">
+    <div class="mx-auto w-full max-w-4xl">
       <RecordsNav />
-      <header class="mb-6 flex flex-wrap items-center justify-between gap-4">
+      <header class="mb-5 flex flex-wrap items-center justify-between gap-3">
         <h1 class="bg-gradient-to-r from-blue-200 to-purple-200 bg-clip-text text-3xl font-bold text-transparent">
           Auta
         </h1>
@@ -77,39 +173,157 @@ const vehicleList = vehicles ?? [];
         </a>
       </header>
 
-      {loadFailed ? (
-        <p role="alert" class="rounded-lg border border-red-500/30 bg-red-900/30 px-3 py-2 text-sm text-red-300">
-          Nie udało się pobrać listy aut. Spróbuj ponownie.
-        </p>
-      ) : vehicleList.length === 0 ? (
-        <div class="rounded-2xl border border-white/10 bg-white/10 p-8 text-center backdrop-blur-xl">
-          <p class="mb-4 text-blue-100/80">Nie masz jeszcze aut.</p>
-          <a href="/vehicles/new" class="text-sm text-purple-300 hover:underline">
-            Dodaj pierwsze auto
-          </a>
-        </div>
-      ) : (
-        <ul class="space-y-3">
-          {vehicleList.map((vehicle) => (
-            <li class="rounded-2xl border border-white/10 bg-white/10 p-5 backdrop-blur-xl">
-              <div class="flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <a
-                    href={`/vehicles/${vehicle.id}`}
-                    class="font-semibold text-white hover:text-purple-300 hover:underline"
+      <form
+        method="GET"
+        action="/vehicles"
+        data-live-search
+        data-live-target="#records"
+        class="mb-4 flex flex-wrap items-center gap-2"
+      >
+        {sort !== "plate" && <input type="hidden" name="sort" value={sort} />}
+        <input
+          name="q"
+          type="text"
+          maxlength="100"
+          value={filterQuery}
+          placeholder="Szukaj po marce, modelu lub numerze"
+          aria-label="Szukaj po marce, modelu lub numerze"
+          class="min-w-[220px] flex-1 rounded-lg border border-white/20 bg-white/10 px-3 py-1.5 text-sm text-white placeholder-white/40 transition-colors focus:ring-2 focus:ring-purple-400 focus:outline-none"
+        />
+        <button
+          type="submit"
+          hidden
+          class="rounded-lg bg-purple-600 px-3 py-1.5 text-sm font-medium text-white transition-colors hover:bg-purple-500"
+        >
+          Szukaj
+        </button>
+        <a href="/vehicles" class="px-2 text-sm text-purple-300 hover:underline">
+          Wyczyść
+        </a>
+      </form>
+
+      <div id="records">
+        {filterError && (
+          <p role="alert" class="mb-3 rounded-lg border border-red-500/30 bg-red-900/30 px-3 py-2 text-sm text-red-300">
+            {filterError}
+          </p>
+        )}
+        {loadFailed ? (
+          <p role="alert" class="rounded-lg border border-red-500/30 bg-red-900/30 px-3 py-2 text-sm text-red-300">
+            Nie udało się pobrać listy aut. Spróbuj ponownie.
+          </p>
+        ) : filterBlocked ? (
+          <div class="rounded-2xl border border-white/10 bg-white/10 p-8 text-center backdrop-blur-xl">
+            <p class="text-blue-100/80">Popraw filtr, aby zobaczyć listę.</p>
+          </div>
+        ) : vehicleList.length === 0 ? (
+          outOfRange ? (
+            <div class="rounded-2xl border border-white/10 bg-white/10 p-8 text-center backdrop-blur-xl">
+              <p class="mb-4 text-blue-100/80">Ta strona nie zawiera aut.</p>
+              <a href={buildQuery(totalPages, sort)} class="text-sm text-purple-300 hover:underline">
+                Przejdź do ostatniej strony
+              </a>
+            </div>
+          ) : filterActive ? (
+            <div class="rounded-2xl border border-white/10 bg-white/10 p-8 text-center backdrop-blur-xl">
+              <p class="mb-4 text-blue-100/80">Brak aut pasujących do frazy.</p>
+              <a href="/vehicles" class="text-sm text-purple-300 hover:underline">
+                Wyczyść filtr
+              </a>
+            </div>
+          ) : (
+            <div class="rounded-2xl border border-white/10 bg-white/10 p-8 text-center backdrop-blur-xl">
+              <p class="mb-4 text-blue-100/80">Nie masz jeszcze aut.</p>
+              <a href="/vehicles/new" class="text-sm text-purple-300 hover:underline">
+                Dodaj pierwsze auto
+              </a>
+            </div>
+          )
+        ) : (
+          <div class="overflow-x-auto rounded-2xl border border-white/10 bg-white/10 backdrop-blur-xl">
+            <table class="w-full text-left text-sm">
+              <thead class="border-b border-white/10 bg-slate-950/50 text-xs tracking-wide text-blue-100/80 uppercase">
+                <tr>
+                  <th
+                    class="px-4 py-3 font-medium"
+                    aria-sort={sort === "plate" ? "ascending" : sort === "plate-desc" ? "descending" : "none"}
                   >
-                    {vehicle.make} {vehicle.model}
-                  </a>
-                  <p class="mt-1 font-mono text-sm text-blue-100/60">{vehicle.registration_number}</p>
-                </div>
-                <a href={`/clients/${vehicle.client_id}`} class="text-sm text-purple-300 hover:underline">
-                  {vehicle.clientName}
-                </a>
-              </div>
-            </li>
-          ))}
-        </ul>
-      )}
+                    <a href={plateSortHref} class="hover:text-white">
+                      Numer {plateArrow}
+                    </a>
+                  </th>
+                  <th
+                    class="px-4 py-3 font-medium"
+                    aria-sort={sort === "make" ? "ascending" : sort === "make-desc" ? "descending" : "none"}
+                  >
+                    <a href={makeSortHref} class="hover:text-white">
+                      Auto {makeArrow}
+                    </a>
+                  </th>
+                  <th
+                    class="px-4 py-3 font-medium"
+                    aria-sort={sort === "owner" ? "ascending" : sort === "owner-desc" ? "descending" : "none"}
+                  >
+                    <a href={ownerSortHref} class="hover:text-white">
+                      Właściciel {ownerArrow}
+                    </a>
+                  </th>
+                  <th
+                    class="px-4 py-3 font-medium"
+                    aria-sort={sort === "newest" ? "descending" : sort === "oldest" ? "ascending" : "none"}
+                  >
+                    <a href={createdSortHref} class="hover:text-white">
+                      Dodano {createdArrow}
+                    </a>
+                  </th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-white/10">
+                {vehicleList.map((vehicle) => (
+                  <tr data-href={`/vehicles/${vehicle.id}`} class="cursor-pointer hover:bg-white/5">
+                    <td class="px-4 py-3 font-medium text-white">{vehicle.registration_number}</td>
+                    <td class="px-4 py-3">
+                      <a href={`/vehicles/${vehicle.id}`} class="font-mono text-blue-100/60">
+                        {vehicle.make} {vehicle.model}
+                      </a>
+                    </td>
+                    <td class="px-4 py-3">
+                      <a href={`/clients/${vehicle.client_id}`} class="text-purple-300 hover:underline">
+                        {vehicle.client_name}
+                      </a>
+                    </td>
+                    <td class="px-4 py-3 text-blue-100/60">{formatRecordDate(vehicle.created_at)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+
+        {!filterBlocked && (totalPages > 1 || outOfRange) && (
+          <nav aria-label="Paginacja aut" class="mt-4 flex flex-wrap items-center justify-between gap-3 text-sm">
+            {page > 1 ? (
+              <a href={buildQuery(Math.min(page - 1, totalPages), sort)} class="text-purple-300 hover:underline">
+                Poprzednia
+              </a>
+            ) : (
+              <span></span>
+            )}
+            <span class="text-blue-100/60">
+              {outOfRange ? `Strona ${page} z ${totalPages} (poza zakresem)` : `Strona ${page} z ${totalPages}`}
+            </span>
+            {page < totalPages ? (
+              <a href={buildQuery(page + 1, sort)} class="text-purple-300 hover:underline">
+                Następna
+              </a>
+            ) : (
+              <span></span>
+            )}
+          </nav>
+        )}
+      </div>
+      <LiveSearch />
+      <ClickableRows />
     </div>
   </div>
 </Layout>

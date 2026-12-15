@@ -18,6 +18,7 @@ const duplicateRegistrationNumber = registrationNumber.toLowerCase().replace(" "
 const duplicateRegistrationMessage = "Auto z tym numerem rejestracyjnym już istnieje na koncie.";
 const serviceDescription = `Wymiana oleju i filtra (smoke-${stamp})`;
 const serviceCreatedMessage = "Usługa została zapisana.";
+const serviceFilterInvalidMessage = "Nieprawidłowy filtr listy usług. Sprawdź daty i spróbuj ponownie.";
 const todayIso = new Date().toISOString().slice(0, 10);
 const tomorrowIso = new Date(Date.parse(todayIso) + 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
 let createdClientId = "";
@@ -230,6 +231,16 @@ const steps = anonymousMode
         { status: 200, headers: OBSERVABILITY_HEADERS },
       ],
       [
+        "clients list renders the search fallback button hidden until JS",
+        () => request("/clients"),
+        { status: 200, headers: OBSERVABILITY_HEADERS, bodyIncludes: 'type="submit" hidden' },
+      ],
+      [
+        "lists expose the live search status region",
+        () => request("/clients"),
+        { status: 200, headers: OBSERVABILITY_HEADERS, bodyIncludes: 'aria-live="polite"' },
+      ],
+      [
         "client form renders with observability headers",
         () => request("/clients/new"),
         { status: 200, headers: OBSERVABILITY_HEADERS },
@@ -282,14 +293,54 @@ const steps = anonymousMode
               },
             ],
             [
-              "vehicle page shows the saved vehicle",
-              () => request(`/vehicles/${createdVehicleId}`),
-              { status: 200, headers: OBSERVABILITY_HEADERS, bodyIncludes: registrationNumber },
+              "vehicle page confirms the saved vehicle",
+              () => request(`/vehicles/${createdVehicleId}?info=vehicle-created`),
+              { status: 200, headers: OBSERVABILITY_HEADERS, bodyIncludes: "Auto zostało dodane." },
             ],
             [
               "client page shows the saved vehicle",
               () => request(`/clients/${createdClientId}`),
               { status: 200, headers: OBSERVABILITY_HEADERS, bodyIncludes: registrationNumber },
+            ],
+            [
+              "client page exposes clickable vehicle rows",
+              () => request(`/clients/${createdClientId}`),
+              { status: 200, headers: OBSERVABILITY_HEADERS, bodyIncludes: "data-href=" },
+            ],
+            [
+              "client page finds the vehicle by registration",
+              () => request(`/clients/${createdClientId}?q=${encodeURIComponent(registrationNumber)}`),
+              {
+                status: 200,
+                headers: OBSERVABILITY_HEADERS,
+                bodyIncludes: registrationNumber,
+                bodyExcludes: "Brak aut pasujących do frazy.",
+              },
+            ],
+            [
+              "client page hides vehicles for a non-matching query",
+              () => request(`/clients/${createdClientId}?q=brak-${stamp}`),
+              {
+                status: 200,
+                headers: OBSERVABILITY_HEADERS,
+                bodyExcludes: registrationNumber,
+                bodyIncludes: "Brak aut pasujących do frazy.",
+              },
+            ],
+            [
+              "client page blocks the list for an invalid filter",
+              () => request(`/clients/${createdClientId}?q=*`),
+              {
+                status: 200,
+                headers: OBSERVABILITY_HEADERS,
+                bodyIncludes: "Popraw filtr, aby zobaczyć listę.",
+                bodyExcludes: registrationNumber,
+              },
+            ],
+            [
+              "client page reports an out-of-range vehicle page",
+              () => request(`/clients/${createdClientId}?page=2`),
+              { status: 200, headers: OBSERVABILITY_HEADERS, bodyIncludes: "Ta strona nie zawiera aut." },
             ],
             [
               "vehicles list shows the saved vehicle",
@@ -300,6 +351,131 @@ const steps = anonymousMode
               "vehicles list shows the owner name",
               () => request("/vehicles"),
               { status: 200, headers: OBSERVABILITY_HEADERS, bodyIncludes: clientName },
+            ],
+            [
+              "vehicles list exposes clickable rows",
+              () => request("/vehicles"),
+              { status: 200, headers: OBSERVABILITY_HEADERS, bodyIncludes: "data-href=" },
+            ],
+            [
+              "clients list shows the vehicle count",
+              () => request("/clients"),
+              { status: 200, headers: OBSERVABILITY_HEADERS, bodyIncludes: "Auta: 1" },
+            ],
+            [
+              "clients list exposes sortable clickable rows",
+              () => request("/clients"),
+              { status: 200, headers: OBSERVABILITY_HEADERS, bodyIncludes: "data-href=" },
+            ],
+            [
+              "clients list exposes the car-count sort header",
+              () => request("/clients"),
+              { status: 200, headers: OBSERVABILITY_HEADERS, bodyIncludes: "sort=cars" },
+            ],
+            [
+              "clients list finds the client by name",
+              () => request(`/clients?q=${encodeURIComponent(clientName)}`),
+              {
+                status: 200,
+                headers: OBSERVABILITY_HEADERS,
+                bodyIncludes: clientName,
+                bodyExcludes: "Brak klientów pasujących do frazy.",
+              },
+            ],
+            [
+              "clients list hides clients for a non-matching query",
+              () => request(`/clients?q=brak-${stamp}`),
+              {
+                status: 200,
+                headers: OBSERVABILITY_HEADERS,
+                bodyExcludes: clientName,
+                bodyIncludes: "Brak klientów pasujących do frazy.",
+              },
+            ],
+            [
+              "clients list blocks the list for an invalid filter",
+              () => request("/clients?q=*"),
+              {
+                status: 200,
+                headers: OBSERVABILITY_HEADERS,
+                bodyIncludes: "Popraw filtr, aby zobaczyć listę.",
+                bodyExcludes: clientName,
+              },
+            ],
+            [
+              "clients list reports an out-of-range page",
+              () => request("/clients?page=2"),
+              { status: 200, headers: OBSERVABILITY_HEADERS, bodyIncludes: "Ta strona nie zawiera klientów." },
+            ],
+            [
+              "vehicles list finds the vehicle by registration",
+              () => request(`/vehicles?q=${encodeURIComponent(registrationNumber)}`),
+              {
+                status: 200,
+                headers: OBSERVABILITY_HEADERS,
+                bodyIncludes: registrationNumber,
+                bodyExcludes: "Brak aut pasujących do frazy.",
+              },
+            ],
+            [
+              "vehicles list hides vehicles for a non-matching query",
+              () => request(`/vehicles?q=brak-${stamp}`),
+              {
+                status: 200,
+                headers: OBSERVABILITY_HEADERS,
+                bodyExcludes: registrationNumber,
+                bodyIncludes: "Brak aut pasujących do frazy.",
+              },
+            ],
+            [
+              "vehicles list blocks the list for an invalid filter",
+              () => request("/vehicles?q=*"),
+              {
+                status: 200,
+                headers: OBSERVABILITY_HEADERS,
+                bodyIncludes: "Popraw filtr, aby zobaczyć listę.",
+                bodyExcludes: registrationNumber,
+              },
+            ],
+            [
+              "vehicles list reports an out-of-range page",
+              () => request("/vehicles?page=2"),
+              { status: 200, headers: OBSERVABILITY_HEADERS, bodyIncludes: "Ta strona nie zawiera aut." },
+            ],
+            [
+              "clients list accepts the newest sort",
+              () => request("/clients?sort=newest"),
+              { status: 200, headers: OBSERVABILITY_HEADERS, bodyIncludes: clientName },
+            ],
+            [
+              "clients list accepts the car-count sort",
+              () => request("/clients?sort=cars-desc"),
+              { status: 200, headers: OBSERVABILITY_HEADERS, bodyIncludes: clientName },
+            ],
+            [
+              "clients list falls back to the default sort for an unknown value",
+              () => request("/clients?sort=nope"),
+              { status: 200, headers: OBSERVABILITY_HEADERS, bodyIncludes: clientName },
+            ],
+            [
+              "vehicles list accepts the plate sort",
+              () => request("/vehicles?sort=plate"),
+              { status: 200, headers: OBSERVABILITY_HEADERS, bodyIncludes: registrationNumber },
+            ],
+            [
+              "vehicles list accepts the owner sort",
+              () => request("/vehicles?sort=owner"),
+              { status: 200, headers: OBSERVABILITY_HEADERS, bodyIncludes: registrationNumber },
+            ],
+            [
+              "vehicles list preserves the active sort in the filter form",
+              () => request("/vehicles?sort=owner"),
+              { status: 200, headers: OBSERVABILITY_HEADERS, bodyIncludes: 'name="sort" value="owner"' },
+            ],
+            [
+              "client page accepts the plate sort",
+              () => request(`/clients/${createdClientId}?sort=plate`),
+              { status: 200, headers: OBSERVABILITY_HEADERS, bodyIncludes: registrationNumber },
             ],
             [
               "duplicate registration number is rejected",
@@ -313,7 +489,26 @@ const steps = anonymousMode
             [
               "service form renders for the saved vehicle",
               () => request(`/services/new?vehicle=${createdVehicleId}`),
-              { status: 200, headers: OBSERVABILITY_HEADERS },
+              { status: 200, headers: OBSERVABILITY_HEADERS, bodyIncludes: registrationNumber },
+            ],
+            [
+              "service form redirects when no vehicle is selected",
+              () => request("/services/new"),
+              { status: 302, location: "/vehicles", headers: OBSERVABILITY_HEADERS },
+            ],
+            [
+              "service form without a vehicle shows the API error",
+              () => request(`/services/new?error=${encodeURIComponent("Nieprawidłowe dane formularza.")}`),
+              {
+                status: 200,
+                headers: OBSERVABILITY_HEADERS,
+                bodyIncludes: "Brak wybranego auta",
+              },
+            ],
+            [
+              "service form returns 404 for a missing vehicle",
+              () => request("/services/new?vehicle=11111111-2222-4333-8444-555555555555"),
+              { status: 404, headers: OBSERVABILITY_HEADERS },
             ],
             [
               "service creation redirects to the vehicle page",
@@ -336,6 +531,16 @@ const steps = anonymousMode
               { status: 200, headers: OBSERVABILITY_HEADERS, bodyIncludes: serviceCreatedMessage },
             ],
             [
+              "vehicle page accepts the ascending date sort",
+              () => request(`/vehicles/${createdVehicleId}?sort=date-asc`),
+              { status: 200, headers: OBSERVABILITY_HEADERS, bodyIncludes: serviceDescription },
+            ],
+            [
+              "vehicle page accepts the description sort",
+              () => request(`/vehicles/${createdVehicleId}?sort=description`),
+              { status: 200, headers: OBSERVABILITY_HEADERS, bodyIncludes: serviceDescription },
+            ],
+            [
               "vehicle page finds the service by text filter",
               () => request(`/vehicles/${createdVehicleId}?q=${stamp}`),
               { status: 200, headers: OBSERVABILITY_HEADERS, bodyIncludes: serviceDescription },
@@ -344,6 +549,26 @@ const steps = anonymousMode
               "vehicle page hides the service for a non-matching text filter",
               () => request(`/vehicles/${createdVehicleId}?q=brak-${stamp}`),
               { status: 200, headers: OBSERVABILITY_HEADERS, bodyExcludes: serviceDescription },
+            ],
+            [
+              "vehicle page rejects the asterisk wildcard in the text filter",
+              () => request(`/vehicles/${createdVehicleId}?q=*`),
+              {
+                status: 200,
+                headers: OBSERVABILITY_HEADERS,
+                bodyIncludes: serviceFilterInvalidMessage,
+                bodyExcludes: serviceDescription,
+              },
+            ],
+            [
+              "vehicle page reports an out-of-range service page",
+              () => request(`/vehicles/${createdVehicleId}?page=2`),
+              {
+                status: 200,
+                headers: OBSERVABILITY_HEADERS,
+                bodyIncludes: "Ta strona nie zawiera usług.",
+                bodyExcludes: serviceDescription,
+              },
             ],
             [
               "vehicle page finds the service in an inclusive date range",

@@ -1,8 +1,21 @@
 ---
 import Layout from "@/layouts/Layout.astro";
 import RecordsNav from "@/components/records/RecordsNav.astro";
+import LiveSearch from "@/components/records/LiveSearch.astro";
+import ClickableRows from "@/components/records/ClickableRows.astro";
 import { getRequestLogger, withOperation } from "@/lib/observability";
-import { normalizeRecordInfoMessage, readRecordErrorCode } from "@/lib/records";
+import {
+  LIST_FILTER_INVALID_MESSAGE,
+  LIST_PAGE_SIZE,
+  formatRecordDate,
+  isUuid,
+  normalizeRecordInfoMessage,
+  parseListQuery,
+  parsePage,
+  parseVehicleSort,
+  readRecordErrorCode,
+  vehicleSearchFilter,
+} from "@/lib/records";
 import { createClient } from "@/lib/supabase";
 
 interface ClientRecord {
@@ -16,9 +29,8 @@ interface VehicleRecord {
   make: string;
   model: string;
   registration_number: string;
+  created_at: string;
 }
-
-const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const { user } = Astro.locals;
 
@@ -27,11 +39,23 @@ if (!user) {
 }
 
 const clientId = Astro.params.id ?? "";
-const isValidId = UUID_PATTERN.test(clientId);
+const isValidId = isUuid(clientId);
+
+const filterResult = parseListQuery(Astro.url.searchParams);
+const filter = filterResult.ok ? filterResult.value : "";
+const filterError = filterResult.ok ? null : LIST_FILTER_INVALID_MESSAGE;
+const filterBlocked = !filterResult.ok;
+const filterActive = filter.length > 0;
+const filterQuery = Astro.url.searchParams.get("q") ?? "";
+const page = parsePage(Astro.url.searchParams.get("page"));
+const requestedSort = parseVehicleSort(Astro.url.searchParams.get("sort"));
+const sort = requestedSort === "owner" || requestedSort === "owner-desc" ? "make" : requestedSort;
 
 let client: ClientRecord | null = null;
 let vehicles: VehicleRecord[] = [];
-let loadFailed = false;
+let totalVehicles = 0;
+let clientFailed = false;
+let vehiclesFailed = false;
 
 if (isValidId) {
   const supabase = createClient(Astro.request.headers, Astro.cookies);
@@ -61,13 +85,60 @@ if (isValidId) {
       return { ok: true as const, client: data };
     }),
     withOperation(logger, { name: "records.client.vehicles" }, async () => {
-      const { data, error } = await supabase
+      if (filterBlocked) {
+        return { ok: true as const, vehicles: [], total: 0 };
+      }
+
+      let countQuery = supabase.from("vehicles").select("id", { count: "exact", head: true }).eq("client_id", clientId);
+
+      if (filterActive) {
+        countQuery = countQuery.or(vehicleSearchFilter(filter));
+      }
+
+      const { count, error: countError } = await countQuery;
+
+      if (countError) {
+        logger.error("records.client_vehicles_failed", {
+          operation: "records.client.vehicles",
+          errorCode: readRecordErrorCode(countError) ?? undefined,
+        });
+        return { ok: false as const };
+      }
+
+      const total = count ?? 0;
+      const totalPages = Math.max(1, Math.ceil(total / LIST_PAGE_SIZE));
+
+      if (total > 0 && page > totalPages) {
+        return { ok: true as const, vehicles: [], total };
+      }
+
+      let query = supabase
         .from("vehicles")
-        .select("id, make, model, registration_number")
-        .eq("client_id", clientId)
-        .order("make")
-        .order("model")
-        .order("registration_number");
+        .select("id, make, model, registration_number, created_at")
+        .eq("client_id", clientId);
+
+      if (filterActive) {
+        query = query.or(vehicleSearchFilter(filter));
+      }
+
+      const orderedQuery =
+        sort === "make-desc"
+          ? query
+              .order("make_sort", { ascending: false })
+              .order("model_sort", { ascending: false })
+              .order("registration_number_sort", { ascending: false })
+              .order("id", { ascending: false })
+          : sort === "newest"
+            ? query.order("created_at", { ascending: false }).order("id", { ascending: false })
+            : sort === "oldest"
+              ? query.order("created_at").order("id")
+              : sort === "plate"
+                ? query.order("registration_number_sort").order("id")
+                : sort === "plate-desc"
+                  ? query.order("registration_number_sort", { ascending: false }).order("id", { ascending: false })
+                  : query.order("make_sort").order("model_sort").order("registration_number_sort").order("id");
+
+      const { data, error } = await orderedQuery.range((page - 1) * LIST_PAGE_SIZE, page * LIST_PAGE_SIZE - 1);
 
       if (error) {
         logger.error("records.client_vehicles_failed", {
@@ -77,16 +148,18 @@ if (isValidId) {
         return { ok: false as const };
       }
 
-      return { ok: true as const, vehicles: data };
+      return { ok: true as const, vehicles: data, total };
     }),
   ]);
 
-  loadFailed = !clientResult.ok || !vehiclesResult.ok;
+  clientFailed = !clientResult.ok;
+  vehiclesFailed = !vehiclesResult.ok;
   client = clientResult.ok ? clientResult.client : null;
   vehicles = vehiclesResult.ok ? vehiclesResult.vehicles : [];
+  totalVehicles = vehiclesResult.ok ? vehiclesResult.total : 0;
 }
 
-const notFound = !isValidId || (client === null && !loadFailed);
+const notFound = !isValidId || (client === null && !clientFailed);
 
 if (notFound) {
   Astro.response.status = 404;
@@ -95,6 +168,36 @@ if (notFound) {
 const infoCode = Astro.url.searchParams.get("info");
 const infoMessage =
   infoCode === "created" || infoCode === "vehicle-created" ? normalizeRecordInfoMessage(infoCode) : null;
+
+const totalPages = Math.max(1, Math.ceil(totalVehicles / LIST_PAGE_SIZE));
+const outOfRange = totalVehicles > 0 && page > totalPages;
+
+function buildQuery(targetPage: number, targetSort: string): string {
+  const params = new URLSearchParams();
+
+  if (filterActive) {
+    params.set("q", filter);
+  }
+
+  if (targetSort !== "plate") {
+    params.set("sort", targetSort);
+  }
+
+  if (targetPage > 1) {
+    params.set("page", String(targetPage));
+  }
+
+  const search = params.toString();
+
+  return search ? `/clients/${clientId}?${search}` : `/clients/${clientId}`;
+}
+
+const makeSortHref = buildQuery(1, sort === "make" ? "make-desc" : "make");
+const plateSortHref = buildQuery(1, sort === "plate" ? "plate-desc" : "plate");
+const createdSortHref = buildQuery(1, sort === "newest" ? "oldest" : "newest");
+const makeArrow = sort === "make" ? "▲" : sort === "make-desc" ? "▼" : "";
+const plateArrow = sort === "plate" ? "▲" : sort === "plate-desc" ? "▼" : "";
+const createdArrow = sort === "newest" ? "▼" : sort === "oldest" ? "▲" : "";
 
 let pageTitle = "Klient — Warsztatex";
 
@@ -108,7 +211,7 @@ if (notFound) {
 <Layout title={pageTitle}>
   <div class="bg-cosmic min-h-screen p-4 text-white sm:p-8">
     <RecordsNav />
-    <div class="mx-auto mt-6 w-full max-w-2xl rounded-2xl border border-white/10 bg-white/10 p-8 text-white backdrop-blur-xl">
+    <div class="mx-auto mt-6 w-full max-w-4xl rounded-2xl border border-white/10 bg-white/10 p-6 text-white backdrop-blur-xl">
       {notFound ? (
         <div class="text-center">
           <h1 class="mb-3 bg-gradient-to-r from-blue-200 to-purple-200 bg-clip-text text-2xl font-bold text-transparent">
@@ -121,17 +224,25 @@ if (notFound) {
         </div>
       ) : (
         <>
-          {loadFailed && (
+          {clientFailed && (
             <p
               role="alert"
-              class="mb-4 rounded-lg border border-red-500/30 bg-red-900/30 px-3 py-2 text-sm text-red-300"
+              class="mb-3 rounded-lg border border-red-500/30 bg-red-900/30 px-3 py-2 text-sm text-red-300"
             >
               Nie udało się pobrać danych klienta. Spróbuj ponownie.
             </p>
           )}
+          {vehiclesFailed && (
+            <p
+              role="alert"
+              class="mb-3 rounded-lg border border-red-500/30 bg-red-900/30 px-3 py-2 text-sm text-red-300"
+            >
+              Nie udało się pobrać listy aut. Spróbuj ponownie.
+            </p>
+          )}
           {client && (
             <>
-              <div class="mb-6 flex flex-wrap items-start justify-between gap-4">
+              <div class="mb-5 flex flex-wrap items-start justify-between gap-3">
                 <div>
                   <h1 class="bg-gradient-to-r from-blue-200 to-purple-200 bg-clip-text text-2xl font-bold text-transparent">
                     {client.full_name}
@@ -146,33 +257,157 @@ if (notFound) {
                 </a>
               </div>
               {infoMessage && (
-                <p class="mb-4 rounded-lg border border-emerald-500/30 bg-emerald-900/30 px-3 py-2 text-sm text-emerald-300">
+                <p class="mb-3 rounded-lg border border-emerald-500/30 bg-emerald-900/30 px-3 py-2 text-sm text-emerald-300">
                   {infoMessage}
                 </p>
               )}
+              <form
+                method="GET"
+                action={Astro.url.pathname}
+                data-live-search
+                data-live-target="#records"
+                class="mb-4 flex flex-wrap items-center gap-2"
+              >
+                {sort !== "plate" && <input type="hidden" name="sort" value={sort} />}
+                <input
+                  name="q"
+                  type="text"
+                  maxlength="100"
+                  value={filterQuery}
+                  placeholder="Szukaj po marce, modelu lub numerze"
+                  aria-label="Szukaj po marce, modelu lub numerze"
+                  class="min-w-[220px] flex-1 rounded-lg border border-white/20 bg-white/10 px-3 py-1.5 text-sm text-white placeholder-white/40 transition-colors focus:ring-2 focus:ring-purple-400 focus:outline-none"
+                />
+                <button
+                  type="submit"
+                  hidden
+                  class="rounded-lg bg-purple-600 px-3 py-1.5 text-sm font-medium text-white transition-colors hover:bg-purple-500"
+                >
+                  Szukaj
+                </button>
+                <a href={Astro.url.pathname} class="px-2 text-sm text-purple-300 hover:underline">
+                  Wyczyść
+                </a>
+              </form>
               <h2 class="mb-3 text-lg font-semibold text-white">Auta</h2>
-              {!loadFailed &&
-                (vehicles.length === 0 ? (
-                  <p class="text-sm text-blue-100/60">Ten klient nie ma jeszcze aut.</p>
-                ) : (
-                  <ul class="divide-y divide-white/10">
-                    {vehicles.map((vehicle) => (
-                      <li class="flex flex-wrap items-center justify-between gap-3 py-3">
-                        <a
-                          href={`/vehicles/${vehicle.id}`}
-                          class="font-medium text-white hover:text-purple-300 hover:underline"
-                        >
-                          {vehicle.make} {vehicle.model}
-                        </a>
-                        <span class="font-mono text-sm text-blue-100/60">{vehicle.registration_number}</span>
-                      </li>
-                    ))}
-                  </ul>
-                ))}
+              <div id="records">
+                {filterError && (
+                  <p
+                    role="alert"
+                    class="mb-3 rounded-lg border border-red-500/30 bg-red-900/30 px-3 py-2 text-sm text-red-300"
+                  >
+                    {filterError}
+                  </p>
+                )}
+                {!vehiclesFailed && (
+                  <>
+                    {filterBlocked ? (
+                      <p class="text-sm text-blue-100/60">Popraw filtr, aby zobaczyć listę.</p>
+                    ) : vehicles.length === 0 ? (
+                      outOfRange ? (
+                        <div>
+                          <p class="mb-3 text-sm text-blue-100/60">Ta strona nie zawiera aut.</p>
+                          <a href={buildQuery(totalPages, sort)} class="text-sm text-purple-300 hover:underline">
+                            Przejdź do ostatniej strony
+                          </a>
+                        </div>
+                      ) : filterActive ? (
+                        <div>
+                          <p class="mb-3 text-sm text-blue-100/60">Brak aut pasujących do frazy.</p>
+                          <a href={Astro.url.pathname} class="text-sm text-purple-300 hover:underline">
+                            Wyczyść filtr
+                          </a>
+                        </div>
+                      ) : (
+                        <p class="text-sm text-blue-100/60">Ten klient nie ma jeszcze aut.</p>
+                      )
+                    ) : (
+                      <div class="overflow-x-auto rounded-xl border border-white/10">
+                        <table class="w-full text-left text-sm">
+                          <thead class="border-b border-white/10 bg-slate-950/50 text-xs tracking-wide text-blue-100/80 uppercase">
+                            <tr>
+                              <th
+                                class="px-3 py-2 font-medium"
+                                aria-sort={
+                                  sort === "plate" ? "ascending" : sort === "plate-desc" ? "descending" : "none"
+                                }
+                              >
+                                <a href={plateSortHref} class="hover:text-white">
+                                  Numer {plateArrow}
+                                </a>
+                              </th>
+                              <th
+                                class="px-3 py-2 font-medium"
+                                aria-sort={sort === "make" ? "ascending" : sort === "make-desc" ? "descending" : "none"}
+                              >
+                                <a href={makeSortHref} class="hover:text-white">
+                                  Auto {makeArrow}
+                                </a>
+                              </th>
+                              <th
+                                class="px-3 py-2 font-medium"
+                                aria-sort={sort === "newest" ? "descending" : sort === "oldest" ? "ascending" : "none"}
+                              >
+                                <a href={createdSortHref} class="hover:text-white">
+                                  Dodano {createdArrow}
+                                </a>
+                              </th>
+                            </tr>
+                          </thead>
+                          <tbody class="divide-y divide-white/10">
+                            {vehicles.map((vehicle) => (
+                              <tr data-href={`/vehicles/${vehicle.id}`} class="cursor-pointer hover:bg-white/5">
+                                <td class="px-3 py-2 font-medium text-white">{vehicle.registration_number}</td>
+                                <td class="px-3 py-2">
+                                  <a href={`/vehicles/${vehicle.id}`} class="font-mono text-blue-100/60">
+                                    {vehicle.make} {vehicle.model}
+                                  </a>
+                                </td>
+                                <td class="px-3 py-2 text-blue-100/60">{formatRecordDate(vehicle.created_at)}</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    )}
+                    {!filterBlocked && (totalPages > 1 || outOfRange) && (
+                      <nav
+                        aria-label="Paginacja aut klienta"
+                        class="mt-3 flex flex-wrap items-center justify-between gap-3 text-sm"
+                      >
+                        {page > 1 ? (
+                          <a
+                            href={buildQuery(Math.min(page - 1, totalPages), sort)}
+                            class="text-purple-300 hover:underline"
+                          >
+                            Poprzednia
+                          </a>
+                        ) : (
+                          <span></span>
+                        )}
+                        <span class="text-blue-100/60">
+                          {outOfRange
+                            ? `Strona ${page} z ${totalPages} (poza zakresem)`
+                            : `Strona ${page} z ${totalPages}`}
+                        </span>
+                        {page < totalPages ? (
+                          <a href={buildQuery(page + 1, sort)} class="text-purple-300 hover:underline">
+                            Następna
+                          </a>
+                        ) : (
+                          <span></span>
+                        )}
+                      </nav>
+                    )}
+                  </>
+                )}
+              </div>
             </>
           )}
         </>
       )}
     </div>
+    <LiveSearch />
+    <ClickableRows />
   </div>
 </Layout>

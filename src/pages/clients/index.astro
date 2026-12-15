@@ -1,8 +1,19 @@
 ---
 import Layout from "@/layouts/Layout.astro";
 import RecordsNav from "@/components/records/RecordsNav.astro";
+import LiveSearch from "@/components/records/LiveSearch.astro";
+import ClickableRows from "@/components/records/ClickableRows.astro";
 import { getRequestLogger, withOperation } from "@/lib/observability";
-import { readRecordErrorCode } from "@/lib/records";
+import {
+  LIST_FILTER_INVALID_MESSAGE,
+  LIST_PAGE_SIZE,
+  clientSearchFilter,
+  formatRecordDate,
+  parseClientSort,
+  parseListQuery,
+  parsePage,
+  readRecordErrorCode,
+} from "@/lib/records";
 import { createClient } from "@/lib/supabase";
 
 const { user } = Astro.locals;
@@ -19,48 +30,125 @@ if (!supabase) {
 
 const logger = getRequestLogger(Astro.locals);
 
-const clients = await withOperation(logger, { name: "records.clients.list" }, async () => {
-  const [clientsResult, vehiclesResult] = await Promise.all([
-    supabase.from("clients").select("id, full_name, phone").order("full_name"),
-    supabase.from("vehicles").select("client_id"),
-  ]);
+const filterResult = parseListQuery(Astro.url.searchParams);
+const filter = filterResult.ok ? filterResult.value : "";
+const filterError = filterResult.ok ? null : LIST_FILTER_INVALID_MESSAGE;
+const filterBlocked = !filterResult.ok;
+const filterActive = filter.length > 0;
+const filterQuery = Astro.url.searchParams.get("q") ?? "";
+const page = parsePage(Astro.url.searchParams.get("page"));
+const sort = parseClientSort(Astro.url.searchParams.get("sort"));
 
-  if (clientsResult.error) {
-    logger.error("records.clients_list_failed", {
-      operation: "records.clients.list",
-      errorCode: readRecordErrorCode(clientsResult.error) ?? undefined,
+interface ClientListRow {
+  id: string;
+  full_name: string;
+  phone: string;
+  created_at: string;
+  vehicleCount: number;
+}
+
+const clients = filterBlocked
+  ? { rows: [] as ClientListRow[], total: 0 }
+  : await withOperation(logger, { name: "records.clients.list" }, async () => {
+      let countQuery = supabase.from("clients_with_counts").select("id", { count: "exact", head: true });
+
+      if (filterActive) {
+        countQuery = countQuery.or(clientSearchFilter(filter));
+      }
+
+      const { count, error: countError } = await countQuery;
+
+      if (countError) {
+        logger.error("records.clients_list_failed", {
+          operation: "records.clients.list",
+          errorCode: readRecordErrorCode(countError) ?? undefined,
+        });
+        return null;
+      }
+
+      const total = count ?? 0;
+      const totalPages = Math.max(1, Math.ceil(total / LIST_PAGE_SIZE));
+
+      if (total > 0 && page > totalPages) {
+        return { rows: [] as ClientListRow[], total };
+      }
+
+      let query = supabase.from("clients_with_counts").select("id, full_name, phone, created_at, vehicle_count");
+
+      if (filterActive) {
+        query = query.or(clientSearchFilter(filter));
+      }
+
+      const orderedQuery =
+        sort === "name-desc"
+          ? query.order("full_name_sort", { ascending: false }).order("id", { ascending: false })
+          : sort === "cars"
+            ? query.order("vehicle_count").order("full_name_sort").order("id")
+            : sort === "cars-desc"
+              ? query.order("vehicle_count", { ascending: false }).order("full_name_sort").order("id")
+              : sort === "newest"
+                ? query.order("created_at", { ascending: false }).order("id", { ascending: false })
+                : sort === "oldest"
+                  ? query.order("created_at").order("id")
+                  : query.order("full_name_sort").order("id");
+
+      const { data, error } = await orderedQuery.range((page - 1) * LIST_PAGE_SIZE, page * LIST_PAGE_SIZE - 1);
+
+      if (error) {
+        logger.error("records.clients_list_failed", {
+          operation: "records.clients.list",
+          errorCode: readRecordErrorCode(error) ?? undefined,
+        });
+        return null;
+      }
+
+      const rows = data.map((client) => ({
+        ...client,
+        vehicleCount: client.vehicle_count,
+      }));
+
+      return { rows, total };
     });
-    return null;
-  }
-
-  if (vehiclesResult.error) {
-    logger.error("records.clients_list_failed", {
-      operation: "records.clients.list",
-      errorCode: readRecordErrorCode(vehiclesResult.error) ?? undefined,
-    });
-    return null;
-  }
-
-  const vehicleCounts = new Map<string, number>();
-  for (const vehicle of vehiclesResult.data) {
-    vehicleCounts.set(vehicle.client_id, (vehicleCounts.get(vehicle.client_id) ?? 0) + 1);
-  }
-
-  return clientsResult.data.map((client) => ({
-    ...client,
-    vehicleCount: vehicleCounts.get(client.id) ?? 0,
-  }));
-});
 
 const loadFailed = clients === null;
-const clientList = clients ?? [];
+const clientList = clients?.rows ?? [];
+const totalClients = clients?.total ?? 0;
+const totalPages = Math.max(1, Math.ceil(totalClients / LIST_PAGE_SIZE));
+const outOfRange = totalClients > 0 && page > totalPages;
+
+function buildQuery(targetPage: number, targetSort: string): string {
+  const params = new URLSearchParams();
+
+  if (filterActive) {
+    params.set("q", filter);
+  }
+
+  if (targetSort !== "name") {
+    params.set("sort", targetSort);
+  }
+
+  if (targetPage > 1) {
+    params.set("page", String(targetPage));
+  }
+
+  const search = params.toString();
+
+  return search ? `/clients?${search}` : "/clients";
+}
+
+const nameSortHref = buildQuery(1, sort === "name" ? "name-desc" : "name");
+const carsSortHref = buildQuery(1, sort === "cars" ? "cars-desc" : "cars");
+const createdSortHref = buildQuery(1, sort === "newest" ? "oldest" : "newest");
+const nameArrow = sort === "name" ? "▲" : sort === "name-desc" ? "▼" : "";
+const carsArrow = sort === "cars" ? "▲" : sort === "cars-desc" ? "▼" : "";
+const createdArrow = sort === "newest" ? "▼" : sort === "oldest" ? "▲" : "";
 ---
 
 <Layout title="Klienci — Warsztatex">
   <div class="bg-cosmic min-h-screen p-4 text-white sm:p-8">
-    <div class="mx-auto w-full max-w-3xl">
+    <div class="mx-auto w-full max-w-4xl">
       <RecordsNav />
-      <header class="mb-6 flex flex-wrap items-center justify-between gap-4">
+      <header class="mb-5 flex flex-wrap items-center justify-between gap-3">
         <h1 class="bg-gradient-to-r from-blue-200 to-purple-200 bg-clip-text text-3xl font-bold text-transparent">
           Klienci
         </h1>
@@ -72,37 +160,150 @@ const clientList = clients ?? [];
         </a>
       </header>
 
-      {loadFailed ? (
-        <p role="alert" class="rounded-lg border border-red-500/30 bg-red-900/30 px-3 py-2 text-sm text-red-300">
-          Nie udało się pobrać listy klientów. Spróbuj ponownie.
-        </p>
-      ) : clientList.length === 0 ? (
-        <div class="rounded-2xl border border-white/10 bg-white/10 p-8 text-center backdrop-blur-xl">
-          <p class="mb-4 text-blue-100/80">Nie masz jeszcze klientów.</p>
-          <a href="/clients/new" class="text-sm text-purple-300 hover:underline">
-            Dodaj pierwszego klienta
-          </a>
-        </div>
-      ) : (
-        <ul class="space-y-3">
-          {clientList.map((client) => (
-            <li class="rounded-2xl border border-white/10 bg-white/10 p-5 backdrop-blur-xl">
-              <div class="flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <p class="font-semibold text-white">{client.full_name}</p>
-                  <p class="mt-1 text-sm text-blue-100/60">{client.phone}</p>
-                </div>
-                <a
-                  href={`/clients/${client.id}`}
-                  class="rounded-lg border border-white/20 bg-white/10 px-3 py-1.5 text-sm transition-colors hover:bg-white/20"
-                >
-                  Auta: {client.vehicleCount}
-                </a>
-              </div>
-            </li>
-          ))}
-        </ul>
-      )}
+      <form
+        method="GET"
+        action="/clients"
+        data-live-search
+        data-live-target="#records"
+        class="mb-4 flex flex-wrap items-center gap-2"
+      >
+        {sort !== "name" && <input type="hidden" name="sort" value={sort} />}
+        <input
+          name="q"
+          type="text"
+          maxlength="100"
+          value={filterQuery}
+          placeholder="Szukaj po nazwie lub telefonie"
+          aria-label="Szukaj po nazwie lub telefonie"
+          class="min-w-[220px] flex-1 rounded-lg border border-white/20 bg-white/10 px-3 py-1.5 text-sm text-white placeholder-white/40 transition-colors focus:ring-2 focus:ring-purple-400 focus:outline-none"
+        />
+        <button
+          type="submit"
+          hidden
+          class="rounded-lg bg-purple-600 px-3 py-1.5 text-sm font-medium text-white transition-colors hover:bg-purple-500"
+        >
+          Szukaj
+        </button>
+        <a href="/clients" class="px-2 text-sm text-purple-300 hover:underline">
+          Wyczyść
+        </a>
+      </form>
+
+      <div id="records">
+        {filterError && (
+          <p role="alert" class="mb-3 rounded-lg border border-red-500/30 bg-red-900/30 px-3 py-2 text-sm text-red-300">
+            {filterError}
+          </p>
+        )}
+        {loadFailed ? (
+          <p role="alert" class="rounded-lg border border-red-500/30 bg-red-900/30 px-3 py-2 text-sm text-red-300">
+            Nie udało się pobrać listy klientów. Spróbuj ponownie.
+          </p>
+        ) : filterBlocked ? (
+          <div class="rounded-2xl border border-white/10 bg-white/10 p-8 text-center backdrop-blur-xl">
+            <p class="text-blue-100/80">Popraw filtr, aby zobaczyć listę.</p>
+          </div>
+        ) : clientList.length === 0 ? (
+          outOfRange ? (
+            <div class="rounded-2xl border border-white/10 bg-white/10 p-8 text-center backdrop-blur-xl">
+              <p class="mb-4 text-blue-100/80">Ta strona nie zawiera klientów.</p>
+              <a href={buildQuery(totalPages, sort)} class="text-sm text-purple-300 hover:underline">
+                Przejdź do ostatniej strony
+              </a>
+            </div>
+          ) : filterActive ? (
+            <div class="rounded-2xl border border-white/10 bg-white/10 p-8 text-center backdrop-blur-xl">
+              <p class="mb-4 text-blue-100/80">Brak klientów pasujących do frazy.</p>
+              <a href="/clients" class="text-sm text-purple-300 hover:underline">
+                Wyczyść filtr
+              </a>
+            </div>
+          ) : (
+            <div class="rounded-2xl border border-white/10 bg-white/10 p-8 text-center backdrop-blur-xl">
+              <p class="mb-4 text-blue-100/80">Nie masz jeszcze klientów.</p>
+              <a href="/clients/new" class="text-sm text-purple-300 hover:underline">
+                Dodaj pierwszego klienta
+              </a>
+            </div>
+          )
+        ) : (
+          <div class="overflow-x-auto rounded-2xl border border-white/10 bg-white/10 backdrop-blur-xl">
+            <table class="w-full text-left text-sm">
+              <thead class="border-b border-white/10 bg-slate-950/50 text-xs tracking-wide text-blue-100/80 uppercase">
+                <tr>
+                  <th
+                    class="px-4 py-3 font-medium"
+                    aria-sort={sort === "name" ? "ascending" : sort === "name-desc" ? "descending" : "none"}
+                  >
+                    <a href={nameSortHref} class="hover:text-white">
+                      Imię i nazwisko {nameArrow}
+                    </a>
+                  </th>
+                  <th class="px-4 py-3 font-medium">Telefon</th>
+                  <th
+                    class="px-4 py-3 text-right font-medium"
+                    aria-sort={sort === "cars" ? "ascending" : sort === "cars-desc" ? "descending" : "none"}
+                  >
+                    <a href={carsSortHref} class="hover:text-white">
+                      Auta {carsArrow}
+                    </a>
+                  </th>
+                  <th
+                    class="px-4 py-3 font-medium"
+                    aria-sort={sort === "newest" ? "descending" : sort === "oldest" ? "ascending" : "none"}
+                  >
+                    <a href={createdSortHref} class="hover:text-white">
+                      Dodano {createdArrow}
+                    </a>
+                  </th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-white/10">
+                {clientList.map((client) => (
+                  <tr data-href={`/clients/${client.id}`} class="cursor-pointer hover:bg-white/5">
+                    <td class="px-4 py-3">
+                      <a href={`/clients/${client.id}`} class="font-medium text-white">
+                        {client.full_name}
+                      </a>
+                    </td>
+                    <td class="px-4 py-3 text-blue-100/60">{client.phone}</td>
+                    <td class="px-4 py-3 text-right">
+                      <span class="rounded border border-white/20 bg-white/10 px-2 py-0.5 text-xs">
+                        Auta: {client.vehicleCount}
+                      </span>
+                    </td>
+                    <td class="px-4 py-3 text-blue-100/60">{formatRecordDate(client.created_at)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+
+        {!filterBlocked && (totalPages > 1 || outOfRange) && (
+          <nav aria-label="Paginacja klientów" class="mt-4 flex flex-wrap items-center justify-between gap-3 text-sm">
+            {page > 1 ? (
+              <a href={buildQuery(Math.min(page - 1, totalPages), sort)} class="text-purple-300 hover:underline">
+                Poprzednia
+              </a>
+            ) : (
+              <span></span>
+            )}
+            <span class="text-blue-100/60">
+              {outOfRange ? `Strona ${page} z ${totalPages} (poza zakresem)` : `Strona ${page} z ${totalPages}`}
+            </span>
+            {page < totalPages ? (
+              <a href={buildQuery(page + 1, sort)} class="text-purple-300 hover:underline">
+                Następna
+              </a>
+            ) : (
+              <span></span>
+            )}
+          </nav>
+        )}
+      </div>
+      <LiveSearch />
+      <ClickableRows />
     </div>
   </div>
 </Layout>

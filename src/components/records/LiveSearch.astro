@@ -1,0 +1,113 @@
+---
+/* eslint-disable astro/no-unused-css-selector */
+---
+
+<noscript>
+  <style is:inline>
+    form[data-live-search] button[type="submit"] {
+      display: inline-flex;
+    }
+  </style>
+</noscript>
+
+<p id="live-search-status" class="sr-only" role="status" aria-live="polite"></p>
+
+<script>
+  const forms = document.querySelectorAll<HTMLFormElement>("form[data-live-search]");
+  const status = document.querySelector<HTMLElement>("#live-search-status");
+
+  for (const form of forms) {
+    const targetSelector = form.dataset.liveTarget;
+    const target = targetSelector ? document.querySelector<HTMLElement>(targetSelector) : null;
+
+    if (!target) {
+      continue;
+    }
+
+    const recordsTarget = target;
+    const selector = targetSelector as string;
+    const inputs = form.querySelectorAll<HTMLInputElement | HTMLSelectElement>("input[name], select[name]");
+    let timer: number | undefined;
+    let controller: AbortController | undefined;
+    let requestId = 0;
+
+    async function refresh() {
+      const url = new URL(form.action, window.location.href);
+      const data = new FormData(form);
+
+      for (const [key, value] of data.entries()) {
+        const text = String(value);
+
+        if (text.length > 0) {
+          url.searchParams.set(key, text);
+        } else {
+          url.searchParams.delete(key);
+        }
+      }
+
+      url.searchParams.delete("page");
+      controller?.abort();
+      controller = new AbortController();
+      const currentRequest = ++requestId;
+      recordsTarget.setAttribute("aria-busy", "true");
+      recordsTarget.classList.add("opacity-60");
+
+      try {
+        const response = await fetch(url, {
+          signal: controller.signal,
+          headers: { "X-Requested-With": "live-search" },
+        });
+
+        if (currentRequest !== requestId) {
+          return;
+        }
+
+        if (response.redirected) {
+          window.location.assign(response.url);
+          return;
+        }
+
+        if (!response.ok) {
+          return;
+        }
+
+        const html = await response.text();
+        const doc = new DOMParser().parseFromString(html, "text/html");
+        const next = doc.querySelector(selector);
+
+        if (!next) {
+          return;
+        }
+
+        recordsTarget.replaceChildren(...next.childNodes);
+
+        if (status) {
+          const count = next.querySelectorAll("tbody tr").length;
+          status.textContent = `Zaktualizowano wyniki: ${count}.`;
+        }
+
+        window.history.replaceState(null, "", url);
+      } catch {
+        // Keep the current content on network errors or aborted requests.
+      } finally {
+        if (currentRequest === requestId) {
+          recordsTarget.removeAttribute("aria-busy");
+          recordsTarget.classList.remove("opacity-60");
+        }
+      }
+    }
+
+    for (const input of inputs) {
+      input.addEventListener("input", () => {
+        window.clearTimeout(timer);
+        timer = window.setTimeout(refresh, 300);
+      });
+    }
+
+    form.addEventListener("submit", (event) => {
+      event.preventDefault();
+      window.clearTimeout(timer);
+      void refresh();
+    });
+  }
+</script>
