@@ -450,29 +450,29 @@ Ta faza domyka zmianę: smoke pokrywa UUID auta, zapis usługi i filtr na zbudow
 
 #### Automated
 
-- [x] 3.1 Testy jednostkowe przechodzą, w tym nowe przypadki middleware: `npm test`
-- [x] 3.2 Lint przechodzi: `npm run lint`
-- [x] 3.3 Typecheck przechodzi: `npx astro sync && npx astro check`
-- [x] 3.4 Build przechodzi: `npm run build`
+- [x] 3.1 Testy jednostkowe przechodzą, w tym nowe przypadki middleware: `npm test` — 0fcc289
+- [x] 3.2 Lint przechodzi: `npm run lint` — 0fcc289
+- [x] 3.3 Typecheck przechodzi: `npx astro sync && npx astro check` — 0fcc289
+- [x] 3.4 Build przechodzi: `npm run build` — 0fcc289
 
 #### Manual
 
-- [x] 3.5 Ścieżka auta działa: z listy aut i ze strony klienta dochodzi się do `/vehicles/[id]`, a brak auta lub zły UUID daje 404
-- [x] 3.6 Ścieżka usługi działa: dodanie usługi z preselekcją auta wraca na stronę auta z komunikatem, a usługa pojawia się na górze listy
-- [x] 3.7 Filtr działa: tekst zawęża po fragmencie opisu bez wielkości liter, zakres dat jest inkluzywny, oba warunki działają łącznie, a niepoprawne parametry pokazują polski alert i listę bez filtra; puste stany są poprawne i cały interfejs jest po polsku
+- [x] 3.5 Ścieżka auta działa: z listy aut i ze strony klienta dochodzi się do `/vehicles/[id]`, a brak auta lub zły UUID daje 404 — 0fcc289
+- [x] 3.6 Ścieżka usługi działa: dodanie usługi z preselekcją auta wraca na stronę auta z komunikatem, a usługa pojawia się na górze listy — 0fcc289
+- [x] 3.7 Filtr działa: tekst zawęża po fragmencie opisu bez wielkości liter, zakres dat jest inkluzywny, oba warunki działają łącznie, a niepoprawne parametry pokazują polski alert i listę bez filtra; puste stany są poprawne i cały interfejs jest po polsku — 0fcc289
 
 ### Phase 4: Smoke, dokumentacja i weryfikacja
 
 #### Automated
 
-- [ ] 4.1 Lint przechodzi: `npm run lint`
-- [ ] 4.2 Testy jednostkowe przechodzą: `npm test`
-- [ ] 4.3 Typecheck przechodzi: `npx astro sync && npx astro check`
-- [ ] 4.4 Build przechodzi: `npm run build`
-- [ ] 4.5 Pakiet bazy przechodzi bez diffu typów: `npm run db:reset && npm run db:test && npm run db:types`
-- [ ] 4.6 Smoke przechodzi z krokami usług i filtra: `BASE_URL=http://localhost:4321 npm run smoke`
+- [x] 4.1 Lint przechodzi: `npm run lint`
+- [x] 4.2 Testy jednostkowe przechodzą: `npm test`
+- [x] 4.3 Typecheck przechodzi: `npx astro sync && npx astro check`
+- [x] 4.4 Build przechodzi: `npm run build`
+- [x] 4.5 Pakiet bazy przechodzi bez diffu typów: `npm run db:reset && npm run db:test && npm run db:types`
+- [x] 4.6 Smoke przechodzi z krokami usług i filtra: `BASE_URL=http://localhost:4321 npm run smoke`
 
 #### Manual
 
-- [ ] 4.7 README i AGENTS.md poprawnie opisują usługi, trasę auta, filtr, tabele, testy oraz ręczną migrację produkcyjną
-- [ ] 4.8 Pełny przegląd na preview i w logach potwierdza polski interfejs, brak PII, obecność nagłówków `X-Request-Id`/`Server-Timing` i działający przepływ auto → usługa → filtr
+- [x] 4.7 README i AGENTS.md poprawnie opisują usługi, trasę auta, filtr, tabele, testy oraz ręczną migrację produkcyjną
+- [x] 4.8 Pełny przegląd na preview i w logach potwierdza polski interfejs, brak PII, obecność nagłówków `X-Request-Id`/`Server-Timing` i działający przepływ auto → usługa → filtr

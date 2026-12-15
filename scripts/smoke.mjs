@@ -16,7 +16,12 @@ const vehicleModel = "Corolla";
 const registrationNumber = `WX ${String(stamp).slice(-4)}A`;
 const duplicateRegistrationNumber = registrationNumber.toLowerCase().replace(" ", "-");
 const duplicateRegistrationMessage = "Auto z tym numerem rejestracyjnym już istnieje na koncie.";
+const serviceDescription = `Wymiana oleju i filtra (smoke-${stamp})`;
+const serviceCreatedMessage = "Usługa została zapisana.";
+const todayIso = new Date().toISOString().slice(0, 10);
+const tomorrowIso = new Date(Date.parse(todayIso) + 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
 let createdClientId = "";
+let createdVehicleId = "";
 
 function cookieHeader() {
   return [...jar.entries()].map(([k, v]) => `${k}=${v}`).join("; ");
@@ -64,6 +69,17 @@ function postVehicle(registration) {
   });
 }
 
+function postService(vehicleId, serviceDate, description) {
+  return request("/api/services", {
+    method: "POST",
+    form: {
+      vehicle_id: vehicleId,
+      service_date: serviceDate,
+      description,
+    },
+  });
+}
+
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const SERVER_TIMING_PATTERN = /app;dur=\d+(?:\.\d+)?/;
 const OBSERVABILITY_HEADERS = {
@@ -106,6 +122,11 @@ const anonymousSteps = [
     { status: 302, location: "/auth/signin", headers: OBSERVABILITY_HEADERS },
   ],
   [
+    "service form redirects anonymous user",
+    () => request("/services/new"),
+    { status: 302, location: "/auth/signin", headers: OBSERVABILITY_HEADERS },
+  ],
+  [
     "client API redirects anonymous users to signin",
     () => request("/api/clients", { method: "POST", form: { full_name: "Anonymous", phone: "1" } }),
     { status: 302, location: "/auth/signin" },
@@ -122,6 +143,11 @@ const anonymousSteps = [
           registration_number: "ANON",
         },
       }),
+    { status: 302, location: "/auth/signin" },
+  ],
+  [
+    "service API redirects anonymous users to signin",
+    () => postService("00000000-0000-4000-8000-000000000000", todayIso, "Przegląd anonimowy"),
     { status: 302, location: "/auth/signin" },
   ],
   [
@@ -240,14 +266,25 @@ const steps = anonymousMode
               { status: 200, headers: OBSERVABILITY_HEADERS, bodyIncludes: clientName },
             ],
             [
-              "vehicle creation redirects to the client page",
-              () => postVehicle(registrationNumber),
+              "vehicle creation redirects to the vehicle page",
+              async () => {
+                const result = await postVehicle(registrationNumber);
+                const vehiclePath = result.location.split("?")[0];
+                const candidateId = vehiclePath.startsWith("/vehicles/") ? vehiclePath.slice("/vehicles/".length) : "";
+                createdVehicleId = UUID_PATTERN.test(candidateId) ? candidateId : "";
+                return result;
+              },
               {
                 status: 302,
                 get location() {
-                  return `/clients/${createdClientId}?info=vehicle-created`;
+                  return `/vehicles/${createdVehicleId}?info=vehicle-created`;
                 },
               },
+            ],
+            [
+              "vehicle page shows the saved vehicle",
+              () => request(`/vehicles/${createdVehicleId}`),
+              { status: 200, headers: OBSERVABILITY_HEADERS, bodyIncludes: registrationNumber },
             ],
             [
               "client page shows the saved vehicle",
@@ -273,6 +310,51 @@ const steps = anonymousMode
                 locationIncludes: encodeURIComponent(duplicateRegistrationMessage),
               },
             ],
+            [
+              "service form renders for the saved vehicle",
+              () => request(`/services/new?vehicle=${createdVehicleId}`),
+              { status: 200, headers: OBSERVABILITY_HEADERS },
+            ],
+            [
+              "service creation redirects to the vehicle page",
+              () => postService(createdVehicleId, todayIso, serviceDescription),
+              {
+                status: 302,
+                get location() {
+                  return `/vehicles/${createdVehicleId}?info=service-created`;
+                },
+              },
+            ],
+            [
+              "vehicle page shows the saved service",
+              () => request(`/vehicles/${createdVehicleId}?info=service-created`),
+              { status: 200, headers: OBSERVABILITY_HEADERS, bodyIncludes: serviceDescription },
+            ],
+            [
+              "vehicle page confirms the saved service",
+              () => request(`/vehicles/${createdVehicleId}?info=service-created`),
+              { status: 200, headers: OBSERVABILITY_HEADERS, bodyIncludes: serviceCreatedMessage },
+            ],
+            [
+              "vehicle page finds the service by text filter",
+              () => request(`/vehicles/${createdVehicleId}?q=${stamp}`),
+              { status: 200, headers: OBSERVABILITY_HEADERS, bodyIncludes: serviceDescription },
+            ],
+            [
+              "vehicle page hides the service for a non-matching text filter",
+              () => request(`/vehicles/${createdVehicleId}?q=brak-${stamp}`),
+              { status: 200, headers: OBSERVABILITY_HEADERS, bodyExcludes: serviceDescription },
+            ],
+            [
+              "vehicle page finds the service in an inclusive date range",
+              () => request(`/vehicles/${createdVehicleId}?from=${todayIso}&to=${todayIso}`),
+              { status: 200, headers: OBSERVABILITY_HEADERS, bodyIncludes: serviceDescription },
+            ],
+            [
+              "vehicle page hides the service for a later date filter",
+              () => request(`/vehicles/${createdVehicleId}?from=${tomorrowIso}`),
+              { status: 200, headers: OBSERVABILITY_HEADERS, bodyExcludes: serviceDescription },
+            ],
           ]
         : []),
       [
@@ -284,6 +366,11 @@ const steps = anonymousMode
       [
         "client API redirects anonymous users to signin",
         () => request("/api/clients", { method: "POST", form: { full_name: clientName, phone: clientPhone } }),
+        { status: 302, location: "/auth/signin" },
+      ],
+      [
+        "service API redirects anonymous users to signin",
+        () => postService("00000000-0000-4000-8000-000000000000", todayIso, "Przegląd anonimowy"),
         { status: 302, location: "/auth/signin" },
       ],
       [
@@ -309,7 +396,8 @@ for (const [name, run, expected] of steps) {
     check(actual.headers[header] ?? ""),
   );
   const bodyOk = expected.bodyIncludes === undefined || actual.body.includes(expected.bodyIncludes);
-  const ok = statusOk && locationOk && locationIncludesOk && headersOk && bodyOk;
+  const bodyExcludesOk = expected.bodyExcludes === undefined || !actual.body.includes(expected.bodyExcludes);
+  const ok = statusOk && locationOk && locationIncludesOk && headersOk && bodyOk && bodyExcludesOk;
   console.log(`${ok ? "PASS" : "FAIL"}  ${name}  -> ${actual.status} ${actual.location}`);
   if (!ok) {
     failed++;
@@ -319,6 +407,9 @@ for (const [name, run, expected] of steps) {
     }
     if (expected.bodyIncludes !== undefined) {
       console.log(`      body should contain: ${expected.bodyIncludes}`);
+    }
+    if (expected.bodyExcludes !== undefined) {
+      console.log(`      body should not contain: ${expected.bodyExcludes}`);
     }
     for (const header of Object.keys(expected.headers ?? {})) {
       console.log(`      ${header}: ${actual.headers[header] ?? "(missing)"}`);
