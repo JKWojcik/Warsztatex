@@ -9,7 +9,7 @@ import {
 } from "@/lib/observability";
 import { createClient } from "@/lib/supabase";
 
-const PROTECTED_ROUTES = ["/dashboard", "/api/clients", "/api/vehicles"];
+const PROTECTED_ROUTES = ["/dashboard", "/api/clients", "/api/vehicles", "/clients", "/vehicles"];
 const AUTH_ROUTE_PREFIX = "/auth/";
 
 type RequestOutcome = "ok" | "redirect" | "client_error" | "error";

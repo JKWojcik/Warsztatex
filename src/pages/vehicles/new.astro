@@ -1,0 +1,148 @@
+---
+import Layout from "@/layouts/Layout.astro";
+import { getRequestLogger, withOperation } from "@/lib/observability";
+import { normalizeRecordErrorMessage, normalizeRecordInfoMessage, readRecordErrorCode } from "@/lib/records";
+import { createClient } from "@/lib/supabase";
+
+const { user } = Astro.locals;
+
+if (!user) {
+  return Astro.redirect("/auth/signin");
+}
+
+const supabase = createClient(Astro.request.headers, Astro.cookies);
+
+if (!supabase) {
+  return Astro.redirect("/auth/signin");
+}
+
+const logger = getRequestLogger(Astro.locals);
+
+const clients = await withOperation(logger, { name: "records.vehicle_form.clients" }, async () => {
+  const { data, error } = await supabase.from("clients").select("id, full_name").order("full_name");
+
+  if (error) {
+    logger.error("records.vehicle_form_failed", {
+      operation: "records.vehicle_form.clients",
+      errorCode: readRecordErrorCode(error) ?? undefined,
+    });
+    return null;
+  }
+
+  return data;
+});
+
+const loadFailed = clients === null;
+const clientOptions = clients ?? [];
+const error = normalizeRecordErrorMessage(Astro.url.searchParams.get("error"));
+const infoCode = Astro.url.searchParams.get("info");
+const info = infoCode === "client-created" ? normalizeRecordInfoMessage(infoCode) : null;
+const requestedClientId = Astro.url.searchParams.get("client") ?? "";
+const selectedClientId = clientOptions.some((client) => client.id === requestedClientId) ? requestedClientId : "";
+---
+
+<Layout title="Dodaj auto — Warsztatex">
+  <div class="bg-cosmic flex min-h-screen items-center justify-center p-4">
+    <div class="w-full max-w-md rounded-2xl border border-white/10 bg-white/10 p-8 text-white backdrop-blur-xl">
+      <h1 class="mb-6 bg-gradient-to-r from-blue-200 to-purple-200 bg-clip-text text-center text-2xl font-bold text-transparent">
+        Dodaj auto
+      </h1>
+      {error && (
+        <p role="alert" class="mb-4 rounded-lg border border-red-500/30 bg-red-900/30 px-3 py-2 text-sm text-red-300">
+          {error}
+        </p>
+      )}
+      {info && (
+        <p class="mb-4 rounded-lg border border-emerald-500/30 bg-emerald-900/30 px-3 py-2 text-sm text-emerald-300">
+          {info}
+        </p>
+      )}
+      {loadFailed ? (
+        <p role="alert" class="rounded-lg border border-red-500/30 bg-red-900/30 px-3 py-2 text-sm text-red-300">
+          Nie udało się pobrać listy klientów. Spróbuj ponownie.
+        </p>
+      ) : clientOptions.length === 0 ? (
+        <div class="text-center">
+          <p class="mb-4 text-blue-100/80">Nie masz jeszcze klientów. Dodaj klienta, aby przypisać do niego auto.</p>
+          <a
+            href="/clients/new?return=vehicle"
+            class="inline-flex items-center justify-center rounded-lg bg-purple-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-purple-500"
+          >
+            Dodaj klienta
+          </a>
+        </div>
+      ) : (
+        <form method="POST" action="/api/vehicles" class="space-y-4">
+          <div>
+            <label for="client_id" class="mb-1 block text-sm text-blue-100/80">
+              Klient
+            </label>
+            <select
+              id="client_id"
+              name="client_id"
+              required
+              class="w-full rounded-lg border border-white/20 bg-white/10 px-3 py-2 text-white transition-colors focus:ring-2 focus:ring-purple-400 focus:outline-none"
+            >
+              {clientOptions.map((client) => (
+                <option value={client.id} selected={client.id === selectedClientId} class="bg-slate-900">
+                  {client.full_name}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label for="make" class="mb-1 block text-sm text-blue-100/80">
+              Marka
+            </label>
+            <input
+              id="make"
+              name="make"
+              type="text"
+              required
+              maxlength="80"
+              class="w-full rounded-lg border border-white/20 bg-white/10 px-3 py-2 text-white placeholder-white/40 transition-colors focus:ring-2 focus:ring-purple-400 focus:outline-none"
+            />
+          </div>
+          <div>
+            <label for="model" class="mb-1 block text-sm text-blue-100/80">
+              Model
+            </label>
+            <input
+              id="model"
+              name="model"
+              type="text"
+              required
+              maxlength="80"
+              class="w-full rounded-lg border border-white/20 bg-white/10 px-3 py-2 text-white placeholder-white/40 transition-colors focus:ring-2 focus:ring-purple-400 focus:outline-none"
+            />
+          </div>
+          <div>
+            <label for="registration_number" class="mb-1 block text-sm text-blue-100/80">
+              Numer rejestracyjny
+            </label>
+            <input
+              id="registration_number"
+              name="registration_number"
+              type="text"
+              required
+              maxlength="16"
+              autocomplete="off"
+              class="w-full rounded-lg border border-white/20 bg-white/10 px-3 py-2 text-white placeholder-white/40 transition-colors focus:ring-2 focus:ring-purple-400 focus:outline-none"
+            />
+          </div>
+          <button
+            type="submit"
+            class="w-full rounded-lg bg-purple-600 px-4 py-2 font-medium text-white transition-colors hover:bg-purple-500"
+          >
+            Zapisz auto
+          </button>
+        </form>
+      )}
+      <p class="mt-4 text-center text-sm text-blue-100/60">
+        <a href="/vehicles" class="text-purple-300 hover:underline">
+          Wróć do listy aut
+        </a>
+      </p>
+    </div>
+  </div>
+</Layout>

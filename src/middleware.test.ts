@@ -12,6 +12,10 @@ type ConsoleSpy = MockInstance<typeof console.info>;
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
+const CLIENT_ID = "123e4567-e89b-42d3-a456-426614174000";
+
+const PROTECTED_PAGES = ["/clients", "/clients/new", `/clients/${CLIENT_ID}`, "/vehicles", "/vehicles/new"];
+
 function createContext(path = "/dashboard", headers?: HeadersInit, method = "GET"): APIContext {
   const request = new Request(`http://localhost${path}`, { headers, method });
 
@@ -102,6 +106,49 @@ describe("middleware", () => {
       path,
       status: 302,
       outcome: "redirect",
+    });
+  });
+
+  it.each(PROTECTED_PAGES)("redirects anonymous GET %s with observability headers", async (path) => {
+    vi.mocked(createClient).mockReturnValue(null);
+
+    const context = createContext(path);
+    const next = vi.fn(() => Promise.resolve(new Response("page")));
+    const response = (await onRequest(context, next)) as Response;
+
+    expect(response.status).toBe(302);
+    expect(response.headers.get("Location")).toBe("/auth/signin");
+    expect(response.headers.get("X-Request-Id")).toMatch(UUID_PATTERN);
+    expect(response.headers.get("Server-Timing")).toMatch(/^app;dur=[\d.]+$/);
+    expect(next).not.toHaveBeenCalled();
+    expect(parseLastEntry(infoSpy)).toMatchObject({
+      event: "http.request",
+      method: "GET",
+      path,
+      status: 302,
+      outcome: "redirect",
+    });
+  });
+
+  it.each(PROTECTED_PAGES)("passes authenticated GET %s through", async (path) => {
+    vi.mocked(createClient).mockReturnValue(
+      createClientStub(() => Promise.resolve({ data: { user: { id: "user-1" } } })),
+    );
+
+    const context = createContext(path);
+    const next = vi.fn(() => Promise.resolve(new Response("page", { status: 200 })));
+    const response = (await onRequest(context, next)) as Response;
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get("X-Request-Id")).toMatch(UUID_PATTERN);
+    expect(response.headers.get("Server-Timing")).toMatch(/^app;dur=[\d.]+$/);
+    expect(next).toHaveBeenCalledTimes(1);
+    expect(parseLastEntry(infoSpy)).toMatchObject({
+      event: "http.request",
+      method: "GET",
+      path,
+      status: 200,
+      outcome: "ok",
     });
   });
 

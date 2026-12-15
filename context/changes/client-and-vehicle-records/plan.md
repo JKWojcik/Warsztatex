@@ -450,30 +450,30 @@ Ta faza domyka zmianę: smoke pokrywa zapis klienta i auta na zbudowanej aplikac
 
 #### Automated
 
-- [x] 2.1 Testy jednostkowe przechodzą: `npm test`
-- [x] 2.2 Lint przechodzi: `npm run lint`
-- [x] 2.3 Typecheck przechodzi: `npx astro sync && npx astro check`
-- [x] 2.4 Build przechodzi: `npm run build`
+- [x] 2.1 Testy jednostkowe przechodzą: `npm test` — d69f8e2
+- [x] 2.2 Lint przechodzi: `npm run lint` — d69f8e2
+- [x] 2.3 Typecheck przechodzi: `npx astro sync && npx astro check` — d69f8e2
+- [x] 2.4 Build przechodzi: `npm run build` — d69f8e2
 
 #### Manual
 
-- [x] 2.5 Przejście API pokrywa niepoprawny formularz, duplikat numeru, cudzego klienta i sukces; każdy przypadek kończy się polskim komunikatem i poprawnym redirectem
-- [x] 2.6 Logi żądania nie zawierają imion, telefonów, marek, modeli ani numerów rejestracyjnych; zawierają tylko nazwę operacji, kody błędów i identyfikatory UUID, a odpowiedzi zachowują `X-Request-Id` i `Server-Timing`
+- [x] 2.5 Przejście API pokrywa niepoprawny formularz, duplikat numeru, cudzego klienta i sukces; każdy przypadek kończy się polskim komunikatem i poprawnym redirectem — d69f8e2
+- [x] 2.6 Logi żądania nie zawierają imion, telefonów, marek, modeli ani numerów rejestracyjnych; zawierają tylko nazwę operacji, kody błędów i identyfikatory UUID, a odpowiedzi zachowują `X-Request-Id` i `Server-Timing` — d69f8e2
 
 ### Phase 3: Ekrany produktu
 
 #### Automated
 
-- [ ] 3.1 Testy jednostkowe przechodzą, w tym nowe przypadki middleware: `npm test`
-- [ ] 3.2 Lint przechodzi: `npm run lint`
-- [ ] 3.3 Typecheck przechodzi: `npx astro sync && npx astro check`
-- [ ] 3.4 Build przechodzi: `npm run build`
+- [x] 3.1 Testy jednostkowe przechodzą, w tym nowe przypadki middleware: `npm test`
+- [x] 3.2 Lint przechodzi: `npm run lint`
+- [x] 3.3 Typecheck przechodzi: `npx astro sync && npx astro check`
+- [x] 3.4 Build przechodzi: `npm run build`
 
 #### Manual
 
-- [ ] 3.5 Ścieżka klienta działa: dodanie klienta prowadzi na jego stronę, lista klientów pokazuje wpis z liczbą aut, a panel linkuje do obu list
-- [ ] 3.6 Ścieżka auta działa: dodanie auta z preselekcją klienta, duplikat numeru pokazuje polski komunikat, lista aut pokazuje właściciela, a przejścia klient ↔ auto działają w obie strony
-- [ ] 3.7 Puste stany i polski interfejs są poprawne: brak klientów pokazuje pusty stan z powrotem do formularza auta, nieznany identyfikator klienta daje 404, a etykiety i tytuły są po polsku
+- [x] 3.5 Ścieżka klienta działa: dodanie klienta prowadzi na jego stronę, lista klientów pokazuje wpis z liczbą aut, a panel linkuje do obu list
+- [x] 3.6 Ścieżka auta działa: dodanie auta z preselekcją klienta, duplikat numeru pokazuje polski komunikat, lista aut pokazuje właściciela, a przejścia klient ↔ auto działają w obie strony
+- [x] 3.7 Puste stany i polski interfejs są poprawne: brak klientów pokazuje pusty stan z powrotem do formularza auta, nieznany identyfikator klienta daje 404, a etykiety i tytuły są po polsku
 
 ### Phase 4: Smoke, dokumentacja i weryfikacja
 
