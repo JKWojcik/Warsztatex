@@ -14,7 +14,16 @@ const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0
 
 const CLIENT_ID = "123e4567-e89b-42d3-a456-426614174000";
 
-const PROTECTED_PAGES = ["/clients", "/clients/new", `/clients/${CLIENT_ID}`, "/vehicles", "/vehicles/new"];
+const PROTECTED_PAGES = [
+  "/clients",
+  "/clients/new",
+  `/clients/${CLIENT_ID}`,
+  "/vehicles",
+  "/vehicles/new",
+  `/vehicles/${CLIENT_ID}`,
+  "/services",
+  "/services/new",
+];
 
 function createContext(path = "/dashboard", headers?: HeadersInit, method = "GET"): APIContext {
   const request = new Request(`http://localhost${path}`, { headers, method });

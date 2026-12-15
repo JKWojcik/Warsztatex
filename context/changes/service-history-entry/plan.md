@@ -436,30 +436,30 @@ Ta faza domyka zmianę: smoke pokrywa UUID auta, zapis usługi i filtr na zbudow
 
 #### Automated
 
-- [x] 2.1 Testy jednostkowe przechodzą: `npm test`
-- [x] 2.2 Lint przechodzi: `npm run lint`
-- [x] 2.3 Typecheck przechodzi: `npx astro sync && npx astro check`
-- [x] 2.4 Build przechodzi: `npm run build`
+- [x] 2.1 Testy jednostkowe przechodzą: `npm test` — 7db57ad
+- [x] 2.2 Lint przechodzi: `npm run lint` — 7db57ad
+- [x] 2.3 Typecheck przechodzi: `npx astro sync && npx astro check` — 7db57ad
+- [x] 2.4 Build przechodzi: `npm run build` — 7db57ad
 
 #### Manual
 
-- [x] 2.5 Przejście API pokrywa niepoprawny formularz, przyszłą datę, cudze auto i sukces; każdy przypadek kończy się polskim komunikatem i poprawnym redirectem z zachowanym autem
-- [x] 2.6 Logi żądania nie zawierają opisu usługi, nazwiska, telefonu, marki, modelu ani numeru rejestracyjnego; zawierają tylko nazwę operacji, kody błędów i standardowy kontekst, a odpowiedzi zachowują `X-Request-Id` i `Server-Timing`
+- [x] 2.5 Przejście API pokrywa niepoprawny formularz, przyszłą datę, cudze auto i sukces; każdy przypadek kończy się polskim komunikatem i poprawnym redirectem z zachowanym autem — 7db57ad
+- [x] 2.6 Logi żądania nie zawierają opisu usługi, nazwiska, telefonu, marki, modelu ani numeru rejestracyjnego; zawierają tylko nazwę operacji, kody błędów i standardowy kontekst, a odpowiedzi zachowują `X-Request-Id` i `Server-Timing` — 7db57ad
 
 ### Phase 3: Ekrany produktu
 
 #### Automated
 
-- [ ] 3.1 Testy jednostkowe przechodzą, w tym nowe przypadki middleware: `npm test`
-- [ ] 3.2 Lint przechodzi: `npm run lint`
-- [ ] 3.3 Typecheck przechodzi: `npx astro sync && npx astro check`
-- [ ] 3.4 Build przechodzi: `npm run build`
+- [x] 3.1 Testy jednostkowe przechodzą, w tym nowe przypadki middleware: `npm test`
+- [x] 3.2 Lint przechodzi: `npm run lint`
+- [x] 3.3 Typecheck przechodzi: `npx astro sync && npx astro check`
+- [x] 3.4 Build przechodzi: `npm run build`
 
 #### Manual
 
-- [ ] 3.5 Ścieżka auta działa: z listy aut i ze strony klienta dochodzi się do `/vehicles/[id]`, a brak auta lub zły UUID daje 404
-- [ ] 3.6 Ścieżka usługi działa: dodanie usługi z preselekcją auta wraca na stronę auta z komunikatem, a usługa pojawia się na górze listy
-- [ ] 3.7 Filtr działa: tekst zawęża po fragmencie opisu bez wielkości liter, zakres dat jest inkluzywny, oba warunki działają łącznie, a niepoprawne parametry pokazują polski alert i listę bez filtra; puste stany są poprawne i cały interfejs jest po polsku
+- [x] 3.5 Ścieżka auta działa: z listy aut i ze strony klienta dochodzi się do `/vehicles/[id]`, a brak auta lub zły UUID daje 404
+- [x] 3.6 Ścieżka usługi działa: dodanie usługi z preselekcją auta wraca na stronę auta z komunikatem, a usługa pojawia się na górze listy
+- [x] 3.7 Filtr działa: tekst zawęża po fragmencie opisu bez wielkości liter, zakres dat jest inkluzywny, oba warunki działają łącznie, a niepoprawne parametry pokazują polski alert i listę bez filtra; puste stany są poprawne i cały interfejs jest po polsku
 
 ### Phase 4: Smoke, dokumentacja i weryfikacja
 

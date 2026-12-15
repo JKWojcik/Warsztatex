@@ -158,9 +158,12 @@ if (notFound) {
                   <ul class="divide-y divide-white/10">
                     {vehicles.map((vehicle) => (
                       <li class="flex flex-wrap items-center justify-between gap-3 py-3">
-                        <span class="font-medium text-white">
+                        <a
+                          href={`/vehicles/${vehicle.id}`}
+                          class="font-medium text-white hover:text-purple-300 hover:underline"
+                        >
                           {vehicle.make} {vehicle.model}
-                        </span>
+                        </a>
                         <span class="font-mono text-sm text-blue-100/60">{vehicle.registration_number}</span>
                       </li>
                     ))}

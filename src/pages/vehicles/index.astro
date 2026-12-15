@@ -94,9 +94,12 @@ const vehicleList = vehicles ?? [];
             <li class="rounded-2xl border border-white/10 bg-white/10 p-5 backdrop-blur-xl">
               <div class="flex flex-wrap items-center justify-between gap-3">
                 <div>
-                  <p class="font-semibold text-white">
+                  <a
+                    href={`/vehicles/${vehicle.id}`}
+                    class="font-semibold text-white hover:text-purple-300 hover:underline"
+                  >
                     {vehicle.make} {vehicle.model}
-                  </p>
+                  </a>
                   <p class="mt-1 font-mono text-sm text-blue-100/60">{vehicle.registration_number}</p>
                 </div>
                 <a href={`/clients/${vehicle.client_id}`} class="text-sm text-purple-300 hover:underline">
