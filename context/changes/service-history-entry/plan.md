@@ -465,14 +465,14 @@ Ta faza domyka zmianę: smoke pokrywa UUID auta, zapis usługi i filtr na zbudow
 
 #### Automated
 
-- [x] 4.1 Lint przechodzi: `npm run lint`
-- [x] 4.2 Testy jednostkowe przechodzą: `npm test`
-- [x] 4.3 Typecheck przechodzi: `npx astro sync && npx astro check`
-- [x] 4.4 Build przechodzi: `npm run build`
-- [x] 4.5 Pakiet bazy przechodzi bez diffu typów: `npm run db:reset && npm run db:test && npm run db:types`
-- [x] 4.6 Smoke przechodzi z krokami usług i filtra: `BASE_URL=http://localhost:4321 npm run smoke`
+- [x] 4.1 Lint przechodzi: `npm run lint` — d6fe365
+- [x] 4.2 Testy jednostkowe przechodzą: `npm test` — d6fe365
+- [x] 4.3 Typecheck przechodzi: `npx astro sync && npx astro check` — d6fe365
+- [x] 4.4 Build przechodzi: `npm run build` — d6fe365
+- [x] 4.5 Pakiet bazy przechodzi bez diffu typów: `npm run db:reset && npm run db:test && npm run db:types` — d6fe365
+- [x] 4.6 Smoke przechodzi z krokami usług i filtra: `BASE_URL=http://localhost:4321 npm run smoke` — d6fe365
 
 #### Manual
 
-- [x] 4.7 README i AGENTS.md poprawnie opisują usługi, trasę auta, filtr, tabele, testy oraz ręczną migrację produkcyjną
-- [x] 4.8 Pełny przegląd na preview i w logach potwierdza polski interfejs, brak PII, obecność nagłówków `X-Request-Id`/`Server-Timing` i działający przepływ auto → usługa → filtr
+- [x] 4.7 README i AGENTS.md poprawnie opisują usługi, trasę auta, filtr, tabele, testy oraz ręczną migrację produkcyjną — d6fe365
+- [x] 4.8 Pełny przegląd na preview i w logach potwierdza polski interfejs, brak PII, obecność nagłówków `X-Request-Id`/`Server-Timing` i działający przepływ auto → usługa → filtr — d6fe365
