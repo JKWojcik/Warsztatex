@@ -22,6 +22,10 @@ const VEHICLE_REGISTRATION_MAX_LENGTH = 16;
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+export function isUuid(value: string): boolean {
+  return UUID_PATTERN.test(value);
+}
+
 const RECORD_ERROR_MESSAGES = new Set<string>([
   RECORDS_NOT_CONFIGURED_MESSAGE,
   RECORD_INVALID_FORM_MESSAGE,
@@ -78,7 +82,7 @@ export function parseVehicleForm(form: FormData): ParseFormResult<VehicleFormVal
   const registrationNumber = readTrimmedField(form, "registration_number");
 
   if (
-    !UUID_PATTERN.test(clientId) ||
+    !isUuid(clientId) ||
     !isWithinLimit(make, VEHICLE_MAKE_MAX_LENGTH) ||
     !isWithinLimit(model, VEHICLE_MODEL_MAX_LENGTH) ||
     !isWithinLimit(registrationNumber, VEHICLE_REGISTRATION_MAX_LENGTH)

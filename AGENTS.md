@@ -21,7 +21,7 @@ Warsztatex is an Astro 7 SSR app (React 19 islands, Tailwind 4, Supabase auth) f
 - `npx astro sync && npm run lint && npm test && npx astro check` — CI order; generated types first, then type-aware ESLint, unit tests, then typecheck (`astro check` has no npm script).
 - `npm test` — Vitest unit suite (`src/**/*.test.ts`); no Docker or Supabase needed.
 - `npm run build` / `npm run preview` — SSR build and local production preview.
-- `npm run smoke` — dependency-free auth, client/vehicle and observability-header test; needs a running server (`BASE_URL`, default `http://localhost:4321`) and Supabase with email confirmation off.
+- `npm run smoke` — dependency-free auth, client/vehicle and observability-header test; needs a running server (`BASE_URL`, default `http://localhost:4321`) and Supabase with email confirmation off. Write steps run only with `SMOKE_WRITE_STEPS=1` (local CI); production deploy smoke runs with `SMOKE_ANONYMOUS=1` and creates no account or data.
 - `npm run db:reset` / `npm run db:test` / `npm run db:types` — local Supabase stack (Docker) must be running (`npx supabase start`); reset reapplies migrations and `supabase/seed.sql`, `db:test` runs the pgTAP suite, `db:types` regenerates `src/lib/database.types.ts`.
 - `npm run lint:fix` / `npm run format` — auto-fix; pre-commit runs lint-staged (`eslint --fix`, `prettier --write`).
 

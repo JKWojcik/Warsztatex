@@ -12,6 +12,12 @@ import { createClient } from "@/lib/supabase";
 export const POST: APIRoute = async (context) => {
   const logger = getRequestLogger(context.locals);
 
+  const redirectWithError = (message: string, includeReturn: boolean) => {
+    const returnQuery = includeReturn ? "return=vehicle&" : "";
+
+    return context.redirect(`/clients/new?${returnQuery}error=${encodeURIComponent(message)}`);
+  };
+
   return withOperation(logger, { name: "records.client.create" }, async () => {
     if (!context.locals.user) {
       return context.redirect("/auth/signin");
@@ -22,19 +28,20 @@ export const POST: APIRoute = async (context) => {
       form = await context.request.formData();
     } catch {
       logger.warn("records.invalid_form", { operation: "records.client.create" });
-      return context.redirect(`/clients/new?error=${encodeURIComponent(RECORD_INVALID_FORM_MESSAGE)}`);
+      return redirectWithError(RECORD_INVALID_FORM_MESSAGE, false);
     }
 
+    const returnToVehicle = form.get("return") === "vehicle";
     const parsed = parseClientForm(form);
     if (!parsed.ok) {
       logger.warn("records.invalid_form", { operation: "records.client.create" });
-      return context.redirect(`/clients/new?error=${encodeURIComponent(parsed.error)}`);
+      return redirectWithError(parsed.error, returnToVehicle);
     }
 
     const supabase = createClient(context.request.headers, context.cookies);
     if (!supabase) {
       logger.warn("records.unavailable", { operation: "records.client.create" });
-      return context.redirect(`/clients/new?error=${encodeURIComponent(RECORDS_NOT_CONFIGURED_MESSAGE)}`);
+      return redirectWithError(RECORDS_NOT_CONFIGURED_MESSAGE, returnToVehicle);
     }
 
     const { data, error } = await supabase
@@ -48,10 +55,10 @@ export const POST: APIRoute = async (context) => {
         operation: "records.client.create",
         errorCode: readRecordErrorCode(error) ?? undefined,
       });
-      return context.redirect(`/clients/new?error=${encodeURIComponent(mapRecordError(error, "client"))}`);
+      return redirectWithError(mapRecordError(error, "client"), returnToVehicle);
     }
 
-    if (form.get("return") === "vehicle") {
+    if (returnToVehicle) {
       return context.redirect(`/vehicles/new?client=${data.id}&info=client-created`);
     }
 

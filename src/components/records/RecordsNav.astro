@@ -1,0 +1,44 @@
+---
+const { user } = Astro.locals;
+const path = Astro.url.pathname;
+const links = [
+  { href: "/", label: "Start", active: path === "/" },
+  { href: "/clients", label: "Klienci", active: path === "/clients" || path.startsWith("/clients/") },
+  { href: "/vehicles", label: "Auta", active: path === "/vehicles" || path.startsWith("/vehicles/") },
+];
+---
+
+<nav
+  aria-label="Nawigacja główna"
+  class="mx-auto mb-6 flex w-full max-w-3xl flex-wrap items-center gap-3 rounded-2xl border border-white/10 bg-slate-950/40 px-3 py-3 shadow-lg shadow-black/10 backdrop-blur-xl"
+>
+  <div class="flex flex-wrap items-center gap-1">
+    {links.map((link) => (
+      <a
+        href={link.href}
+        aria-current={link.active ? "page" : undefined}
+        class:list={[
+          "rounded-lg px-3 py-1.5 text-sm transition-colors",
+          link.active ? "bg-white/15 font-medium text-white" : "text-blue-100/70 hover:bg-white/10 hover:text-white",
+        ]}
+      >
+        {link.label}
+      </a>
+    ))}
+  </div>
+  {user && (
+    <div class="ml-auto flex flex-wrap items-center gap-3">
+      <span class="max-w-[14rem] truncate text-xs text-blue-100/60" title={user.email}>
+        {user.email}
+      </span>
+      <form method="POST" action="/api/auth/signout">
+        <button
+          type="submit"
+          class="rounded-lg border border-white/20 bg-white/5 px-3 py-1.5 text-sm text-blue-100/70 transition-colors hover:bg-white/10 hover:text-white"
+        >
+          Wyloguj
+        </button>
+      </form>
+    </div>
+  )}
+</nav>

@@ -1,5 +1,6 @@
 ---
 import Layout from "@/layouts/Layout.astro";
+import RecordsNav from "@/components/records/RecordsNav.astro";
 import { getRequestLogger, withOperation } from "@/lib/observability";
 import { readRecordErrorCode } from "@/lib/records";
 import { createClient } from "@/lib/supabase";
@@ -63,6 +64,7 @@ const vehicleList = vehicles ?? [];
 <Layout title="Auta — Warsztatex">
   <div class="bg-cosmic min-h-screen p-4 text-white sm:p-8">
     <div class="mx-auto w-full max-w-3xl">
+      <RecordsNav />
       <header class="mb-6 flex flex-wrap items-center justify-between gap-4">
         <h1 class="bg-gradient-to-r from-blue-200 to-purple-200 bg-clip-text text-3xl font-bold text-transparent">
           Auta

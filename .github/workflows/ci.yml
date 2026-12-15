@@ -59,6 +59,8 @@ jobs:
           git diff --exit-code -- src/lib/database.types.ts
       - run: npm run build
       - name: Run smoke test against production preview
+        env:
+          SMOKE_WRITE_STEPS: "1"
         run: |
           npm run preview -- --port 4321 &
           for i in $(seq 1 60); do curl -sf -o /dev/null http://localhost:4321/ && break; sleep 1; done
@@ -128,6 +130,7 @@ jobs:
         if: vars.PRODUCTION_URL != ''
         env:
           BASE_URL: ${{ vars.PRODUCTION_URL }}
+          SMOKE_ANONYMOUS: "1"
         run: |
           for attempt in 1 2 3; do
             echo "Production smoke attempt ${attempt}/3"

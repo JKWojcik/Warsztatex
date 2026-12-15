@@ -229,6 +229,25 @@ describe("record API routes", () => {
       expectNoRecordPii([infoSpy, warnSpy, errorSpy]);
     });
 
+    it("keeps return=vehicle on validation errors", async () => {
+      const logger = createLogger({ requestId: REQUEST_ID });
+      const response = await createClientRecord(
+        createContext({
+          form: { full_name: "   ", phone: PHONE, return: "vehicle" },
+          logger,
+          user: authenticatedUser(),
+        }),
+      );
+
+      expect(response.status).toBe(302);
+      expect(response.headers.get("Location")).toBe(
+        `/clients/new?return=vehicle&error=${encodeURIComponent(RECORD_INVALID_FORM_MESSAGE)}`,
+      );
+      expect(findEntry(warnSpy, "records.invalid_form")).toMatchObject({ operation: "records.client.create" });
+      expect(vi.mocked(createClient)).not.toHaveBeenCalled();
+      expectNoRecordPii([infoSpy, warnSpy, errorSpy]);
+    });
+
     it("redirects with the Polish not-configured message when Supabase is missing", async () => {
       vi.mocked(createClient).mockReturnValue(null);
 
@@ -347,16 +366,20 @@ describe("record API routes", () => {
     });
 
     it.each([
-      { client_id: "not-a-uuid", make: MAKE, model: MODEL, registration_number: REGISTRATION },
-      { client_id: CLIENT_ID, make: "   ", model: MODEL, registration_number: REGISTRATION },
-    ])("redirects with the Polish validation error for an invalid form", async (form) => {
+      {
+        form: { client_id: "not-a-uuid", make: MAKE, model: MODEL, registration_number: REGISTRATION },
+        expectedLocation: `/vehicles/new?error=${encodeURIComponent(RECORD_INVALID_FORM_MESSAGE)}`,
+      },
+      {
+        form: { client_id: CLIENT_ID, make: "   ", model: MODEL, registration_number: REGISTRATION },
+        expectedLocation: `/vehicles/new?client=${CLIENT_ID}&error=${encodeURIComponent(RECORD_INVALID_FORM_MESSAGE)}`,
+      },
+    ])("redirects with the Polish validation error for an invalid form", async ({ form, expectedLocation }) => {
       const logger = createLogger({ requestId: REQUEST_ID });
       const response = await createVehicleRecord(createContext({ form, logger, user: authenticatedUser() }));
 
       expect(response.status).toBe(302);
-      expect(response.headers.get("Location")).toBe(
-        `/vehicles/new?error=${encodeURIComponent(RECORD_INVALID_FORM_MESSAGE)}`,
-      );
+      expect(response.headers.get("Location")).toBe(expectedLocation);
       expect(findEntry(warnSpy, "records.invalid_form")).toMatchObject({ operation: "records.vehicle.create" });
       expect(vi.mocked(createClient)).not.toHaveBeenCalled();
       expectNoRecordPii([infoSpy, warnSpy, errorSpy]);
@@ -376,7 +399,7 @@ describe("record API routes", () => {
 
       expect(response.status).toBe(302);
       expect(response.headers.get("Location")).toBe(
-        `/vehicles/new?error=${encodeURIComponent(RECORDS_NOT_CONFIGURED_MESSAGE)}`,
+        `/vehicles/new?client=${CLIENT_ID}&error=${encodeURIComponent(RECORDS_NOT_CONFIGURED_MESSAGE)}`,
       );
       expect(findEntry(warnSpy, "records.unavailable")).toMatchObject({ operation: "records.vehicle.create" });
       expect(findEntry(infoSpy, "operation.completed")).toMatchObject({ operation: "records.vehicle.create" });
@@ -436,12 +459,13 @@ describe("record API routes", () => {
 
       expect(response.status).toBe(302);
       expect(response.headers.get("Location")).toBe(
-        `/vehicles/new?error=${encodeURIComponent(DUPLICATE_REGISTRATION_MESSAGE)}`,
+        `/vehicles/new?client=${CLIENT_ID}&error=${encodeURIComponent(DUPLICATE_REGISTRATION_MESSAGE)}`,
       );
-      const failure = findEntry(errorSpy, "records.vehicle_failed");
+      const failure = findEntry(warnSpy, "records.vehicle_failed");
       expect(failure).toMatchObject({ operation: "records.vehicle.create", errorCode: "23505" });
       expect(failure).not.toHaveProperty("errorMessage");
       expect(failure).not.toHaveProperty("errorDetails");
+      expect(logLines(errorSpy).filter((line) => line.includes("records.vehicle_failed"))).toHaveLength(0);
       expect(findEntry(infoSpy, "operation.completed")).toMatchObject({ operation: "records.vehicle.create" });
       expectNoRecordPii([infoSpy, warnSpy, errorSpy]);
     });
@@ -462,7 +486,7 @@ describe("record API routes", () => {
 
       expect(response.status).toBe(302);
       expect(response.headers.get("Location")).toBe(
-        `/vehicles/new?error=${encodeURIComponent(CLIENT_NOT_FOUND_MESSAGE)}`,
+        `/vehicles/new?client=${CLIENT_ID}&error=${encodeURIComponent(CLIENT_NOT_FOUND_MESSAGE)}`,
       );
       expect(findEntry(errorSpy, "records.vehicle_failed")).toMatchObject({
         operation: "records.vehicle.create",

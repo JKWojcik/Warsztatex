@@ -1,5 +1,6 @@
 ---
 import Layout from "@/layouts/Layout.astro";
+import RecordsNav from "@/components/records/RecordsNav.astro";
 import { normalizeRecordErrorMessage } from "@/lib/records";
 
 const error = normalizeRecordErrorMessage(Astro.url.searchParams.get("error"));
@@ -7,8 +8,9 @@ const returnToVehicle = Astro.url.searchParams.get("return") === "vehicle";
 ---
 
 <Layout title="Dodaj klienta — Warsztatex">
-  <div class="bg-cosmic flex min-h-screen items-center justify-center p-4">
-    <div class="w-full max-w-md rounded-2xl border border-white/10 bg-white/10 p-8 text-white backdrop-blur-xl">
+  <div class="bg-cosmic min-h-screen p-4 text-white sm:p-8">
+    <RecordsNav />
+    <div class="mx-auto mt-6 w-full max-w-md rounded-2xl border border-white/10 bg-white/10 p-8 text-white backdrop-blur-xl">
       <h1 class="mb-6 bg-gradient-to-r from-blue-200 to-purple-200 bg-clip-text text-center text-2xl font-bold text-transparent">
         Dodaj klienta
       </h1>

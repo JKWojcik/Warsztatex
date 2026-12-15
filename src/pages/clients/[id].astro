@@ -1,5 +1,6 @@
 ---
 import Layout from "@/layouts/Layout.astro";
+import RecordsNav from "@/components/records/RecordsNav.astro";
 import { getRequestLogger, withOperation } from "@/lib/observability";
 import { normalizeRecordInfoMessage, readRecordErrorCode } from "@/lib/records";
 import { createClient } from "@/lib/supabase";
@@ -41,29 +42,25 @@ if (isValidId) {
 
   const logger = getRequestLogger(Astro.locals);
 
-  const clientResult = await withOperation(logger, { name: "records.client.view" }, async () => {
-    const { data, error } = await supabase
-      .from("clients")
-      .select("id, full_name, phone")
-      .eq("id", clientId)
-      .maybeSingle();
+  const [clientResult, vehiclesResult] = await Promise.all([
+    withOperation(logger, { name: "records.client.view" }, async () => {
+      const { data, error } = await supabase
+        .from("clients")
+        .select("id, full_name, phone")
+        .eq("id", clientId)
+        .maybeSingle();
 
-    if (error) {
-      logger.error("records.client_view_failed", {
-        operation: "records.client.view",
-        errorCode: readRecordErrorCode(error) ?? undefined,
-      });
-      return { ok: false as const };
-    }
+      if (error) {
+        logger.error("records.client_view_failed", {
+          operation: "records.client.view",
+          errorCode: readRecordErrorCode(error) ?? undefined,
+        });
+        return { ok: false as const };
+      }
 
-    return { ok: true as const, client: data };
-  });
-
-  loadFailed = !clientResult.ok;
-  client = clientResult.ok ? clientResult.client : null;
-
-  if (client) {
-    const vehiclesResult = await withOperation(logger, { name: "records.client.vehicles" }, async () => {
+      return { ok: true as const, client: data };
+    }),
+    withOperation(logger, { name: "records.client.vehicles" }, async () => {
       const { data, error } = await supabase
         .from("vehicles")
         .select("id, make, model, registration_number")
@@ -81,14 +78,12 @@ if (isValidId) {
       }
 
       return { ok: true as const, vehicles: data };
-    });
+    }),
+  ]);
 
-    if (!vehiclesResult.ok) {
-      loadFailed = true;
-    } else {
-      vehicles = vehiclesResult.vehicles;
-    }
-  }
+  loadFailed = !clientResult.ok || !vehiclesResult.ok;
+  client = clientResult.ok ? clientResult.client : null;
+  vehicles = vehiclesResult.ok ? vehiclesResult.vehicles : [];
 }
 
 const notFound = !isValidId || (client === null && !loadFailed);
@@ -111,8 +106,9 @@ if (notFound) {
 ---
 
 <Layout title={pageTitle}>
-  <div class="bg-cosmic flex min-h-screen items-center justify-center p-4">
-    <div class="w-full max-w-2xl rounded-2xl border border-white/10 bg-white/10 p-8 text-white backdrop-blur-xl">
+  <div class="bg-cosmic min-h-screen p-4 text-white sm:p-8">
+    <RecordsNav />
+    <div class="mx-auto mt-6 w-full max-w-2xl rounded-2xl border border-white/10 bg-white/10 p-8 text-white backdrop-blur-xl">
       {notFound ? (
         <div class="text-center">
           <h1 class="mb-3 bg-gradient-to-r from-blue-200 to-purple-200 bg-clip-text text-2xl font-bold text-transparent">

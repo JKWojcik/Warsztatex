@@ -1,5 +1,6 @@
 ---
 import Layout from "@/layouts/Layout.astro";
+import RecordsNav from "@/components/records/RecordsNav.astro";
 import { getRequestLogger, withOperation } from "@/lib/observability";
 import { normalizeRecordErrorMessage, normalizeRecordInfoMessage, readRecordErrorCode } from "@/lib/records";
 import { createClient } from "@/lib/supabase";
@@ -19,7 +20,7 @@ if (!supabase) {
 const logger = getRequestLogger(Astro.locals);
 
 const clients = await withOperation(logger, { name: "records.vehicle_form.clients" }, async () => {
-  const { data, error } = await supabase.from("clients").select("id, full_name").order("full_name");
+  const { data, error } = await supabase.from("clients").select("id, full_name, phone").order("full_name");
 
   if (error) {
     logger.error("records.vehicle_form_failed", {
@@ -42,8 +43,9 @@ const selectedClientId = clientOptions.some((client) => client.id === requestedC
 ---
 
 <Layout title="Dodaj auto — Warsztatex">
-  <div class="bg-cosmic flex min-h-screen items-center justify-center p-4">
-    <div class="w-full max-w-md rounded-2xl border border-white/10 bg-white/10 p-8 text-white backdrop-blur-xl">
+  <div class="bg-cosmic min-h-screen p-4 text-white sm:p-8">
+    <RecordsNav />
+    <div class="mx-auto mt-6 w-full max-w-md rounded-2xl border border-white/10 bg-white/10 p-8 text-white backdrop-blur-xl">
       <h1 class="mb-6 bg-gradient-to-r from-blue-200 to-purple-200 bg-clip-text text-center text-2xl font-bold text-transparent">
         Dodaj auto
       </h1>
@@ -85,7 +87,7 @@ const selectedClientId = clientOptions.some((client) => client.id === requestedC
             >
               {clientOptions.map((client) => (
                 <option value={client.id} selected={client.id === selectedClientId} class="bg-slate-900">
-                  {client.full_name}
+                  {client.full_name} — {client.phone}
                 </option>
               ))}
             </select>

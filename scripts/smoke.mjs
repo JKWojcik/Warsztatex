@@ -2,6 +2,8 @@
 // Zero dependencies on purpose. Run against a live server: BASE_URL=http://localhost:4321 node scripts/smoke.mjs
 
 const BASE_URL = process.env.BASE_URL ?? "http://localhost:4321";
+const allowWrites = process.env.SMOKE_WRITE_STEPS === "1";
+const anonymousMode = process.env.SMOKE_ANONYMOUS === "1";
 const email = `smoke-${Date.now()}@example.com`;
 const password = "Smoke-Test-Passw0rd!";
 const jar = new Map();
@@ -13,6 +15,7 @@ const vehicleMake = "Toyota";
 const vehicleModel = "Corolla";
 const registrationNumber = `WX ${String(stamp).slice(-4)}A`;
 const duplicateRegistrationNumber = registrationNumber.toLowerCase().replace(" ", "-");
+const duplicateRegistrationMessage = "Auto z tym numerem rejestracyjnym już istnieje na koncie.";
 let createdClientId = "";
 
 function cookieHeader() {
@@ -68,7 +71,7 @@ const OBSERVABILITY_HEADERS = {
   "server-timing": (value) => SERVER_TIMING_PATTERN.test(value),
 };
 
-const steps = [
+const anonymousSteps = [
   [
     "home renders with observability headers",
     () => request("/"),
@@ -83,116 +86,53 @@ const steps = [
     { status: 302, location: "/auth/signin", headers: OBSERVABILITY_HEADERS },
   ],
   [
-    "signup creates account",
-    () => request("/api/auth/signup", { method: "POST", form: { email, password } }),
-    { status: 302, location: "/dashboard" },
-  ],
-  [
-    "signed-in home renders with observability headers",
-    () => request("/"),
-    { status: 200, headers: OBSERVABILITY_HEADERS },
-  ],
-  [
-    "signed-in auth signin redirects to dashboard",
-    () => request("/auth/signin"),
-    { status: 302, location: "/dashboard", headers: OBSERVABILITY_HEADERS },
-  ],
-  [
-    "signed-in auth signup redirects to dashboard",
-    () => request("/auth/signup"),
-    { status: 302, location: "/dashboard", headers: OBSERVABILITY_HEADERS },
-  ],
-  [
-    "signin rejects wrong password",
-    () => request("/api/auth/signin", { method: "POST", form: { email, password: "wrong" } }),
-    { status: 302, location: "/auth/signin?error=" },
-  ],
-  [
-    "signin accepts correct password",
-    () => request("/api/auth/signin", { method: "POST", form: { email, password } }),
-    { status: 302, location: "/dashboard" },
-  ],
-  ["dashboard renders for signed-in user", () => request("/dashboard"), { status: 200 }],
-  [
-    "clients list renders with observability headers",
+    "clients page redirects anonymous user",
     () => request("/clients"),
-    { status: 200, headers: OBSERVABILITY_HEADERS },
+    { status: 302, location: "/auth/signin", headers: OBSERVABILITY_HEADERS },
   ],
   [
-    "vehicles list renders with observability headers",
+    "vehicles page redirects anonymous user",
     () => request("/vehicles"),
-    { status: 200, headers: OBSERVABILITY_HEADERS },
+    { status: 302, location: "/auth/signin", headers: OBSERVABILITY_HEADERS },
   ],
   [
-    "client form renders with observability headers",
+    "client form redirects anonymous user",
     () => request("/clients/new"),
-    { status: 200, headers: OBSERVABILITY_HEADERS },
+    { status: 302, location: "/auth/signin", headers: OBSERVABILITY_HEADERS },
   ],
   [
-    "vehicle form renders with observability headers",
+    "vehicle form redirects anonymous user",
     () => request("/vehicles/new"),
-    { status: 200, headers: OBSERVABILITY_HEADERS },
+    { status: 302, location: "/auth/signin", headers: OBSERVABILITY_HEADERS },
   ],
-  [
-    "client creation redirects to the new client page",
-    async () => {
-      const result = await request("/api/clients", {
-        method: "POST",
-        form: { full_name: clientName, phone: clientPhone },
-      });
-      const clientPath = result.location.split("?")[0];
-      const candidateId = clientPath.startsWith("/clients/") ? clientPath.slice("/clients/".length) : "";
-      createdClientId = UUID_PATTERN.test(candidateId) ? candidateId : "";
-      return result;
-    },
-    {
-      status: 302,
-      get location() {
-        return `/clients/${createdClientId}?info=created`;
-      },
-    },
-  ],
-  [
-    "client page renders the saved client",
-    () => request(`/clients/${createdClientId}`),
-    { status: 200, headers: OBSERVABILITY_HEADERS, bodyIncludes: clientName },
-  ],
-  [
-    "vehicle creation redirects to the client page",
-    () => postVehicle(registrationNumber),
-    {
-      status: 302,
-      get location() {
-        return `/clients/${createdClientId}?info=vehicle-created`;
-      },
-    },
-  ],
-  [
-    "client page shows the saved vehicle",
-    () => request(`/clients/${createdClientId}`),
-    { status: 200, headers: OBSERVABILITY_HEADERS, bodyIncludes: registrationNumber },
-  ],
-  [
-    "vehicles list shows the saved vehicle",
-    () => request("/vehicles"),
-    { status: 200, headers: OBSERVABILITY_HEADERS, bodyIncludes: registrationNumber },
-  ],
-  [
-    "vehicles list shows the owner name",
-    () => request("/vehicles"),
-    { status: 200, headers: OBSERVABILITY_HEADERS, bodyIncludes: clientName },
-  ],
-  [
-    "duplicate registration number is rejected",
-    () => postVehicle(duplicateRegistrationNumber),
-    { status: 302, location: "/vehicles/new?error=" },
-  ],
-  ["signout clears session", () => request("/api/auth/signout", { method: "POST" }), { status: 302, location: "/" }],
-  ["dashboard redirects after signout", () => request("/dashboard"), { status: 302, location: "/auth/signin" }],
   [
     "client API redirects anonymous users to signin",
-    () => request("/api/clients", { method: "POST", form: { full_name: clientName, phone: clientPhone } }),
+    () => request("/api/clients", { method: "POST", form: { full_name: "Anonymous", phone: "1" } }),
     { status: 302, location: "/auth/signin" },
+  ],
+  [
+    "vehicle API redirects anonymous users to signin",
+    () =>
+      request("/api/vehicles", {
+        method: "POST",
+        form: {
+          client_id: "00000000-0000-4000-8000-000000000000",
+          make: "Make",
+          model: "Model",
+          registration_number: "ANON",
+        },
+      }),
+    { status: 302, location: "/auth/signin" },
+  ],
+  [
+    "signin page renders with observability headers",
+    () => request("/auth/signin"),
+    { status: 200, headers: OBSERVABILITY_HEADERS },
+  ],
+  [
+    "signup page renders with observability headers",
+    () => request("/auth/signup"),
+    { status: 200, headers: OBSERVABILITY_HEADERS },
   ],
   [
     "confirm-email route is gone",
@@ -206,20 +146,177 @@ const steps = [
   ],
 ];
 
+const steps = anonymousMode
+  ? anonymousSteps
+  : [
+      [
+        "home renders with observability headers",
+        () => request("/"),
+        {
+          status: 200,
+          headers: OBSERVABILITY_HEADERS,
+        },
+      ],
+      [
+        "dashboard redirects anonymous user",
+        () => request("/dashboard"),
+        { status: 302, location: "/auth/signin", headers: OBSERVABILITY_HEADERS },
+      ],
+      [
+        "signup creates account",
+        () => request("/api/auth/signup", { method: "POST", form: { email, password } }),
+        { status: 302, location: "/dashboard" },
+      ],
+      [
+        "signed-in home renders with observability headers",
+        () => request("/"),
+        { status: 200, headers: OBSERVABILITY_HEADERS },
+      ],
+      [
+        "signed-in auth signin redirects to dashboard",
+        () => request("/auth/signin"),
+        { status: 302, location: "/dashboard", headers: OBSERVABILITY_HEADERS },
+      ],
+      [
+        "signed-in auth signup redirects to dashboard",
+        () => request("/auth/signup"),
+        { status: 302, location: "/dashboard", headers: OBSERVABILITY_HEADERS },
+      ],
+      [
+        "signin rejects wrong password",
+        () => request("/api/auth/signin", { method: "POST", form: { email, password: "wrong" } }),
+        { status: 302, location: "/auth/signin?error=" },
+      ],
+      [
+        "signin accepts correct password",
+        () => request("/api/auth/signin", { method: "POST", form: { email, password } }),
+        { status: 302, location: "/dashboard" },
+      ],
+      ["dashboard renders for signed-in user", () => request("/dashboard"), { status: 200 }],
+      [
+        "clients list renders with observability headers",
+        () => request("/clients"),
+        { status: 200, headers: OBSERVABILITY_HEADERS },
+      ],
+      [
+        "vehicles list renders with observability headers",
+        () => request("/vehicles"),
+        { status: 200, headers: OBSERVABILITY_HEADERS },
+      ],
+      [
+        "client form renders with observability headers",
+        () => request("/clients/new"),
+        { status: 200, headers: OBSERVABILITY_HEADERS },
+      ],
+      [
+        "vehicle form renders with observability headers",
+        () => request("/vehicles/new"),
+        { status: 200, headers: OBSERVABILITY_HEADERS },
+      ],
+      ...(allowWrites
+        ? [
+            [
+              "client creation redirects to the new client page",
+              async () => {
+                const result = await request("/api/clients", {
+                  method: "POST",
+                  form: { full_name: clientName, phone: clientPhone },
+                });
+                const clientPath = result.location.split("?")[0];
+                const candidateId = clientPath.startsWith("/clients/") ? clientPath.slice("/clients/".length) : "";
+                createdClientId = UUID_PATTERN.test(candidateId) ? candidateId : "";
+                return result;
+              },
+              {
+                status: 302,
+                get location() {
+                  return `/clients/${createdClientId}?info=created`;
+                },
+              },
+            ],
+            [
+              "client page renders the saved client",
+              () => request(`/clients/${createdClientId}`),
+              { status: 200, headers: OBSERVABILITY_HEADERS, bodyIncludes: clientName },
+            ],
+            [
+              "vehicle creation redirects to the client page",
+              () => postVehicle(registrationNumber),
+              {
+                status: 302,
+                get location() {
+                  return `/clients/${createdClientId}?info=vehicle-created`;
+                },
+              },
+            ],
+            [
+              "client page shows the saved vehicle",
+              () => request(`/clients/${createdClientId}`),
+              { status: 200, headers: OBSERVABILITY_HEADERS, bodyIncludes: registrationNumber },
+            ],
+            [
+              "vehicles list shows the saved vehicle",
+              () => request("/vehicles"),
+              { status: 200, headers: OBSERVABILITY_HEADERS, bodyIncludes: registrationNumber },
+            ],
+            [
+              "vehicles list shows the owner name",
+              () => request("/vehicles"),
+              { status: 200, headers: OBSERVABILITY_HEADERS, bodyIncludes: clientName },
+            ],
+            [
+              "duplicate registration number is rejected",
+              () => postVehicle(duplicateRegistrationNumber),
+              {
+                status: 302,
+                location: "/vehicles/new?",
+                locationIncludes: encodeURIComponent(duplicateRegistrationMessage),
+              },
+            ],
+          ]
+        : []),
+      [
+        "signout clears session",
+        () => request("/api/auth/signout", { method: "POST" }),
+        { status: 302, location: "/" },
+      ],
+      ["dashboard redirects after signout", () => request("/dashboard"), { status: 302, location: "/auth/signin" }],
+      [
+        "client API redirects anonymous users to signin",
+        () => request("/api/clients", { method: "POST", form: { full_name: clientName, phone: clientPhone } }),
+        { status: 302, location: "/auth/signin" },
+      ],
+      [
+        "confirm-email route is gone",
+        () => request("/auth/confirm-email"),
+        { status: 404, headers: OBSERVABILITY_HEADERS },
+      ],
+      [
+        "unknown route shows Polish 404",
+        () => request("/nie-ma-takiej-strony"),
+        { status: 404, headers: OBSERVABILITY_HEADERS, bodyIncludes: "Nie znaleziono strony" },
+      ],
+    ];
+
 let failed = 0;
 for (const [name, run, expected] of steps) {
   const actual = await run();
   const statusOk = actual.status === expected.status;
   const locationOk = expected.location === undefined || actual.location.startsWith(expected.location);
+  const locationIncludesOk =
+    expected.locationIncludes === undefined || actual.location.includes(expected.locationIncludes);
   const headersOk = Object.entries(expected.headers ?? {}).every(([header, check]) =>
     check(actual.headers[header] ?? ""),
   );
   const bodyOk = expected.bodyIncludes === undefined || actual.body.includes(expected.bodyIncludes);
-  const ok = statusOk && locationOk && headersOk && bodyOk;
+  const ok = statusOk && locationOk && locationIncludesOk && headersOk && bodyOk;
   console.log(`${ok ? "PASS" : "FAIL"}  ${name}  -> ${actual.status} ${actual.location}`);
   if (!ok) {
     failed++;
     console.log(`      expected ${expected.status} ${expected.location ?? ""}`);
+    if (expected.locationIncludes !== undefined) {
+      console.log(`      location should include: ${expected.locationIncludes}`);
+    }
     if (expected.bodyIncludes !== undefined) {
       console.log(`      body should contain: ${expected.bodyIncludes}`);
     }

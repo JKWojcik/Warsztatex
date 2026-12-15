@@ -3,7 +3,7 @@ project: Warsztatex
 version: 1
 status: draft
 created: 2026-12-12
-updated: 2026-12-14
+updated: 2026-12-15
 prd_version: 3
 main_goal: quality
 top_blocker: time
@@ -44,7 +44,7 @@ Historia wykonanych usług nie jest zapisana w jednym miejscu — żyje w pamię
 | F-01  | owner-scoped-data-baseline      | (foundation) Mechanizm zmian struktury danych i wzorzec izolacji per konto są gotowe, więc każdy kolejny zbiór danych jest domyślnie ograniczony do właściciela. | —             | Access Control (izolacja danych per konto)                            | done     |
 | F-02  | observability-baseline          | (foundation) Operacje serwerowe emitują ustrukturyzowane błędy i czasy wykonania, a wyszukiwanie AI ma mierzalny czas odpowiedzi i widoczne porażki. | —             | NFR (odpowiedź ≤ 10 s); warunek ochronny: brak cichych błędów         | done     |
 | S-01  | owner-account-access            | właściciel trafia na ekran startowy aplikacji, zakłada konto lub loguje się; zalogowany trafia od razu do panelu | —             | FR-001, FR-002; NFR (interfejs po polsku); Access Control (stan zalogowania) | done |
-| S-02  | client-and-vehicle-records      | właściciel dodaje klienta i przypisane do niego auto oraz widzi ich listę                                     | S-01, F-01    | FR-003, FR-004, FR-006                                                | proposed |
+| S-02  | client-and-vehicle-records      | właściciel dodaje klienta i przypisane do niego auto oraz widzi ich listę                                     | S-01, F-01    | FR-003, FR-004, FR-006                                                | in-progress |
 | S-03  | service-history-entry           | właściciel zapisuje wykonaną usługę z datą dla wybranego auta i widzi listę usług tego auta                    | S-02          | FR-005, FR-006                                                        | proposed |
 | S-04  | grounded-service-history-search | właściciel zadaje pytanie o historię tekstem lub głosem i dostaje odpowiedź wskazującą właściwe zapisane usługi | S-03, F-02    | FR-009, FR-010, FR-011, US-01; NFR (odpowiedzi AI w języku pytania); Success Criteria (Secondary: źródła odpowiedzi) | proposed |
 | S-05  | record-correction               | właściciel poprawia zapisane dane klientów, aut i usług                                                       | S-02, S-03    | FR-007                                                                | proposed |
@@ -115,7 +115,7 @@ Foundations below assume these are present and do NOT re-scaffold them.
 - **Blockers:** —
 - **Unknowns:** —
 - **Risk:** Pierwsze trwałe encje ustalają wzorzec danych i izolacji, którego później użyją usługi.
-- **Status:** proposed
+- **Status:** in-progress
 
 ### S-03: Zapis usługi i lista usług auta
 
