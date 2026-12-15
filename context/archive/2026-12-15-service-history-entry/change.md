@@ -1,10 +1,10 @@
 ---
 change_id: service-history-entry
 title: Zapis usługi i lista usług auta (S-03 z roadmapy)
-status: impl_reviewed
+status: archived
 created: 2026-12-15
 updated: 2026-12-15
-archived_at: null
+archived_at: 2026-12-15T19:49:52Z
 ---
 
 ## Notes

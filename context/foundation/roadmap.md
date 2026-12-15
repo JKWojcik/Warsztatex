@@ -45,7 +45,7 @@ Historia wykonanych usług nie jest zapisana w jednym miejscu — żyje w pamię
 | F-02  | observability-baseline          | (foundation) Operacje serwerowe emitują ustrukturyzowane błędy i czasy wykonania, a wyszukiwanie AI ma mierzalny czas odpowiedzi i widoczne porażki. | —             | NFR (odpowiedź ≤ 10 s); warunek ochronny: brak cichych błędów         | done     |
 | S-01  | owner-account-access            | właściciel trafia na ekran startowy aplikacji, zakłada konto lub loguje się; zalogowany trafia od razu do panelu | —             | FR-001, FR-002; NFR (interfejs po polsku); Access Control (stan zalogowania) | done |
 | S-02  | client-and-vehicle-records      | właściciel dodaje klienta i przypisane do niego auto oraz widzi ich listę                                     | S-01, F-01    | FR-003, FR-004, FR-006                                                | done     |
-| S-03  | service-history-entry           | właściciel zapisuje wykonaną usługę z datą dla wybranego auta i widzi listę usług tego auta                    | S-02          | FR-005, FR-006                                                        | in-progress |
+| S-03  | service-history-entry           | właściciel zapisuje wykonaną usługę z datą dla wybranego auta i widzi listę usług tego auta                    | S-02          | FR-005, FR-006                                                        | done |
 | S-04  | grounded-service-history-search | właściciel zadaje pytanie o historię tekstem lub głosem i dostaje odpowiedź wskazującą właściwe zapisane usługi | S-03, F-02    | FR-009, FR-010, FR-011, US-01; NFR (odpowiedzi AI w języku pytania); Success Criteria (Secondary: źródła odpowiedzi) | proposed |
 | S-05  | record-correction               | właściciel poprawia zapisane dane klientów, aut i usług                                                       | S-02, S-03    | FR-007                                                                | proposed |
 | S-06  | record-removal                  | właściciel usuwa zapisane dane klientów, aut i usług, z jawnym potwierdzeniem                                | S-02, S-03    | FR-008                                                                | proposed |
@@ -127,7 +127,7 @@ Foundations below assume these are present and do NOT re-scaffold them.
 - **Blockers:** —
 - **Unknowns:** —
 - **Risk:** Usługi są korpusem, na którym pracuje AI; data i powiązanie z autem muszą być poprawne, zanim dojdzie wyszukiwanie.
-- **Status:** in-progress
+- **Status:** done
 
 ### S-04: Pytanie tekstem lub głosem i odpowiedź z zapisanej historii
 
@@ -214,3 +214,4 @@ _Pusty — to pierwszy kamień milowy; wpisy pojawiają się przy zamykaniu kole
 - **F-02: (foundation) Operacje serwerowe emitują ustrukturyzowane błędy i czasy wykonania, a wyszukiwanie AI ma mierzalny czas odpowiedzi i widoczne porażki.** — Archived 2026-12-14 → `context/archive/2026-12-14-observability-baseline/`. Lesson: —.
 - **S-01: Właściciel trafia na ekran startowy aplikacji, zakłada konto lub loguje się; zalogowany trafia od razu do panelu.** — Archived 2026-12-14 → `context/archive/2026-12-14-owner-account-access/`. Lesson: —.
 - **S-02: Właściciel dodaje klienta i przypisane do niego auto oraz widzi ich listę.** — Archived 2026-12-15 → `context/archive/2026-12-15-client-and-vehicle-records/`. Lesson: —.
+- **S-03: Właściciel zapisuje wykonaną usługę z datą dla wybranego auta i widzi listę usług tego auta.** — Archived 2026-12-15 → `context/archive/2026-12-15-service-history-entry/`. Lesson: —.
