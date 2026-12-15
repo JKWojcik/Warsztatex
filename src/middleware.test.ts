@@ -12,8 +12,8 @@ type ConsoleSpy = MockInstance<typeof console.info>;
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
-function createContext(path = "/dashboard", headers?: HeadersInit): APIContext {
-  const request = new Request(`http://localhost${path}`, { headers });
+function createContext(path = "/dashboard", headers?: HeadersInit, method = "GET"): APIContext {
+  const request = new Request(`http://localhost${path}`, { headers, method });
 
   return {
     request,
@@ -76,6 +76,54 @@ describe("middleware", () => {
       path: "/dashboard",
       status: 302,
       outcome: "redirect",
+    });
+  });
+
+  it.each([
+    { method: "GET", path: "/api/clients" },
+    { method: "POST", path: "/api/clients" },
+    { method: "GET", path: "/api/vehicles" },
+    { method: "POST", path: "/api/vehicles" },
+  ])("redirects anonymous $method requests to $path with observability headers", async ({ method, path }) => {
+    vi.mocked(createClient).mockReturnValue(null);
+
+    const context = createContext(path, undefined, method);
+    const next = vi.fn(() => Promise.resolve(new Response("endpoint")));
+    const response = (await onRequest(context, next)) as Response;
+
+    expect(response.status).toBe(302);
+    expect(response.headers.get("Location")).toBe("/auth/signin");
+    expect(response.headers.get("X-Request-Id")).toMatch(UUID_PATTERN);
+    expect(response.headers.get("Server-Timing")).toMatch(/^app;dur=[\d.]+$/);
+    expect(next).not.toHaveBeenCalled();
+    expect(parseLastEntry(infoSpy)).toMatchObject({
+      event: "http.request",
+      method,
+      path,
+      status: 302,
+      outcome: "redirect",
+    });
+  });
+
+  it.each(["/api/clients", "/api/vehicles"])("passes authenticated requests to %s through", async (path) => {
+    vi.mocked(createClient).mockReturnValue(
+      createClientStub(() => Promise.resolve({ data: { user: { id: "user-1" } } })),
+    );
+
+    const context = createContext(path, undefined, "POST");
+    const next = vi.fn(() => Promise.resolve(new Response("ok", { status: 200 })));
+    const response = (await onRequest(context, next)) as Response;
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get("X-Request-Id")).toMatch(UUID_PATTERN);
+    expect(response.headers.get("Server-Timing")).toMatch(/^app;dur=[\d.]+$/);
+    expect(next).toHaveBeenCalledTimes(1);
+    expect(parseLastEntry(infoSpy)).toMatchObject({
+      event: "http.request",
+      method: "POST",
+      path,
+      status: 200,
+      outcome: "ok",
     });
   });
 
