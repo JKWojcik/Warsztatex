@@ -5,7 +5,41 @@ export type Database = {
   
   "public": {
           Tables: {
-            [_ in never]: never
+            "clients": {
+                  Row: {
+                    "created_at": string,"full_name": string,"id": string,"phone": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"full_name": string,"id"?: string,"phone": string,"user_id"?: string
+                  }
+                  Update: {
+                    "created_at"?: string,"full_name"?: string,"id"?: string,"phone"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"vehicles": {
+                  Row: {
+                    "client_id": string,"created_at": string,"id": string,"make": string,"model": string,"registration_number": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "client_id": string,"created_at"?: string,"id"?: string,"make": string,"model": string,"registration_number": string,"user_id"?: string
+                  }
+                  Update: {
+                    "client_id"?: string,"created_at"?: string,"id"?: string,"make"?: string,"model"?: string,"registration_number"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "vehicles_client_owner_fkey"
+      columns: ["client_id","user_id"]
+isOneToOne: false
+      referencedRelation: "clients"
+      referencedColumns: ["id","user_id"]
+    }
+                  ]
+                }
           }
           Views: {
             [_ in never]: never
