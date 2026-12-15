@@ -12,25 +12,27 @@ Aplikacja webowa dla właściciela warsztatu samochodowego. Zapisuje historię u
 - Uwierzytelnianie bez potwierdzania e-maila: rejestracja od razu tworzy sesję i prowadzi do panelu, a aplikacja nie obsługuje ekranu potwierdzenia e-maila.
 - Fundament warstwy danych: migracja bazowa ze schematem `private`, kanoniczny szablon tabeli właścicielskiej w `supabase/migrations/README.md` i typowany klient Supabase (`src/lib/database.types.ts` generowany przez `npm run db:types`).
 - Izolacja danych per konto: RLS z czterema politykami na tabelę oraz testy pgTAP (`supabase/tests/database/`) uruchamiane przez `npm run db:test`.
+- Klienci i auta: dodawanie klienta i przypisanego do niego auta, listy `/clients` i `/vehicles`, strona klienta z jego autami oraz izolacja RLS na obu tabelach. Numer rejestracyjny jest unikalny w obrębie konta niezależnie od wielkości liter, spacji i łączników.
 - Adapter Cloudflare Workers (`@astrojs/cloudflare`) i konfiguracja Wrangler.
 - Fundament observability: logi JSON z `requestId` (`src/lib/observability.ts`), nagłówki `X-Request-Id` i `Server-Timing` ustawiane w middleware, dedykowana strona błędu serwera (`src/pages/500.astro`) oraz włączone Workers Logs w `wrangler.jsonc`.
-- Testy jednostkowe Vitest (`src/**/*.test.ts`, `npm test`) pokrywające observability i trasy API uwierzytelniania.
+- Testy jednostkowe Vitest (`src/**/*.test.ts`, `npm test`) pokrywające observability, trasy API uwierzytelniania oraz walidację i trasy klientów i aut.
 - ESLint, Prettier oraz husky + lint-staged.
-- Smoke test przepływu uwierzytelniania i nagłówków observability (`scripts/smoke.mjs`).
+- Smoke test przepływu uwierzytelniania, zapisu klienta i auta oraz nagłówków observability (`scripts/smoke.mjs`).
 
 ### Planowane (MVP, jeszcze niezaimplementowane)
 
-- Model danych i CRUD klientów, aut oraz usług z datą wykonania — tabele produktowe w `public` powstaną według szablonu z `supabase/migrations/README.md`.
+- Usługi: model danych i CRUD usług z datą wykonania — tabela produktowa w `public` powstanie według szablonu z `supabase/migrations/README.md`.
+- Edycja i usuwanie klientów oraz aut.
 - Wyszukiwanie AI po polsku z odpowiedzią wskazującą zapisane usługi.
 - Speech-to-text dla języka polskiego.
 
 ## Zakres MVP
 
 - Konto właściciela warsztatu: rejestracja i logowanie e-mailem i hasłem. Jedno konto odpowiada jednemu warsztatowi i widzi wyłącznie własne dane.
-- Klienci: dodawanie klientów.
-- Auta: dodawanie aut przypisanych do klienta.
+- Klienci: dodawanie klientów oraz przeglądanie listy klientów i strony klienta z przypisanymi autami.
+- Auta: dodawanie aut przypisanych do klienta oraz przeglądanie listy aut wraz z właścicielami.
 - Usługi: zapis wykonanej usługi wraz z datą dla wybranego auta.
-- Przeglądanie, edycja i usuwanie klientów, aut oraz usług.
+- Edycja i usuwanie klientów, aut oraz usług.
 - Pytania do AI w języku naturalnym o historię usług; odpowiedź wskazuje właściwe zapisane wpisy i nie zmyśla usług, których nie ma w bazie.
 - Speech-to-text po polsku przy zadawaniu pytań; wpisanie pytania tekstem pozostaje fallbackiem.
 
@@ -146,7 +148,7 @@ Aplikacja działa pod `http://localhost:4321`. Jeśli `SUPABASE_URL` lub `SUPABA
 | `npm run lint:fix` | ESLint z automatycznym poprawianiem                                |
 | `npm run format`   | Prettier (`prettier-plugin-astro` i `prettier-plugin-tailwindcss`) |
 | `npm test`         | Testy jednostkowe Vitest (`vitest run`, pliki `src/**/*.test.ts`)  |
-| `npm run smoke`    | Smoke test auth i nagłówków obserwowalności przez HTTP             |
+| `npm run smoke`    | Smoke test HTTP: auth, klientów/aut i nagłówki obserwowalności     |
 | `npm run db:reset` | Reset lokalnej bazy: migracje i `supabase/seed.sql` od zera        |
 | `npm run db:test`  | Testy pgTAP izolacji danych i guardu RLS                           |
 | `npm run db:types` | Regeneracja `src/lib/database.types.ts` z lokalnego schematu       |
@@ -158,17 +160,21 @@ Aplikacja działa pod `http://localhost:4321`. Jeśli `SUPABASE_URL` lub `SUPABA
 ├── .github/workflows/ci.yml # CI: lint, testy JS, astro check, build, testy DB, smoke
 ├── .husky/pre-commit # npx lint-staged
 ├── public/ # favicon, template.png, .assetsignore
-├── scripts/smoke.mjs # smoke test auth i nagłówków obserwowalności
+├── scripts/smoke.mjs # smoke test auth, klientów/aut i nagłówków obserwowalności
 ├── src/
 │ ├── components/
 │ │ ├── auth/ # formularze logowania i rejestracji (React)
 │ │ └── ui/ # komponenty UI (button, LibBadge)
 │ ├── layouts/Layout.astro
-│ ├── lib/ # supabase.ts, observability.ts (+ test), auth-errors.ts (+ test), auth-routes.test.ts, database.types.ts (generowany), config-status.ts, utils.ts
-│ ├── middleware.ts # sesja użytkownika, redirecty auth i nagłówki odpowiedzi
+│ ├── lib/ # supabase.ts, observability.ts (+ test), auth-errors.ts (+ test), auth-routes.test.ts, records.ts (+ test), record-routes.test.ts, database.types.ts (generowany), config-status.ts, utils.ts
+│ ├── middleware.ts # sesja użytkownika, redirecty auth, ochrona tras i nagłówki odpowiedzi
 │ ├── pages/
 │ │ ├── api/auth/ # signin.ts, signup.ts, signout.ts
+│ │ ├── api/clients.ts # POST: zapis klienta
+│ │ ├── api/vehicles.ts # POST: zapis auta
 │ │ ├── auth/ # signin, signup
+│ │ ├── clients/ # lista, formularz i strona klienta
+│ │ ├── vehicles/ # lista i formularz auta
 │ │ ├── 404.astro # polska strona nie znalezionych tras
 │ │ ├── 500.astro # strona błędu serwera z requestId
 │ │ ├── dashboard.astro
@@ -179,7 +185,7 @@ Aplikacja działa pod `http://localhost:4321`. Jeśli `SUPABASE_URL` lub `SUPABA
 │ ├── config.toml # konfiguracja lokalnego Supabase
 │ ├── migrations/ # migracje schematu i README ze szablonem tabeli
 │ ├── seed.sql # dane startowe resetu (obecnie pusty)
-│ └── tests/database/ # testy pgTAP izolacji i guardu RLS
+│ └── tests/database/ # testy pgTAP izolacji, klientów/aut (`clients_vehicles_test.sql`) i guardu RLS
 ├── astro.config.mjs
 ├── vitest.config.ts
 ├── wrangler.jsonc
@@ -199,9 +205,25 @@ Aplikacja działa pod `http://localhost:4321`. Jeśli `SUPABASE_URL` lub `SUPABA
 | `/api/auth/signout` | POST   | Wylogowanie; przekierowuje do `/`                                                                   |
 | `/dashboard`        | GET    | Trasa chroniona                                                                                     |
 
-`src/lib/supabase.ts` tworzy klienta Supabase SSR z sesją opartą na cookies. `src/middleware.ts` działa przy każdym żądaniu: pobiera użytkownika, nadaje `requestId`, tworzy `Logger` i finalizuje odpowiedź nagłówkami `X-Request-Id` oraz `Server-Timing`. Lista chronionych tras to `PROTECTED_ROUTES = ["/dashboard"]`; dopasowanie odbywa się przez `startsWith`, a niezalogowany użytkownik jest przekierowywany do `/auth/signin`. Zalogowany użytkownik odwiedzający `/auth/*` jest przekierowywany do `/dashboard`.
+`src/lib/supabase.ts` tworzy klienta Supabase SSR z sesją opartą na cookies. `src/middleware.ts` działa przy każdym żądaniu: pobiera użytkownika, nadaje `requestId`, tworzy `Logger` i finalizuje odpowiedź nagłówkami `X-Request-Id` oraz `Server-Timing`. Lista chronionych tras to `PROTECTED_ROUTES = ["/dashboard", "/api/clients", "/api/vehicles", "/clients", "/vehicles"]`; dopasowanie odbywa się przez `startsWith`, a niezalogowany użytkownik jest przekierowywany do `/auth/signin`. Zalogowany użytkownik odwiedzający `/auth/*` jest przekierowywany do `/dashboard`.
 
-Projekt nie ma jeszcze tabel produktowych — `public` pozostaje pusty, a aplikacja korzysta wyłącznie z wbudowanej tabeli `auth.users`. Istnieje migracja bazowa tworząca schemat `private`; nowe tabele powstaną według szablonu z `supabase/migrations/README.md`.
+## Klienci i auta
+
+| Ścieżka         | Metoda | Opis                                                                                           |
+| --------------- | ------ | ---------------------------------------------------------------------------------------------- |
+| `/clients`      | GET    | Lista klientów z liczbą aut                                                                    |
+| `/clients/new`  | GET    | Formularz klienta; `?return=vehicle` wraca po zapisie do formularza auta                       |
+| `/clients/[id]` | GET    | Strona klienta z jego autami; nieznany lub cudzy identyfikator daje 404                        |
+| `/vehicles`     | GET    | Lista aut z właścicielami                                                                      |
+| `/vehicles/new` | GET    | Formularz auta; `?client=<id>` preselekcjonuje klienta                                         |
+| `/api/clients`  | POST   | Zapis klienta → `/clients/<id>?info=created`                                                   |
+| `/api/vehicles` | POST   | Zapis auta → `/clients/<id>?info=vehicle-created`; duplikat numeru → `/vehicles/new?error=...` |
+
+Wszystkie trasy klientów i aut są chronione przez middleware: prefiksy `/clients`, `/vehicles`, `/api/clients` i `/api/vehicles` znajdują się w `PROTECTED_ROUTES`, więc niezalogowany użytkownik trafia na `/auth/signin`. Formularze wysyłają `POST` z `formData()`, a błędy wracają do formularza przez `?error=` z allowlistą komunikatów z `src/lib/records.ts`. `user_id` nigdy nie pochodzi z formularza — ustawia je `auth.uid()`.
+
+### Baza danych
+
+Tabele produktowe `public.clients` (imię i nazwisko, telefon) i `public.vehicles` (marka, model, numer rejestracyjny) mają `user_id` z `default auth.uid()` i FK do `auth.users` z kaskadą, indeks na `user_id`, włączony RLS i cztery polityki per konto. `vehicles` wskazuje klienta composite FK `(client_id, user_id) → clients(id, user_id)` z kaskadą, a unikalny indeks na `user_id` i znormalizowanym numerze (`upper(regexp_replace(registration_number, '[[:space:]-]', '', 'g'))`) pilnuje unikalności numeru w obrębie konta niezależnie od wielkości liter, spacji i łączników. Migracja `20261215110307_clients_and_vehicles.sql` jest addytywna; nowe tabele powstają według szablonu z `supabase/migrations/README.md`, a produkcję aktualizuje się ręcznie (patrz [Migracje produkcyjne](#migracje-produkcyjne)).
 
 ## Testy i weryfikacja
 
@@ -215,7 +237,7 @@ Testy jednostkowe JS/TS uruchamiane są przez `npm test` (Vitest); warstwę dany
 npm test
 ```
 
-`src/lib/observability.test.ts` pokrywa logger, sanityzację pól wrażliwych, `serializeError`, `finalizeResponse` i `withOperation`; `src/lib/auth-errors.test.ts` sprawdza mapowanie błędów Supabase na polskie komunikaty, fallback po komunikacie i stałą braku konfiguracji; `src/lib/auth-routes.test.ts` sprawdza trasy signin, signup i signout z zamockowanym klientem Supabase, w tym brak danych wrażliwych w logach. Testy nie wymagają Dockera ani działającego Supabase.
+`src/lib/observability.test.ts` pokrywa logger, sanityzację pól wrażliwych, `serializeError`, `finalizeResponse` i `withOperation`; `src/lib/auth-errors.test.ts` sprawdza mapowanie błędów Supabase na polskie komunikaty, fallback po komunikacie i stałą braku konfiguracji; `src/lib/auth-routes.test.ts` sprawdza trasy signin, signup i signout z zamockowanym klientem Supabase, w tym brak danych wrażliwych w logach; `src/lib/records.test.ts` sprawdza parsery formularzy klienta i auta, limity pól, walidację UUID, mapowanie kodów błędów i allowlisty komunikatów; `src/lib/record-routes.test.ts` pokrywa `POST /api/clients` i `POST /api/vehicles` z zamockowanym Supabase — redirecty, błędy walidacji, duplikat numeru, brak klienta i brak PII w logach; `src/middleware.test.ts` pilnuje przekierowań middleware dla tras chronionych i `/auth/*` oraz nagłówków observability. Testy nie wymagają Dockera ani działającego Supabase.
 
 ### Testy bazy danych (pgTAP)
 
@@ -227,20 +249,20 @@ npm run db:test    # uruchamia testy pgTAP z supabase/tests/database
 npm run db:types   # regeneruje src/lib/database.types.ts z lokalnego schematu
 ```
 
-Kolejność jest istotna: testy i typy muszą powstać na bazie odtworzonej wyłącznie z migracji, a nie na ręcznych zmianach w lokalnej bazie. `db:reset` czyści i odtwarza lokalną bazę; pliki `supabase/tests/database/owner_isolation_test.sql` i `rls_guard_test.sql` tworzą fixture w transakcji i rollbackują je, więc nie zostawiają danych. Test izolacji dowodzi, że konto A nie widzi ani nie modyfikuje danych konta B, a guard pilnuje, że każda tabela w `public` ma włączony RLS i politykę. CLI wypisuje wynik `pg_prove`; sukces kończy się `Result: PASS`.
+Kolejność jest istotna: testy i typy muszą powstać na bazie odtworzonej wyłącznie z migracji, a nie na ręcznych zmianach w lokalnej bazie. `db:reset` czyści i odtwarza lokalną bazę; pliki `supabase/tests/database/owner_isolation_test.sql`, `clients_vehicles_test.sql` i `rls_guard_test.sql` tworzą fixture w transakcji i rollbackują je, więc nie zostawiają danych. Test izolacji dowodzi, że konto A nie widzi ani nie modyfikuje danych konta B; `clients_vehicles_test.sql` pokrywa izolację klientów i aut, blokadę cudzego klienta (`23503`), jawne cudze `user_id` (`42501`), duplikat numeru rejestracyjnego między formatami (`23505`), kaskady i brak dostępu dla anon; guard pilnuje, że każda tabela w `public` ma włączony RLS i politykę. CLI wypisuje wynik `pg_prove`; sukces kończy się `Result: PASS`.
 
 Pliku `src/lib/database.types.ts` nie edytuj ręcznie — jest generowany przez `npm run db:types` i wykluczony z ESLint oraz Prettier. Zasady migracji i szablon nowej tabeli opisuje `supabase/migrations/README.md`.
 
-### Smoke test uwierzytelniania i nagłówków
+### Smoke test uwierzytelniania, klientów i aut
 
-`npm run smoke` uruchamia `scripts/smoke.mjs` — skrypt Node bez zależności, który wykonuje żądania HTTP do działającego serwera. Domyślnie używa `BASE_URL=http://localhost:4321`. Kroki: strona główna z asercjami nagłówków observability (`X-Request-Id` jest UUID, `Server-Timing` zaczyna się od `app;dur=` i zawiera liczbę), przekierowanie `/dashboard`, rejestracja → `/dashboard`, zalogowany start z nagłówkami, przekierowanie zalogowanego z `/auth/signin` i `/auth/signup` do `/dashboard`, odrzucenie błędnego hasła, logowanie → `/dashboard`, `/dashboard` dla zalogowanego użytkownika, wylogowanie, ponowne przekierowanie `/dashboard`, 404 dla usuniętego ekranu potwierdzenia e-maila i polska strona 404 dla nieistniejącej trasy. Skrypt kończy się kodem 1, jeśli którykolwiek krok się nie powiedzie.
+`npm run smoke` uruchamia `scripts/smoke.mjs` — skrypt Node bez zależności, który wykonuje żądania HTTP do działającego serwera. Domyślnie używa `BASE_URL=http://localhost:4321`. Kroki: strona główna z asercjami nagłówków observability (`X-Request-Id` jest UUID, `Server-Timing` zaczyna się od `app;dur=` i zawiera liczbę), przekierowanie `/dashboard`, rejestracja → `/dashboard`, zalogowany start z nagłówkami, przekierowanie zalogowanego z `/auth/signin` i `/auth/signup` do `/dashboard`, odrzucenie błędnego hasła, logowanie → `/dashboard`, panel oraz listy i formularze klientów i aut (200 z nagłówkami), zapis klienta → `/clients/<id>`, strona klienta z nazwą, zapis auta → `/clients/<id>?info=vehicle-created`, numer auta na stronie klienta i liście aut z nazwą właściciela, odrzucenie duplikatu numeru w innym formacie → `/vehicles/new?error=`, wylogowanie, ponowne przekierowanie `/dashboard`, ochrona `POST /api/clients` po wylogowaniu → `/auth/signin`, 404 dla usuniętego ekranu potwierdzenia e-maila i polska strona 404 dla nieistniejącej trasy. Skrypt kończy się kodem 1, jeśli którykolwiek krok się nie powiedzie.
 
 ```bash
 npm run dev
 BASE_URL=http://localhost:4321 npm run smoke
 ```
 
-Smoke test wymaga osiągalnego Supabase z wyłączonym potwierdzaniem e-maila. Sprawdza przepływ uwierzytelniania, podstawowe trasy i nagłówki observability — nie zastępuje testów produktu (klienci, auta, usługi, AI, speech-to-text).
+Smoke test wymaga osiągalnego Supabase z wyłączonym potwierdzaniem e-maila. Sprawdza przepływ uwierzytelniania, zapis klienta i auta, podstawowe trasy i nagłówki observability — nie zastępuje testów usług, AI ani speech-to-text.
 
 Dodatkowa weryfikacja: `npm run lint`, `npm run build` oraz `npx astro check`. Pre-commit hook (`husky` + `lint-staged`) uruchamia `eslint --fix` dla `*.{ts,tsx,astro}` i `prettier --write` dla `*.{json,css,md}`.
 

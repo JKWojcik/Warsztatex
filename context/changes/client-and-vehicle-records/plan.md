@@ -464,29 +464,29 @@ Ta faza domyka zmianę: smoke pokrywa zapis klienta i auta na zbudowanej aplikac
 
 #### Automated
 
-- [x] 3.1 Testy jednostkowe przechodzą, w tym nowe przypadki middleware: `npm test`
-- [x] 3.2 Lint przechodzi: `npm run lint`
-- [x] 3.3 Typecheck przechodzi: `npx astro sync && npx astro check`
-- [x] 3.4 Build przechodzi: `npm run build`
+- [x] 3.1 Testy jednostkowe przechodzą, w tym nowe przypadki middleware: `npm test` — 2df8eb3
+- [x] 3.2 Lint przechodzi: `npm run lint` — 2df8eb3
+- [x] 3.3 Typecheck przechodzi: `npx astro sync && npx astro check` — 2df8eb3
+- [x] 3.4 Build przechodzi: `npm run build` — 2df8eb3
 
 #### Manual
 
-- [x] 3.5 Ścieżka klienta działa: dodanie klienta prowadzi na jego stronę, lista klientów pokazuje wpis z liczbą aut, a panel linkuje do obu list
-- [x] 3.6 Ścieżka auta działa: dodanie auta z preselekcją klienta, duplikat numeru pokazuje polski komunikat, lista aut pokazuje właściciela, a przejścia klient ↔ auto działają w obie strony
-- [x] 3.7 Puste stany i polski interfejs są poprawne: brak klientów pokazuje pusty stan z powrotem do formularza auta, nieznany identyfikator klienta daje 404, a etykiety i tytuły są po polsku
+- [x] 3.5 Ścieżka klienta działa: dodanie klienta prowadzi na jego stronę, lista klientów pokazuje wpis z liczbą aut, a panel linkuje do obu list — 2df8eb3
+- [x] 3.6 Ścieżka auta działa: dodanie auta z preselekcją klienta, duplikat numeru pokazuje polski komunikat, lista aut pokazuje właściciela, a przejścia klient ↔ auto działają w obie strony — 2df8eb3
+- [x] 3.7 Puste stany i polski interfejs są poprawne: brak klientów pokazuje pusty stan z powrotem do formularza auta, nieznany identyfikator klienta daje 404, a etykiety i tytuły są po polsku — 2df8eb3
 
 ### Phase 4: Smoke, dokumentacja i weryfikacja
 
 #### Automated
 
-- [ ] 4.1 Lint przechodzi: `npm run lint`
-- [ ] 4.2 Testy jednostkowe przechodzą: `npm test`
-- [ ] 4.3 Typecheck przechodzi: `npx astro sync && npx astro check`
-- [ ] 4.4 Build przechodzi: `npm run build`
-- [ ] 4.5 Pakiet bazy przechodzi bez diffu typów: `npm run db:reset && npm run db:test && npm run db:types`
-- [ ] 4.6 Smoke przechodzi z krokami CRUD: `BASE_URL=http://localhost:4321 npm run smoke`
+- [x] 4.1 Lint przechodzi: `npm run lint`
+- [x] 4.2 Testy jednostkowe przechodzą: `npm test`
+- [x] 4.3 Typecheck przechodzi: `npx astro sync && npx astro check`
+- [x] 4.4 Build przechodzi: `npm run build`
+- [x] 4.5 Pakiet bazy przechodzi bez diffu typów: `npm run db:reset && npm run db:test && npm run db:types`
+- [x] 4.6 Smoke przechodzi z krokami CRUD: `BASE_URL=http://localhost:4321 npm run smoke`
 
 #### Manual
 
-- [ ] 4.7 README i AGENTS.md poprawnie opisują klientów i auta, trasy, tabele, testy oraz ręczną migrację produkcyjną
-- [ ] 4.8 Pełny przegląd na preview i w logach potwierdza polski interfejs, brak PII, obecność nagłówków `X-Request-Id`/`Server-Timing` i działający przepływ klient → auto → listy
+- [x] 4.7 README i AGENTS.md poprawnie opisują klientów i auta, trasy, tabele, testy oraz ręczną migrację produkcyjną
+- [x] 4.8 Pełny przegląd na preview i w logach potwierdza polski interfejs, brak PII, obecność nagłówków `X-Request-Id`/`Server-Timing` i działający przepływ klient → auto → listy

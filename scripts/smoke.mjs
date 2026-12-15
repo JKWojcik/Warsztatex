@@ -6,6 +6,15 @@ const email = `smoke-${Date.now()}@example.com`;
 const password = "Smoke-Test-Passw0rd!";
 const jar = new Map();
 
+const stamp = Date.now();
+const clientName = `Smoke Klient ${stamp}`;
+const clientPhone = `+48 500 ${String(stamp).slice(-6)}`;
+const vehicleMake = "Toyota";
+const vehicleModel = "Corolla";
+const registrationNumber = `WX ${String(stamp).slice(-4)}A`;
+const duplicateRegistrationNumber = registrationNumber.toLowerCase().replace(" ", "-");
+let createdClientId = "";
+
 function cookieHeader() {
   return [...jar.entries()].map(([k, v]) => `${k}=${v}`).join("; ");
 }
@@ -38,6 +47,18 @@ async function request(path, { method = "GET", form } = {}) {
     headers: Object.fromEntries(response.headers),
     body: await response.text(),
   };
+}
+
+function postVehicle(registration) {
+  return request("/api/vehicles", {
+    method: "POST",
+    form: {
+      client_id: createdClientId,
+      make: vehicleMake,
+      model: vehicleModel,
+      registration_number: registration,
+    },
+  });
 }
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -92,8 +113,87 @@ const steps = [
     { status: 302, location: "/dashboard" },
   ],
   ["dashboard renders for signed-in user", () => request("/dashboard"), { status: 200 }],
+  [
+    "clients list renders with observability headers",
+    () => request("/clients"),
+    { status: 200, headers: OBSERVABILITY_HEADERS },
+  ],
+  [
+    "vehicles list renders with observability headers",
+    () => request("/vehicles"),
+    { status: 200, headers: OBSERVABILITY_HEADERS },
+  ],
+  [
+    "client form renders with observability headers",
+    () => request("/clients/new"),
+    { status: 200, headers: OBSERVABILITY_HEADERS },
+  ],
+  [
+    "vehicle form renders with observability headers",
+    () => request("/vehicles/new"),
+    { status: 200, headers: OBSERVABILITY_HEADERS },
+  ],
+  [
+    "client creation redirects to the new client page",
+    async () => {
+      const result = await request("/api/clients", {
+        method: "POST",
+        form: { full_name: clientName, phone: clientPhone },
+      });
+      const clientPath = result.location.split("?")[0];
+      const candidateId = clientPath.startsWith("/clients/") ? clientPath.slice("/clients/".length) : "";
+      createdClientId = UUID_PATTERN.test(candidateId) ? candidateId : "";
+      return result;
+    },
+    {
+      status: 302,
+      get location() {
+        return `/clients/${createdClientId}?info=created`;
+      },
+    },
+  ],
+  [
+    "client page renders the saved client",
+    () => request(`/clients/${createdClientId}`),
+    { status: 200, headers: OBSERVABILITY_HEADERS, bodyIncludes: clientName },
+  ],
+  [
+    "vehicle creation redirects to the client page",
+    () => postVehicle(registrationNumber),
+    {
+      status: 302,
+      get location() {
+        return `/clients/${createdClientId}?info=vehicle-created`;
+      },
+    },
+  ],
+  [
+    "client page shows the saved vehicle",
+    () => request(`/clients/${createdClientId}`),
+    { status: 200, headers: OBSERVABILITY_HEADERS, bodyIncludes: registrationNumber },
+  ],
+  [
+    "vehicles list shows the saved vehicle",
+    () => request("/vehicles"),
+    { status: 200, headers: OBSERVABILITY_HEADERS, bodyIncludes: registrationNumber },
+  ],
+  [
+    "vehicles list shows the owner name",
+    () => request("/vehicles"),
+    { status: 200, headers: OBSERVABILITY_HEADERS, bodyIncludes: clientName },
+  ],
+  [
+    "duplicate registration number is rejected",
+    () => postVehicle(duplicateRegistrationNumber),
+    { status: 302, location: "/vehicles/new?error=" },
+  ],
   ["signout clears session", () => request("/api/auth/signout", { method: "POST" }), { status: 302, location: "/" }],
   ["dashboard redirects after signout", () => request("/dashboard"), { status: 302, location: "/auth/signin" }],
+  [
+    "client API redirects anonymous users to signin",
+    () => request("/api/clients", { method: "POST", form: { full_name: clientName, phone: clientPhone } }),
+    { status: 302, location: "/auth/signin" },
+  ],
   [
     "confirm-email route is gone",
     () => request("/auth/confirm-email"),
