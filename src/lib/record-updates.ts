@@ -1,9 +1,15 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/lib/database.types";
-import { mapRecordError, type ClientFormValues, type ServiceFormValues, type VehicleFormValues } from "@/lib/records";
+import {
+  mapRecordError,
+  readRecordErrorCode,
+  type ClientFormValues,
+  type ServiceFormValues,
+  type VehicleFormValues,
+} from "@/lib/records";
 
 export type RecordUpdateResult =
-  { status: "updated" } | { status: "not_found" } | { status: "failed"; message: string };
+  { status: "updated" } | { status: "not_found" } | { status: "failed"; message: string; errorCode?: string };
 
 export async function updateClientRecord(
   supabase: SupabaseClient<Database>,
@@ -18,7 +24,11 @@ export async function updateClientRecord(
     .maybeSingle();
 
   if (error) {
-    return { status: "failed", message: mapRecordError(error, "client") };
+    return {
+      status: "failed",
+      message: mapRecordError(error, "client"),
+      errorCode: readRecordErrorCode(error) ?? undefined,
+    };
   }
 
   return data === null ? { status: "not_found" } : { status: "updated" };
@@ -42,7 +52,11 @@ export async function updateVehicleRecord(
     .maybeSingle();
 
   if (error) {
-    return { status: "failed", message: mapRecordError(error, "vehicle") };
+    return {
+      status: "failed",
+      message: mapRecordError(error, "vehicle"),
+      errorCode: readRecordErrorCode(error) ?? undefined,
+    };
   }
 
   return data === null ? { status: "not_found" } : { status: "updated" };
@@ -61,7 +75,11 @@ export async function updateServiceRecord(
     .maybeSingle();
 
   if (error) {
-    return { status: "failed", message: mapRecordError(error, "service") };
+    return {
+      status: "failed",
+      message: mapRecordError(error, "service"),
+      errorCode: readRecordErrorCode(error) ?? undefined,
+    };
   }
 
   return data === null ? { status: "not_found" } : { status: "updated" };

@@ -167,7 +167,9 @@ if (notFound) {
 
 const infoCode = Astro.url.searchParams.get("info");
 const infoMessage =
-  infoCode === "created" || infoCode === "vehicle-created" ? normalizeRecordInfoMessage(infoCode) : null;
+  infoCode === "created" || infoCode === "client-updated" || infoCode === "vehicle-created"
+    ? normalizeRecordInfoMessage(infoCode)
+    : null;
 
 const totalPages = Math.max(1, Math.ceil(totalVehicles / LIST_PAGE_SIZE));
 const outOfRange = totalVehicles > 0 && page > totalPages;
@@ -249,12 +251,20 @@ if (notFound) {
                   </h1>
                   <p class="mt-1 text-sm text-blue-100/60">{client.phone}</p>
                 </div>
-                <a
-                  href={`/vehicles/new?client=${client.id}`}
-                  class="inline-flex items-center justify-center rounded-lg bg-purple-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-purple-500"
-                >
-                  Dodaj auto
-                </a>
+                <div class="flex flex-wrap items-center gap-2">
+                  <a
+                    href={`/clients/${client.id}/edit`}
+                    class="inline-flex items-center justify-center rounded-lg border border-white/20 bg-white/10 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-white/20"
+                  >
+                    Edytuj
+                  </a>
+                  <a
+                    href={`/vehicles/new?client=${client.id}`}
+                    class="inline-flex items-center justify-center rounded-lg bg-purple-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-purple-500"
+                  >
+                    Dodaj auto
+                  </a>
+                </div>
               </div>
               {infoMessage && (
                 <p class="mb-3 rounded-lg border border-emerald-500/30 bg-emerald-900/30 px-3 py-2 text-sm text-emerald-300">

@@ -402,25 +402,25 @@ Brak migracji i zmian schematu. Polityki `update`, indeksy i composite FK już i
 
 #### Automated
 
-- [x] 1.1 Testy jednostkowe nowych modułów przechodzą: `npx vitest run src/lib/records.test.ts src/lib/record-updates.test.ts`
-- [x] 1.2 Pełny zestaw testów przechodzi: `npm test`
-- [x] 1.3 Lint przechodzi: `npm run lint`
-- [x] 1.4 Typecheck przechodzi: `npx astro sync && npx astro check`
+- [x] 1.1 Testy jednostkowe nowych modułów przechodzą: `npx vitest run src/lib/records.test.ts src/lib/record-updates.test.ts` — 4194f73
+- [x] 1.2 Pełny zestaw testów przechodzi: `npm test` — 4194f73
+- [x] 1.3 Lint przechodzi: `npm run lint` — 4194f73
+- [x] 1.4 Typecheck przechodzi: `npx astro sync && npx astro check` — 4194f73
 
 ### Phase 2: Edycja klienta
 
 #### Automated
 
-- [ ] 2.1 Testy jednostkowe przechodzą: `npm test`
-- [ ] 2.2 Lint przechodzi: `npm run lint`
-- [ ] 2.3 Typecheck przechodzi: `npx astro sync && npx astro check`
-- [ ] 2.4 Build przechodzi: `npm run build`
+- [x] 2.1 Testy jednostkowe przechodzą: `npm test`
+- [x] 2.2 Lint przechodzi: `npm run lint`
+- [x] 2.3 Typecheck przechodzi: `npx astro sync && npx astro check`
+- [x] 2.4 Build przechodzi: `npm run build`
 
 #### Manual
 
-- [ ] 2.5 Z listy klientów i ze strony klienta dochodzi się do `/clients/[id]/edit`; formularz jest wypełniony, a zapis wraca na stronę klienta z komunikatem „Dane klienta zostały zaktualizowane.” i nowymi danymi.
-- [ ] 2.6 Błędne dane pokazują polski komunikat, zachowują wpisane wartości i nie zmieniają zapisu; nieznany lub cudzy UUID daje 404.
-- [ ] 2.7 Link „Edytuj” w tabeli klientów nie koliduje z klikalnym wierszem — otwiera edycję, nie stronę klienta.
+- [x] 2.5 Z listy klientów i ze strony klienta dochodzi się do `/clients/[id]/edit`; formularz jest wypełniony, a zapis wraca na stronę klienta z komunikatem „Dane klienta zostały zaktualizowane.” i nowymi danymi.
+- [x] 2.6 Błędne dane pokazują polski komunikat, zachowują wpisane wartości i nie zmieniają zapisu; nieznany lub cudzy UUID daje 404.
+- [x] 2.7 Link „Edytuj” w tabeli klientów nie koliduje z klikalnym wierszem — otwiera edycję, nie stronę klienta.
 
 ### Phase 3: Edycja auta
 

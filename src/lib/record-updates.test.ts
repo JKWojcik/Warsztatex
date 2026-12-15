@@ -129,6 +129,7 @@ describe("updateClientRecord", () => {
     await expect(updateClientRecord(supabase, CLIENT_ID, CLIENT_VALUES)).resolves.toEqual({
       status: "failed",
       message: RECORD_SAVE_FAILED_MESSAGE,
+      errorCode: "XX000",
     });
   });
 });
@@ -172,6 +173,7 @@ describe("updateVehicleRecord", () => {
     await expect(updateVehicleRecord(supabase, VEHICLE_ID, VEHICLE_VALUES)).resolves.toEqual({
       status: "failed",
       message: DUPLICATE_REGISTRATION_MESSAGE,
+      errorCode: "23505",
     });
   });
 
@@ -184,6 +186,7 @@ describe("updateVehicleRecord", () => {
     await expect(updateVehicleRecord(supabase, VEHICLE_ID, VEHICLE_VALUES)).resolves.toEqual({
       status: "failed",
       message: CLIENT_NOT_FOUND_MESSAGE,
+      errorCode: code,
     });
   });
 
@@ -196,6 +199,7 @@ describe("updateVehicleRecord", () => {
     await expect(updateVehicleRecord(supabase, VEHICLE_ID, VEHICLE_VALUES)).resolves.toEqual({
       status: "failed",
       message: RECORD_SAVE_FAILED_MESSAGE,
+      errorCode: "XX000",
     });
   });
 });
@@ -233,6 +237,7 @@ describe("updateServiceRecord", () => {
     await expect(updateServiceRecord(supabase, SERVICE_ID, SERVICE_VALUES)).resolves.toEqual({
       status: "failed",
       message: VEHICLE_NOT_FOUND_MESSAGE,
+      errorCode: code,
     });
   });
 
@@ -245,6 +250,7 @@ describe("updateServiceRecord", () => {
     await expect(updateServiceRecord(supabase, SERVICE_ID, SERVICE_VALUES)).resolves.toEqual({
       status: "failed",
       message: RECORD_SAVE_FAILED_MESSAGE,
+      errorCode: "XX000",
     });
   });
 });
