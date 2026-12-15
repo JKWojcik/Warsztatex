@@ -1,7 +1,7 @@
 ---
 change_id: client-and-vehicle-records
 title: Klient i przypisane auto (S-02 z roadmapy)
-status: implementing
+status: implemented
 created: 2026-12-15
 updated: 2026-12-15
 archived_at: null

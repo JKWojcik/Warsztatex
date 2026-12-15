@@ -479,14 +479,14 @@ Ta faza domyka zmianę: smoke pokrywa zapis klienta i auta na zbudowanej aplikac
 
 #### Automated
 
-- [x] 4.1 Lint przechodzi: `npm run lint`
-- [x] 4.2 Testy jednostkowe przechodzą: `npm test`
-- [x] 4.3 Typecheck przechodzi: `npx astro sync && npx astro check`
-- [x] 4.4 Build przechodzi: `npm run build`
-- [x] 4.5 Pakiet bazy przechodzi bez diffu typów: `npm run db:reset && npm run db:test && npm run db:types`
-- [x] 4.6 Smoke przechodzi z krokami CRUD: `BASE_URL=http://localhost:4321 npm run smoke`
+- [x] 4.1 Lint przechodzi: `npm run lint` — 9a69ead
+- [x] 4.2 Testy jednostkowe przechodzą: `npm test` — 9a69ead
+- [x] 4.3 Typecheck przechodzi: `npx astro sync && npx astro check` — 9a69ead
+- [x] 4.4 Build przechodzi: `npm run build` — 9a69ead
+- [x] 4.5 Pakiet bazy przechodzi bez diffu typów: `npm run db:reset && npm run db:test && npm run db:types` — 9a69ead
+- [x] 4.6 Smoke przechodzi z krokami CRUD: `BASE_URL=http://localhost:4321 npm run smoke` — 9a69ead
 
 #### Manual
 
-- [x] 4.7 README i AGENTS.md poprawnie opisują klientów i auta, trasy, tabele, testy oraz ręczną migrację produkcyjną
-- [x] 4.8 Pełny przegląd na preview i w logach potwierdza polski interfejs, brak PII, obecność nagłówków `X-Request-Id`/`Server-Timing` i działający przepływ klient → auto → listy
+- [x] 4.7 README i AGENTS.md poprawnie opisują klientów i auta, trasy, tabele, testy oraz ręczną migrację produkcyjną — 9a69ead
+- [x] 4.8 Pełny przegląd na preview i w logach potwierdza polski interfejs, brak PII, obecność nagłówków `X-Request-Id`/`Server-Timing` i działający przepływ klient → auto → listy — 9a69ead
