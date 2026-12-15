@@ -54,7 +54,7 @@ export const POST: APIRoute = async (context) => {
         model: parsed.value.model,
         registration_number: parsed.value.registrationNumber,
       })
-      .select("client_id")
+      .select("id")
       .single();
 
     if (error) {
@@ -70,6 +70,6 @@ export const POST: APIRoute = async (context) => {
       return redirectWithError(mapRecordError(error, "vehicle"), parsed.value.clientId);
     }
 
-    return context.redirect(`/clients/${data.client_id}?info=vehicle-created`);
+    return context.redirect(`/vehicles/${data.id}?info=vehicle-created`);
   });
 };

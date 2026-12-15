@@ -14,13 +14,24 @@ export const VEHICLE_CREATED_MESSAGE = "Auto zostało dodane.";
 
 export const CLIENT_CREATED_FOR_VEHICLE_MESSAGE = "Klient został dodany. Teraz dodaj jego auto.";
 
+export const SERVICE_DATE_INVALID_MESSAGE = "Podaj poprawną datę wykonania usługi (nie późniejszą niż dziś).";
+
+export const VEHICLE_NOT_FOUND_MESSAGE = "Nie znaleziono wybranego auta. Odśwież stronę i spróbuj ponownie.";
+
+export const SERVICE_CREATED_MESSAGE = "Usługa została zapisana.";
+
+export const SERVICE_FILTER_INVALID_MESSAGE = "Nieprawidłowy filtr listy usług. Sprawdź daty i spróbuj ponownie.";
+
 const CLIENT_NAME_MAX_LENGTH = 120;
 const CLIENT_PHONE_MAX_LENGTH = 40;
 const VEHICLE_MAKE_MAX_LENGTH = 80;
 const VEHICLE_MODEL_MAX_LENGTH = 80;
 const VEHICLE_REGISTRATION_MAX_LENGTH = 16;
+const SERVICE_DESCRIPTION_MAX_LENGTH = 2000;
+const SERVICE_FILTER_QUERY_MAX_LENGTH = 100;
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const SERVICE_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
 export function isUuid(value: string): boolean {
   return UUID_PATTERN.test(value);
@@ -32,12 +43,15 @@ const RECORD_ERROR_MESSAGES = new Set<string>([
   RECORD_SAVE_FAILED_MESSAGE,
   DUPLICATE_REGISTRATION_MESSAGE,
   CLIENT_NOT_FOUND_MESSAGE,
+  SERVICE_DATE_INVALID_MESSAGE,
+  VEHICLE_NOT_FOUND_MESSAGE,
 ]);
 
 const RECORD_INFO_MESSAGES = new Map<string, string>([
   ["created", CLIENT_CREATED_MESSAGE],
   ["vehicle-created", VEHICLE_CREATED_MESSAGE],
   ["client-created", CLIENT_CREATED_FOR_VEHICLE_MESSAGE],
+  ["service-created", SERVICE_CREATED_MESSAGE],
 ]);
 
 interface ClientFormValues {
@@ -52,6 +66,18 @@ interface VehicleFormValues {
   registrationNumber: string;
 }
 
+export interface ServiceFormValues {
+  vehicleId: string;
+  serviceDate: string;
+  description: string;
+}
+
+export interface ServiceFilterValues {
+  q: string;
+  from: string;
+  to: string;
+}
+
 type ParseFormResult<T> = { ok: true; value: T } | { ok: false; error: string };
 
 function readTrimmedField(form: FormData, name: string): string {
@@ -60,8 +86,26 @@ function readTrimmedField(form: FormData, name: string): string {
   return typeof value === "string" ? value.trim() : "";
 }
 
+function readTrimmedParam(params: URLSearchParams, name: string): string {
+  return (params.get(name) ?? "").trim();
+}
+
 function isWithinLimit(value: string, maxLength: number): boolean {
   return value.length > 0 && value.length <= maxLength;
+}
+
+function isCalendarDate(value: string): boolean {
+  if (!SERVICE_DATE_PATTERN.test(value)) {
+    return false;
+  }
+
+  const parsed = new Date(`${value}T00:00:00Z`);
+
+  if (Number.isNaN(parsed.getTime())) {
+    return false;
+  }
+
+  return parsed.toISOString().slice(0, 10) === value;
 }
 
 export function parseClientForm(form: FormData): ParseFormResult<ClientFormValues> {
@@ -93,6 +137,65 @@ export function parseVehicleForm(form: FormData): ParseFormResult<VehicleFormVal
   return { ok: true, value: { clientId, make, model, registrationNumber } };
 }
 
+export function parseServiceForm(
+  form: FormData,
+  today: string = currentDateInEuropeWarsaw(),
+): ParseFormResult<ServiceFormValues> {
+  const vehicleId = readTrimmedField(form, "vehicle_id");
+  const serviceDate = readTrimmedField(form, "service_date");
+  const description = readTrimmedField(form, "description");
+
+  if (!isUuid(vehicleId) || !isWithinLimit(description, SERVICE_DESCRIPTION_MAX_LENGTH)) {
+    return { ok: false, error: RECORD_INVALID_FORM_MESSAGE };
+  }
+
+  if (!isCalendarDate(serviceDate) || serviceDate > today) {
+    return { ok: false, error: SERVICE_DATE_INVALID_MESSAGE };
+  }
+
+  return { ok: true, value: { vehicleId, serviceDate, description } };
+}
+
+export function parseServiceFilter(params: URLSearchParams): ParseFormResult<ServiceFilterValues> {
+  const q = readTrimmedParam(params, "q");
+  const from = readTrimmedParam(params, "from");
+  const to = readTrimmedParam(params, "to");
+
+  if (q.length > SERVICE_FILTER_QUERY_MAX_LENGTH) {
+    return { ok: false, error: SERVICE_FILTER_INVALID_MESSAGE };
+  }
+
+  if ((from.length > 0 && !isCalendarDate(from)) || (to.length > 0 && !isCalendarDate(to))) {
+    return { ok: false, error: SERVICE_FILTER_INVALID_MESSAGE };
+  }
+
+  if (from.length > 0 && to.length > 0 && from > to) {
+    return { ok: false, error: SERVICE_FILTER_INVALID_MESSAGE };
+  }
+
+  return { ok: true, value: { q, from, to } };
+}
+
+export function currentDateInEuropeWarsaw(): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Warsaw" }).format(new Date());
+}
+
+export function formatServiceDate(isoDate: string): string {
+  const [year, month, day] = isoDate.split("-").map(Number);
+  const date = new Date(Date.UTC(year, month - 1, day));
+
+  return new Intl.DateTimeFormat("pl-PL", {
+    timeZone: "UTC",
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+  }).format(date);
+}
+
+export function escapeLikePattern(value: string): string {
+  return value.replace(/[\\%_]/g, "\\$&");
+}
+
 export function readRecordErrorCode(error: unknown): string | null {
   if (typeof error !== "object" || error === null) {
     return null;
@@ -103,7 +206,7 @@ export function readRecordErrorCode(error: unknown): string | null {
   return typeof code === "string" && code.length > 0 ? code : null;
 }
 
-export function mapRecordError(error: unknown, context: "client" | "vehicle"): string {
+export function mapRecordError(error: unknown, context: "client" | "vehicle" | "service"): string {
   const code = readRecordErrorCode(error);
 
   if (code === "23505" && context === "vehicle") {
@@ -111,7 +214,7 @@ export function mapRecordError(error: unknown, context: "client" | "vehicle"): s
   }
 
   if (code === "23503" || code === "42501") {
-    return CLIENT_NOT_FOUND_MESSAGE;
+    return context === "service" ? VEHICLE_NOT_FOUND_MESSAGE : CLIENT_NOT_FOUND_MESSAGE;
   }
 
   return RECORD_SAVE_FAILED_MESSAGE;

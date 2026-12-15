@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   CLIENT_CREATED_FOR_VEHICLE_MESSAGE,
   CLIENT_CREATED_MESSAGE,
@@ -7,11 +7,20 @@ import {
   RECORDS_NOT_CONFIGURED_MESSAGE,
   RECORD_INVALID_FORM_MESSAGE,
   RECORD_SAVE_FAILED_MESSAGE,
+  SERVICE_CREATED_MESSAGE,
+  SERVICE_DATE_INVALID_MESSAGE,
+  SERVICE_FILTER_INVALID_MESSAGE,
   VEHICLE_CREATED_MESSAGE,
+  VEHICLE_NOT_FOUND_MESSAGE,
+  currentDateInEuropeWarsaw,
+  escapeLikePattern,
+  formatServiceDate,
   mapRecordError,
   normalizeRecordErrorMessage,
   normalizeRecordInfoMessage,
   parseClientForm,
+  parseServiceFilter,
+  parseServiceForm,
   parseVehicleForm,
   readRecordErrorCode,
 } from "@/lib/records";
@@ -22,6 +31,10 @@ const PHONE = "+48 500 100 100";
 const MAKE = "Toyota";
 const MODEL = "Corolla";
 const REGISTRATION_NUMBER = "WX 1234A";
+const SERVICE_VEHICLE_ID = "b1c2d3e4-0000-4000-8000-000000000002";
+const SERVICE_DATE = "2024-05-10";
+const SERVICE_DESCRIPTION = "Wymiana oleju silnikowego i filtra.";
+const TODAY = "2026-12-15";
 
 function buildForm(values: Record<string, string>): FormData {
   const form = new FormData();
@@ -43,6 +56,15 @@ function buildVehicleForm(overrides: Record<string, string> = {}): FormData {
   });
 }
 
+function buildServiceForm(overrides: Record<string, string> = {}): FormData {
+  return buildForm({
+    vehicle_id: SERVICE_VEHICLE_ID,
+    service_date: SERVICE_DATE,
+    description: SERVICE_DESCRIPTION,
+    ...overrides,
+  });
+}
+
 describe("record messages", () => {
   it("exposes the Polish message texts", () => {
     expect(RECORDS_NOT_CONFIGURED_MESSAGE).toBe(
@@ -55,6 +77,10 @@ describe("record messages", () => {
     expect(CLIENT_CREATED_MESSAGE).toBe("Klient został dodany.");
     expect(VEHICLE_CREATED_MESSAGE).toBe("Auto zostało dodane.");
     expect(CLIENT_CREATED_FOR_VEHICLE_MESSAGE).toBe("Klient został dodany. Teraz dodaj jego auto.");
+    expect(SERVICE_DATE_INVALID_MESSAGE).toBe("Podaj poprawną datę wykonania usługi (nie późniejszą niż dziś).");
+    expect(VEHICLE_NOT_FOUND_MESSAGE).toBe("Nie znaleziono wybranego auta. Odśwież stronę i spróbuj ponownie.");
+    expect(SERVICE_CREATED_MESSAGE).toBe("Usługa została zapisana.");
+    expect(SERVICE_FILTER_INVALID_MESSAGE).toBe("Nieprawidłowy filtr listy usług. Sprawdź daty i spróbuj ponownie.");
   });
 });
 
@@ -158,6 +184,169 @@ describe("parseVehicleForm", () => {
   });
 });
 
+describe("parseServiceForm", () => {
+  it("trims the service fields", () => {
+    const form = buildForm({
+      vehicle_id: `  ${SERVICE_VEHICLE_ID}  `,
+      service_date: `  ${SERVICE_DATE}  `,
+      description: `  ${SERVICE_DESCRIPTION}  `,
+    });
+
+    expect(parseServiceForm(form, TODAY)).toEqual({
+      ok: true,
+      value: { vehicleId: SERVICE_VEHICLE_ID, serviceDate: SERVICE_DATE, description: SERVICE_DESCRIPTION },
+    });
+  });
+
+  it("rejects a form without the service fields", () => {
+    expect(parseServiceForm(buildForm({}), TODAY)).toEqual({ ok: false, error: RECORD_INVALID_FORM_MESSAGE });
+  });
+
+  it.each(["not-a-uuid", "b1c2d3e4-0000-4000-8000", ""])("rejects the vehicle id %s", (vehicleId) => {
+    expect(parseServiceForm(buildServiceForm({ vehicle_id: vehicleId }), TODAY)).toEqual({
+      ok: false,
+      error: RECORD_INVALID_FORM_MESSAGE,
+    });
+  });
+
+  it("rejects a whitespace-only description", () => {
+    expect(parseServiceForm(buildServiceForm({ description: "   " }), TODAY)).toEqual({
+      ok: false,
+      error: RECORD_INVALID_FORM_MESSAGE,
+    });
+  });
+
+  it("accepts a description at the length limits", () => {
+    expect(parseServiceForm(buildServiceForm({ description: "a" }), TODAY)).toEqual({
+      ok: true,
+      value: { vehicleId: SERVICE_VEHICLE_ID, serviceDate: SERVICE_DATE, description: "a" },
+    });
+
+    const description = "a".repeat(2000);
+
+    expect(parseServiceForm(buildServiceForm({ description }), TODAY)).toEqual({
+      ok: true,
+      value: { vehicleId: SERVICE_VEHICLE_ID, serviceDate: SERVICE_DATE, description },
+    });
+  });
+
+  it("rejects a description over the length limit", () => {
+    expect(parseServiceForm(buildServiceForm({ description: "a".repeat(2001) }), TODAY)).toEqual({
+      ok: false,
+      error: RECORD_INVALID_FORM_MESSAGE,
+    });
+  });
+
+  it.each(["2026-02-30", "15.12.2026", "not-a-date"])("rejects the invalid date %s", (serviceDate) => {
+    expect(parseServiceForm(buildServiceForm({ service_date: serviceDate }), TODAY)).toEqual({
+      ok: false,
+      error: SERVICE_DATE_INVALID_MESSAGE,
+    });
+  });
+
+  it("rejects a future date against the injected today", () => {
+    expect(parseServiceForm(buildServiceForm({ service_date: "2026-12-16" }), TODAY)).toEqual({
+      ok: false,
+      error: SERVICE_DATE_INVALID_MESSAGE,
+    });
+  });
+
+  it("rejects a future date against the current Warsaw date", () => {
+    expect(parseServiceForm(buildServiceForm({ service_date: "2999-12-31" }))).toEqual({
+      ok: false,
+      error: SERVICE_DATE_INVALID_MESSAGE,
+    });
+  });
+
+  it("accepts the injected today and a past date", () => {
+    expect(parseServiceForm(buildServiceForm({ service_date: TODAY }), TODAY)).toEqual({
+      ok: true,
+      value: { vehicleId: SERVICE_VEHICLE_ID, serviceDate: TODAY, description: SERVICE_DESCRIPTION },
+    });
+    expect(parseServiceForm(buildServiceForm({ service_date: "2026-12-14" }), TODAY)).toEqual({
+      ok: true,
+      value: { vehicleId: SERVICE_VEHICLE_ID, serviceDate: "2026-12-14", description: SERVICE_DESCRIPTION },
+    });
+  });
+});
+
+describe("parseServiceFilter", () => {
+  it("accepts empty parameters", () => {
+    expect(parseServiceFilter(new URLSearchParams())).toEqual({ ok: true, value: { q: "", from: "", to: "" } });
+  });
+
+  it("trims the query and keeps a valid range", () => {
+    const params = new URLSearchParams({ q: "  olej  ", from: "2026-01-01", to: "2026-12-31" });
+
+    expect(parseServiceFilter(params)).toEqual({
+      ok: true,
+      value: { q: "olej", from: "2026-01-01", to: "2026-12-31" },
+    });
+  });
+
+  it("accepts a query at the length limit", () => {
+    const q = "a".repeat(100);
+
+    expect(parseServiceFilter(new URLSearchParams({ q }))).toEqual({ ok: true, value: { q, from: "", to: "" } });
+  });
+
+  it("rejects a query over the length limit", () => {
+    expect(parseServiceFilter(new URLSearchParams({ q: "a".repeat(101) }))).toEqual({
+      ok: false,
+      error: SERVICE_FILTER_INVALID_MESSAGE,
+    });
+  });
+
+  it("rejects an inverted date range", () => {
+    const params = new URLSearchParams({ from: "2026-12-31", to: "2026-01-01" });
+
+    expect(parseServiceFilter(params)).toEqual({ ok: false, error: SERVICE_FILTER_INVALID_MESSAGE });
+  });
+
+  it.each(["2026-02-30", "15.12.2026", "not-a-date"])("rejects the invalid date %s", (value) => {
+    expect(parseServiceFilter(new URLSearchParams({ from: value }))).toEqual({
+      ok: false,
+      error: SERVICE_FILTER_INVALID_MESSAGE,
+    });
+    expect(parseServiceFilter(new URLSearchParams({ to: value }))).toEqual({
+      ok: false,
+      error: SERVICE_FILTER_INVALID_MESSAGE,
+    });
+  });
+});
+
+describe("escapeLikePattern", () => {
+  it("leaves plain text unchanged", () => {
+    expect(escapeLikePattern("wymiana oleju")).toBe("wymiana oleju");
+  });
+
+  it("escapes the LIKE wildcard and escape characters", () => {
+    expect(escapeLikePattern("100%")).toBe("100\\%");
+    expect(escapeLikePattern("olej_silnikowy")).toBe("olej\\_silnikowy");
+    expect(escapeLikePattern("c:\\temp")).toBe("c:\\\\temp");
+  });
+});
+
+describe("formatServiceDate", () => {
+  it("formats the date as dd.MM.yyyy without a day shift", () => {
+    expect(formatServiceDate("2026-12-15")).toBe("15.12.2026");
+    expect(formatServiceDate("2026-01-05")).toBe("05.01.2026");
+  });
+});
+
+describe("currentDateInEuropeWarsaw", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("returns the Warsaw date around UTC midnight", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-12-15T23:30:00Z"));
+
+    expect(currentDateInEuropeWarsaw()).toBe("2026-12-16");
+  });
+});
+
 describe("readRecordErrorCode", () => {
   it("reads a string error code", () => {
     expect(readRecordErrorCode({ code: "23505" })).toBe("23505");
@@ -201,6 +390,22 @@ describe("mapRecordError", () => {
     );
     expect(mapRecordError({ message: "23505" }, "vehicle")).toBe(RECORD_SAVE_FAILED_MESSAGE);
   });
+
+  it.each(["23503", "42501"])("maps the %s code to the missing-vehicle message for services", (code) => {
+    expect(mapRecordError({ code }, "service")).toBe(VEHICLE_NOT_FOUND_MESSAGE);
+  });
+
+  it("does not map the duplicate code for services", () => {
+    expect(mapRecordError({ code: "23505" }, "service")).toBe(RECORD_SAVE_FAILED_MESSAGE);
+  });
+
+  it("maps an unknown code for services to the save failure message", () => {
+    expect(mapRecordError({ code: "XX000" }, "service")).toBe(RECORD_SAVE_FAILED_MESSAGE);
+  });
+
+  it("maps non-object service errors to the save failure message", () => {
+    expect(mapRecordError(null, "service")).toBe(RECORD_SAVE_FAILED_MESSAGE);
+  });
 });
 
 describe("normalizeRecordErrorMessage", () => {
@@ -210,6 +415,8 @@ describe("normalizeRecordErrorMessage", () => {
     RECORD_SAVE_FAILED_MESSAGE,
     DUPLICATE_REGISTRATION_MESSAGE,
     CLIENT_NOT_FOUND_MESSAGE,
+    SERVICE_DATE_INVALID_MESSAGE,
+    VEHICLE_NOT_FOUND_MESSAGE,
   ])("keeps the known error message %s", (message) => {
     expect(normalizeRecordErrorMessage(message)).toBe(message);
   });
@@ -231,6 +438,7 @@ describe("normalizeRecordInfoMessage", () => {
     ["created", CLIENT_CREATED_MESSAGE],
     ["vehicle-created", VEHICLE_CREATED_MESSAGE],
     ["client-created", CLIENT_CREATED_FOR_VEHICLE_MESSAGE],
+    ["service-created", SERVICE_CREATED_MESSAGE],
   ])("maps the %s info code to a Polish message", (code, message) => {
     expect(normalizeRecordInfoMessage(code)).toBe(message);
   });

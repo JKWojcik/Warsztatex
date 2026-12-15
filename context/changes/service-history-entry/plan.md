@@ -421,30 +421,30 @@ Ta faza domyka zmianę: smoke pokrywa UUID auta, zapis usługi i filtr na zbudow
 
 #### Automated
 
-- [x] 1.1 Migracja i seed aplikują się od zera bez błędów: `npm run db:reset`
-- [x] 1.2 Testy pgTAP przechodzą, w tym nowy plik i guard: `npm run db:test`
-- [x] 1.3 Typy są świeże i idempotentne: `npm run db:types`, następnie `git diff --exit-code -- src/lib/database.types.ts`
-- [x] 1.4 Lint przechodzi: `npm run lint`
-- [x] 1.5 Typecheck przechodzi: `npx astro sync && npx astro check`
+- [x] 1.1 Migracja i seed aplikują się od zera bez błędów: `npm run db:reset` — 215e066
+- [x] 1.2 Testy pgTAP przechodzą, w tym nowy plik i guard: `npm run db:test` — 215e066
+- [x] 1.3 Typy są świeże i idempotentne: `npm run db:types`, następnie `git diff --exit-code -- src/lib/database.types.ts` — 215e066
+- [x] 1.4 Lint przechodzi: `npm run lint` — 215e066
+- [x] 1.5 Typecheck przechodzi: `npx astro sync && npx astro check` — 215e066
 
 #### Manual
 
-- [x] 1.6 Migracja zawiera `vehicles_id_user_id_key`, tabelę `services` z `user_id`, composite FK do `vehicles`, dwa indeksy, RLS i cztery polityki; ograniczenia opisu są zgodne z planem
-- [x] 1.7 Wyjście `pg_prove` kończy się `Result: PASS`, testy działają w transakcji z rollbackiem i nie zostawiają danych
+- [x] 1.6 Migracja zawiera `vehicles_id_user_id_key`, tabelę `services` z `user_id`, composite FK do `vehicles`, dwa indeksy, RLS i cztery polityki; ograniczenia opisu są zgodne z planem — 215e066
+- [x] 1.7 Wyjście `pg_prove` kończy się `Result: PASS`, testy działają w transakcji z rollbackiem i nie zostawiają danych — 215e066
 
 ### Phase 2: API zapisu i filtra
 
 #### Automated
 
-- [ ] 2.1 Testy jednostkowe przechodzą: `npm test`
-- [ ] 2.2 Lint przechodzi: `npm run lint`
-- [ ] 2.3 Typecheck przechodzi: `npx astro sync && npx astro check`
-- [ ] 2.4 Build przechodzi: `npm run build`
+- [x] 2.1 Testy jednostkowe przechodzą: `npm test`
+- [x] 2.2 Lint przechodzi: `npm run lint`
+- [x] 2.3 Typecheck przechodzi: `npx astro sync && npx astro check`
+- [x] 2.4 Build przechodzi: `npm run build`
 
 #### Manual
 
-- [ ] 2.5 Przejście API pokrywa niepoprawny formularz, przyszłą datę, cudze auto i sukces; każdy przypadek kończy się polskim komunikatem i poprawnym redirectem z zachowanym autem
-- [ ] 2.6 Logi żądania nie zawierają opisu usługi, nazwiska, telefonu, marki, modelu ani numeru rejestracyjnego; zawierają tylko nazwę operacji, kody błędów i standardowy kontekst, a odpowiedzi zachowują `X-Request-Id` i `Server-Timing`
+- [x] 2.5 Przejście API pokrywa niepoprawny formularz, przyszłą datę, cudze auto i sukces; każdy przypadek kończy się polskim komunikatem i poprawnym redirectem z zachowanym autem
+- [x] 2.6 Logi żądania nie zawierają opisu usługi, nazwiska, telefonu, marki, modelu ani numeru rejestracyjnego; zawierają tylko nazwę operacji, kody błędów i standardowy kontekst, a odpowiedzi zachowują `X-Request-Id` i `Server-Timing`
 
 ### Phase 3: Ekrany produktu
 

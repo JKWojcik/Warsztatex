@@ -88,6 +88,7 @@ describe("middleware", () => {
     { method: "POST", path: "/api/clients" },
     { method: "GET", path: "/api/vehicles" },
     { method: "POST", path: "/api/vehicles" },
+    { method: "POST", path: "/api/services" },
   ])("redirects anonymous $method requests to $path with observability headers", async ({ method, path }) => {
     vi.mocked(createClient).mockReturnValue(null);
 
@@ -152,27 +153,30 @@ describe("middleware", () => {
     });
   });
 
-  it.each(["/api/clients", "/api/vehicles"])("passes authenticated requests to %s through", async (path) => {
-    vi.mocked(createClient).mockReturnValue(
-      createClientStub(() => Promise.resolve({ data: { user: { id: "user-1" } } })),
-    );
+  it.each(["/api/clients", "/api/vehicles", "/api/services"])(
+    "passes authenticated requests to %s through",
+    async (path) => {
+      vi.mocked(createClient).mockReturnValue(
+        createClientStub(() => Promise.resolve({ data: { user: { id: "user-1" } } })),
+      );
 
-    const context = createContext(path, undefined, "POST");
-    const next = vi.fn(() => Promise.resolve(new Response("ok", { status: 200 })));
-    const response = (await onRequest(context, next)) as Response;
+      const context = createContext(path, undefined, "POST");
+      const next = vi.fn(() => Promise.resolve(new Response("ok", { status: 200 })));
+      const response = (await onRequest(context, next)) as Response;
 
-    expect(response.status).toBe(200);
-    expect(response.headers.get("X-Request-Id")).toMatch(UUID_PATTERN);
-    expect(response.headers.get("Server-Timing")).toMatch(/^app;dur=[\d.]+$/);
-    expect(next).toHaveBeenCalledTimes(1);
-    expect(parseLastEntry(infoSpy)).toMatchObject({
-      event: "http.request",
-      method: "POST",
-      path,
-      status: 200,
-      outcome: "ok",
-    });
-  });
+      expect(response.status).toBe(200);
+      expect(response.headers.get("X-Request-Id")).toMatch(UUID_PATTERN);
+      expect(response.headers.get("Server-Timing")).toMatch(/^app;dur=[\d.]+$/);
+      expect(next).toHaveBeenCalledTimes(1);
+      expect(parseLastEntry(infoSpy)).toMatchObject({
+        event: "http.request",
+        method: "POST",
+        path,
+        status: 200,
+        outcome: "ok",
+      });
+    },
+  );
 
   it("redirects authenticated users from auth routes to the dashboard", async () => {
     vi.mocked(createClient).mockReturnValue(

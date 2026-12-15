@@ -19,6 +19,7 @@ vi.mock("@/lib/supabase", () => ({
 const EMAIL = "owner@example.com";
 const USER_ID = "11111111-1111-4111-8111-111111111111";
 const CLIENT_ID = "a1b2c3d4-0000-4000-8000-000000000001";
+const VEHICLE_ID = "b1c2d3e4-0000-4000-8000-000000000002";
 const FULL_NAME = "Anna Kowalska";
 const PHONE = "+48 500 100 100";
 const MAKE = "Toyota";
@@ -406,11 +407,9 @@ describe("record API routes", () => {
       expectNoRecordPii([infoSpy, warnSpy, errorSpy]);
     });
 
-    it("inserts the vehicle without user_id and redirects to the client page", async () => {
+    it("inserts the vehicle without user_id and redirects to the vehicle page", async () => {
       const capture = createInsertCapture();
-      vi.mocked(createClient).mockReturnValue(
-        stubInsertClient({ data: { client_id: CLIENT_ID }, error: null }, capture),
-      );
+      vi.mocked(createClient).mockReturnValue(stubInsertClient({ data: { id: VEHICLE_ID }, error: null }, capture));
 
       const logger = createLogger({ requestId: REQUEST_ID });
       const response = await createVehicleRecord(
@@ -422,7 +421,7 @@ describe("record API routes", () => {
       );
 
       expect(response.status).toBe(302);
-      expect(response.headers.get("Location")).toBe(`/clients/${CLIENT_ID}?info=vehicle-created`);
+      expect(response.headers.get("Location")).toBe(`/vehicles/${VEHICLE_ID}?info=vehicle-created`);
       expect(capture.table).toBe("vehicles");
       expect(capture.values).toEqual({
         client_id: CLIENT_ID,
@@ -431,7 +430,7 @@ describe("record API routes", () => {
         registration_number: REGISTRATION,
       });
       expect(capture.values).not.toHaveProperty("user_id");
-      expect(capture.columns).toBe("client_id");
+      expect(capture.columns).toBe("id");
       expect(findEntry(infoSpy, "operation.completed")).toMatchObject({ operation: "records.vehicle.create" });
       expect(logLines(warnSpy)).toHaveLength(0);
       expect(logLines(errorSpy)).toHaveLength(0);
