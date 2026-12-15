@@ -14,15 +14,16 @@ Aplikacja webowa dla właściciela warsztatu samochodowego. Zapisuje historię u
 - Izolacja danych per konto: RLS z czterema politykami na tabelę oraz testy pgTAP (`supabase/tests/database/`) uruchamiane przez `npm run db:test`.
 - Klienci i auta: dodawanie klienta i przypisanego do niego auta, listy `/clients` i `/vehicles`, strona klienta z jego autami oraz izolacja RLS na obu tabelach. Numer rejestracyjny jest unikalny w obrębie konta niezależnie od wielkości liter, spacji i łączników.
 - Usługi: zapis wykonanej usługi z datą i opisem dla wybranego auta, strona auta `/vehicles/[id]` z historią usług i filtrem tekstowo-datowym (fraza w opisie i zakres dat działają łącznie, zakres jest inkluzywny) oraz izolacja RLS na `public.services`.
+- Poprawianie zapisanych danych: edycja klienta, auta (w tym przepisanie auta wraz z historią usług do innego klienta) i usługi przez strony `/clients/[id]/edit`, `/vehicles/[id]/edit` i `/services/[id]/edit`, z zachowaniem wpisanych wartości i polskim komunikatem przy błędzie oraz przekierowaniem `303` po zapisie.
 - Adapter Cloudflare Workers (`@astrojs/cloudflare`) i konfiguracja Wrangler.
 - Fundament observability: logi JSON z `requestId` (`src/lib/observability.ts`), nagłówki `X-Request-Id` i `Server-Timing` ustawiane w middleware, dedykowana strona błędu serwera (`src/pages/500.astro`) oraz włączone Workers Logs w `wrangler.jsonc`.
 - Testy jednostkowe Vitest (`src/**/*.test.ts`, `npm test`) pokrywające observability, trasy API uwierzytelniania oraz walidację i trasy klientów, aut i usług.
 - ESLint, Prettier oraz husky + lint-staged.
-- Smoke test przepływu uwierzytelniania, zapisu klienta, auta i usługi, filtra usług oraz nagłówków observability (`scripts/smoke.mjs`).
+- Smoke test przepływu uwierzytelniania, zapisu i edycji klienta, auta i usługi, filtra usług oraz nagłówków observability (`scripts/smoke.mjs`).
 
 ### Planowane (MVP, jeszcze niezaimplementowane)
 
-- Edycja i usuwanie klientów, aut oraz usług.
+- Usuwanie klientów, aut oraz usług.
 - Wyszukiwanie AI po polsku z odpowiedzią wskazującą zapisane usługi.
 - Speech-to-text dla języka polskiego.
 
@@ -138,20 +139,20 @@ Aplikacja działa pod `http://localhost:4321`. Jeśli `SUPABASE_URL` lub `SUPABA
 
 ## Skrypty npm
 
-| Skrypt             | Opis                                                               |
-| ------------------ | ------------------------------------------------------------------ |
-| `npm run dev`      | Serwer deweloperski Astro (Cloudflare workerd)                     |
-| `npm run build`    | Build produkcyjny (SSR przez `@astrojs/cloudflare`)                |
-| `npm run preview`  | Podgląd builda produkcyjnego                                       |
-| `npm run astro`    | CLI Astro                                                          |
-| `npm run lint`     | ESLint z regułami type-checked                                     |
-| `npm run lint:fix` | ESLint z automatycznym poprawianiem                                |
-| `npm run format`   | Prettier (`prettier-plugin-astro` i `prettier-plugin-tailwindcss`) |
-| `npm test`         | Testy jednostkowe Vitest (`vitest run`, pliki `src/**/*.test.ts`)  |
-| `npm run smoke`    | Smoke test HTTP: auth, klientów/aut/usług i nagłówki obserwowalności |
-| `npm run db:reset` | Reset lokalnej bazy: migracje i `supabase/seed.sql` od zera        |
-| `npm run db:test`  | Testy pgTAP izolacji danych i guardu RLS                           |
-| `npm run db:types` | Regeneracja `src/lib/database.types.ts` z lokalnego schematu       |
+| Skrypt             | Opis                                                                                  |
+| ------------------ | ------------------------------------------------------------------------------------- |
+| `npm run dev`      | Serwer deweloperski Astro (Cloudflare workerd)                                        |
+| `npm run build`    | Build produkcyjny (SSR przez `@astrojs/cloudflare`)                                   |
+| `npm run preview`  | Podgląd builda produkcyjnego                                                          |
+| `npm run astro`    | CLI Astro                                                                             |
+| `npm run lint`     | ESLint z regułami type-checked                                                        |
+| `npm run lint:fix` | ESLint z automatycznym poprawianiem                                                   |
+| `npm run format`   | Prettier (`prettier-plugin-astro` i `prettier-plugin-tailwindcss`)                    |
+| `npm test`         | Testy jednostkowe Vitest (`vitest run`, pliki `src/**/*.test.ts`)                     |
+| `npm run smoke`    | Smoke test HTTP: auth, klientów/aut/usług (zapis i edycja) i nagłówki obserwowalności |
+| `npm run db:reset` | Reset lokalnej bazy: migracje i `supabase/seed.sql` od zera                           |
+| `npm run db:test`  | Testy pgTAP izolacji danych i guardu RLS                                              |
+| `npm run db:types` | Regeneracja `src/lib/database.types.ts` z lokalnego schematu                          |
 
 ## Struktura projektu
 
@@ -166,7 +167,7 @@ Aplikacja działa pod `http://localhost:4321`. Jeśli `SUPABASE_URL` lub `SUPABA
 │ │ ├── auth/ # formularze logowania i rejestracji (React)
 │ │ └── ui/ # komponenty UI (button, LibBadge)
 │ ├── layouts/Layout.astro
-│ ├── lib/ # supabase.ts, observability.ts (+ test), auth-errors.ts (+ test), auth-routes.test.ts, records.ts (+ test), record-routes.test.ts, service-routes.test.ts, database.types.ts (generowany), config-status.ts, utils.ts
+│ ├── lib/ # supabase.ts, observability.ts (+ test), auth-errors.ts (+ test), auth-routes.test.ts, records.ts (+ test), record-updates.ts (+ test), record-routes.test.ts, service-routes.test.ts, database.types.ts (generowany), config-status.ts, utils.ts
 │ ├── middleware.ts # sesja użytkownika, redirecty auth, ochrona tras i nagłówki odpowiedzi
 │ ├── pages/
 │ │ ├── api/auth/ # signin.ts, signup.ts, signout.ts
@@ -174,9 +175,9 @@ Aplikacja działa pod `http://localhost:4321`. Jeśli `SUPABASE_URL` lub `SUPABA
 │ │ ├── api/vehicles.ts # POST: zapis auta
 │ │ ├── api/services.ts # POST: zapis usługi
 │ │ ├── auth/ # signin, signup
-│ │ ├── clients/ # lista, formularz i strona klienta
-│ │ ├── services/ # formularz usługi
-│ │ ├── vehicles/ # lista, formularz i strona auta z usługami
+│ │ ├── clients/ # lista, formularz, strona klienta i edycja
+│ │ ├── services/ # formularz i edycja usługi
+│ │ ├── vehicles/ # lista, formularz, strona auta z usługami i edycja
 │ │ ├── 404.astro # polska strona nie znalezionych tras
 │ │ ├── 500.astro # strona błędu serwera z requestId
 │ │ ├── dashboard.astro
@@ -187,7 +188,7 @@ Aplikacja działa pod `http://localhost:4321`. Jeśli `SUPABASE_URL` lub `SUPABA
 │ ├── config.toml # konfiguracja lokalnego Supabase
 │ ├── migrations/ # migracje schematu i README ze szablonem tabeli
 │ ├── seed.sql # dane startowe resetu (obecnie pusty)
-│ └── tests/database/ # testy pgTAP izolacji, klientów/aut (`clients_vehicles_test.sql`), usług (`services_test.sql`) i guardu RLS
+│ └── tests/database/ # testy pgTAP izolacji, klientów/aut (`clients_vehicles_test.sql`), usług (`services_test.sql`), edycji (`record_updates_test.sql`) i guardu RLS
 ├── astro.config.mjs
 ├── vitest.config.ts
 ├── wrangler.jsonc
@@ -211,27 +212,30 @@ Aplikacja działa pod `http://localhost:4321`. Jeśli `SUPABASE_URL` lub `SUPABA
 
 ## Klienci i auta
 
-| Ścieżka          | Metoda | Opis                                                                                           |
-| ---------------- | ------ | ---------------------------------------------------------------------------------------------- |
-| `/clients`       | GET    | Lista klientów z liczbą aut; szukanie `q` po nazwie/telefonie, sortowanie po nagłówkach i paginacja `page` |
-| `/clients/new`   | GET    | Formularz klienta; `?return=vehicle` wraca po zapisie do formularza auta                       |
-| `/clients/[id]`  | GET    | Strona klienta z jego autami; szukanie `q` po marce/modelu/numerze, sortowanie po nagłówkach i paginacja `page`; nieznany lub cudzy identyfikator daje 404 |
-| `/vehicles`      | GET    | Lista aut z właścicielami; szukanie `q` po marce/modelu/numerze, sortowanie po nagłówkach i paginacja `page` |
-| `/vehicles/new`  | GET    | Formularz auta; `?client=<id>` preselekcjonuje klienta                                         |
-| `/vehicles/[id]` | GET    | Strona auta z historią usług i filtrem `q`, `from`, `to`, sortowaniem po nagłówkach i paginacją `page`; nieznany lub cudzy identyfikator daje 404 |
-| `/api/clients`   | POST   | Zapis klienta → `/clients/<id>?info=created`                                                   |
-| `/api/vehicles`  | POST   | Zapis auta → `/vehicles/<id>?info=vehicle-created`; duplikat numeru → `/vehicles/new?error=...` |
+| Ścieżka               | Metoda   | Opis                                                                                                                                                                                                                                                                             |
+| --------------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/clients`            | GET      | Lista klientów z liczbą aut; szukanie `q` po nazwie/telefonie, sortowanie po nagłówkach i paginacja `page`                                                                                                                                                                       |
+| `/clients/new`        | GET      | Formularz klienta; `?return=vehicle` wraca po zapisie do formularza auta                                                                                                                                                                                                         |
+| `/clients/[id]`       | GET      | Strona klienta z jego autami; szukanie `q` po marce/modelu/numerze, sortowanie po nagłówkach i paginacja `page`; nieznany lub cudzy identyfikator daje 404                                                                                                                       |
+| `/clients/[id]/edit`  | GET/POST | Formularz edycji klienta; `POST` zapisuje zmiany i przy sukcesie przekierowuje `303` do `/clients/<id>?info=client-updated`, a przy błędzie renderuje formularz z wpisanymi wartościami (`400` dla walidacji, `500` dla błędu zapisu); nieznany lub cudzy identyfikator daje 404 |
+| `/vehicles`           | GET      | Lista aut z właścicielami; szukanie `q` po marce/modelu/numerze, sortowanie po nagłówkach i paginacja `page`                                                                                                                                                                     |
+| `/vehicles/new`       | GET      | Formularz auta; `?client=<id>` preselekcjonuje klienta                                                                                                                                                                                                                           |
+| `/vehicles/[id]`      | GET      | Strona auta z historią usług i filtrem `q`, `from`, `to`, sortowaniem po nagłówkach i paginacją `page`; nieznany lub cudzy identyfikator daje 404                                                                                                                                |
+| `/vehicles/[id]/edit` | GET/POST | Formularz edycji auta; zmiana klienta przepisuje auto wraz z historią usług; sukces → `303` do `/vehicles/<id>?info=vehicle-updated`, walidacja lub duplikat numeru → `400` z zachowanymi wartościami, błąd zapisu → `500`; nieznany lub cudzy identyfikator → 404               |
+| `/api/clients`        | POST     | Zapis klienta → `/clients/<id>?info=created`                                                                                                                                                                                                                                     |
+| `/api/vehicles`       | POST     | Zapis auta → `/vehicles/<id>?info=vehicle-created`; duplikat numeru → `/vehicles/new?error=...`                                                                                                                                                                                  |
 
-Wszystkie trasy klientów, aut i usług są chronione przez middleware: prefiksy `/clients`, `/vehicles`, `/services`, `/api/clients`, `/api/vehicles` i `/api/services` znajdują się w `PROTECTED_ROUTES`, więc niezalogowany użytkownik trafia na `/auth/signin`. Formularze wysyłają `POST` z `formData()`, a błędy wracają do formularza przez `?error=` z allowlistą komunikatów z `src/lib/records.ts`. `user_id` nigdy nie pochodzi z formularza — ustawia je `auth.uid()`.
+Wszystkie trasy klientów, aut i usług są chronione przez middleware: prefiksy `/clients`, `/vehicles`, `/services`, `/api/clients`, `/api/vehicles` i `/api/services` znajdują się w `PROTECTED_ROUTES`, więc niezalogowany użytkownik trafia na `/auth/signin`. Formularze tworzenia wysyłają `POST` do `/api/*` z `formData()`, a błędy wracają do formularza przez `?error=` z allowlistą komunikatów z `src/lib/records.ts`. Strony edycji obsługują `GET` i `POST` w tym samym pliku: po sukcesie odpowiadają `303` z `?info=*-updated`, a przy błędzie renderują formularz z wpisanymi wartościami (status `400` dla walidacji lub duplikatu, `500` dla błędu zapisu). `user_id` nigdy nie pochodzi z formularza — ustawia je `auth.uid()`. Zmiana klienta w edycji auta przenosi auto wraz z całą historią usług, ponieważ `services` wskazuje auto, a nie klienta.
 
 Listy `/clients` i `/vehicles` mają filtr `q` (odpowiednio nazwa/telefon oraz marka/model/numer rejestracyjny), sortowanie przez kliknięcie nagłówka kolumny (A–Z/Z–A, liczba aut, najnowsze/najstarsze; kody `name`/`name-desc`/`cars`/`cars-desc`/`newest`/`oldest` dla klientów i `make`/`make-desc`/`plate`/`plate-desc`/`owner`/`owner-desc`/`newest`/`oldest` dla aut; domyślnie auta sortują się po numerze rejestracyjnym A–Z, a lista aut klienta obsługuje `make`/`make-desc`/`plate`/`plate-desc`/`newest`/`oldest`; numer rejestracyjny jest pierwszą kolumną) i paginację po 25 wpisów (`?page=N`). Fraza jest dopasowywana bez rozróżniania wielkości liter; `%` i `_` są escapowane, a `*`, przecinki, cudzysłowy i nawiasy są odrzucane jako nieprawidłowy filtr — wtedy strona pokazuje komunikat i nie renderuje listy. Sortowania alfabetyczne używają znormalizowanych kolumn `*_sort` (`lower` + `unaccent`), więc polskie znaki sortują się zgodnie z alfabetem. Strona spoza zakresu pokazuje komunikat i link do ostatniej strony, a filtr i sortowanie są zachowane w linkach paginacji. Cały wiersz tabeli przenosi do rekordu (linki wewnątrz działają osobno), a przyciski „Szukaj/Filtruj” są ukryte, gdy live search jest aktywny — w HTML pozostają jako fallback dla `noscript`. Wyszukiwanie działa też w locie: po 300 ms bezruchu tabela jest podmieniana bez przeładowania strony (progresywne ulepszenie; bez JavaScriptu działa zwykły GET), a liczba wyników jest ogłaszana przez `aria-live`.
 
 ## Usługi
 
-| Ścieżka         | Metoda | Opis                                                                                         |
-| --------------- | ------ | -------------------------------------------------------------------------------------------- |
-| `/services/new` | GET    | Formularz usługi dla wybranego auta; wymaga `?vehicle=<id>` (wejście z profilu auta), brak parametru → `/vehicles`, nieznane auto → 404 |
-| `/api/services` | POST   | Zapis usługi → `/vehicles/<id>?info=service-created`; błędy → `/services/new?error=...`        |
+| Ścieżka               | Metoda   | Opis                                                                                                                                                                                                                              |
+| --------------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/services/new`       | GET      | Formularz usługi dla wybranego auta; wymaga `?vehicle=<id>` (wejście z profilu auta), brak parametru → `/vehicles`, nieznane auto → 404                                                                                           |
+| `/services/[id]/edit` | GET/POST | Formularz edycji usługi (data i opis); sukces → `303` do `/vehicles/<auto>?info=service-updated`, błąd walidacji (np. przyszła data) → `400` z wpisanymi wartościami, błąd zapisu → `500`; nieznany lub cudzy identyfikator → 404 |
+| `/api/services`       | POST     | Zapis usługi → `/vehicles/<id>?info=service-created`; błędy → `/services/new?error=...`                                                                                                                                           |
 
 Zapis wymaga wybranego auta, daty nie późniejszej niż dziś oraz opisu o długości 1–2000 znaków po przycięciu spacji. Filtr tekstowy i zakres dat można łączyć; fraza jest dopasowywana bez rozróżniania wielkości liter i traktowana dosłownie (wildcardy `%` i `_` są escapowane, a `*` jest odrzucany jako nieprawidłowy filtr — wtedy strona pokazuje komunikat i nie renderuje historii). Historia ma sortowanie przez kliknięcie nagłówka kolumny: `sort` = `date-desc` (domyślnie)/`date-asc`/`created-desc`/`created-asc`/`description`/`description-desc` i paginację po 25 wpisów (`?page=N`, domyślnie 1); strony spoza zakresu pokazują komunikat i link do ostatniej strony, a filtr i sortowanie są zachowane w linkach paginacji. Filtr historii działa też w locie (debounce 300 ms, podmiana tabeli bez przeładowania; bez JS zwykły GET).
 
@@ -251,7 +255,7 @@ Testy jednostkowe JS/TS uruchamiane są przez `npm test` (Vitest); warstwę dany
 npm test
 ```
 
-`src/lib/observability.test.ts` pokrywa logger, sanityzację pól wrażliwych, `serializeError`, `finalizeResponse` i `withOperation`; `src/lib/auth-errors.test.ts` sprawdza mapowanie błędów Supabase na polskie komunikaty, fallback po komunikacie i stałą braku konfiguracji; `src/lib/auth-routes.test.ts` sprawdza trasy signin, signup i signout z zamockowanym klientem Supabase, w tym brak danych wrażliwych w logach; `src/lib/records.test.ts` sprawdza parsery formularzy klienta, auta i usługi, filtr usług, limity pól, walidację UUID, mapowanie kodów błędów i allowlisty komunikatów; `src/lib/record-routes.test.ts` pokrywa `POST /api/clients` i `POST /api/vehicles` z zamockowanym Supabase — redirecty, błędy walidacji, duplikat numeru, brak klienta i brak PII w logach; `src/lib/service-routes.test.ts` pokrywa `POST /api/services` z zamockowanym Supabase — redirecty, walidację formularza, brak konfiguracji, zapis bez `user_id` i brak PII w logach; `src/middleware.test.ts` pilnuje przekierowań middleware dla tras chronionych i `/auth/*` oraz nagłówków observability. Testy nie wymagają Dockera ani działającego Supabase.
+`src/lib/observability.test.ts` pokrywa logger, sanityzację pól wrażliwych, `serializeError`, `finalizeResponse` i `withOperation`; `src/lib/auth-errors.test.ts` sprawdza mapowanie błędów Supabase na polskie komunikaty, fallback po komunikacie i stałą braku konfiguracji; `src/lib/auth-routes.test.ts` sprawdza trasy signin, signup i signout z zamockowanym klientem Supabase, w tym brak danych wrażliwych w logach; `src/lib/records.test.ts` sprawdza parsery formularzy klienta, auta i usługi, filtr usług, limity pól, walidację UUID, mapowanie kodów błędów i allowlisty komunikatów; `src/lib/record-updates.test.ts` pokrywa `update*Record` — wysyłane kolumny, `not_found`, mapowanie duplikatu numeru i błędów zapisu oraz brak kolumn technicznych; `src/lib/record-routes.test.ts` pokrywa `POST /api/clients` i `POST /api/vehicles` z zamockowanym Supabase — redirecty, błędy walidacji, duplikat numeru, brak klienta i brak PII w logach; `src/lib/service-routes.test.ts` pokrywa `POST /api/services` z zamockowanym Supabase — redirecty, walidację formularza, brak konfiguracji, zapis bez `user_id` i brak PII w logach; `src/middleware.test.ts` pilnuje przekierowań middleware dla tras chronionych i `/auth/*` oraz nagłówków observability. Testy nie wymagają Dockera ani działającego Supabase.
 
 ### Testy bazy danych (pgTAP)
 
@@ -263,13 +267,13 @@ npm run db:test    # uruchamia testy pgTAP z supabase/tests/database
 npm run db:types   # regeneruje src/lib/database.types.ts z lokalnego schematu
 ```
 
-Kolejność jest istotna: testy i typy muszą powstać na bazie odtworzonej wyłącznie z migracji, a nie na ręcznych zmianach w lokalnej bazie. `db:reset` czyści i odtwarza lokalną bazę; pliki `supabase/tests/database/owner_isolation_test.sql`, `clients_vehicles_test.sql`, `services_test.sql`, `list_sort_columns_test.sql`, `list_views_test.sql` i `rls_guard_test.sql` tworzą fixture w transakcji i rollbackują je, więc nie zostawiają danych. Test izolacji dowodzi, że konto A nie widzi ani nie modyfikuje danych konta B; `clients_vehicles_test.sql` pokrywa izolację klientów i aut, blokadę cudzego klienta (`23503`), jawne cudze `user_id` (`42501`), duplikat numeru rejestracyjnego między formatami (`23505`), kaskady i brak dostępu dla anon; `services_test.sql` pokrywa izolację usług, blokadę cudzego auta (`23503`), jawne cudze `user_id` (`42501`), ograniczenia opisu (`23514`), dozwolony ten sam wpis u innego konta, kaskady po usunięciu auta i użytkownika oraz brak dostępu dla anon; `list_sort_columns_test.sql` sprawdza normalizację `*_sort` (`lower` + `unaccent`), a `list_views_test.sql` — liczniki aut, właścicieli w widoku i izolację wierszy; guard pilnuje, że każda tabela w `public` ma włączony RLS i politykę. CLI wypisuje wynik `pg_prove`; sukces kończy się `Result: PASS`.
+Kolejność jest istotna: testy i typy muszą powstać na bazie odtworzonej wyłącznie z migracji, a nie na ręcznych zmianach w lokalnej bazie. `db:reset` czyści i odtwarza lokalną bazę; pliki `supabase/tests/database/owner_isolation_test.sql`, `clients_vehicles_test.sql`, `services_test.sql`, `record_updates_test.sql`, `list_sort_columns_test.sql`, `list_views_test.sql` i `rls_guard_test.sql` tworzą fixture w transakcji i rollbackują je, więc nie zostawiają danych. Test izolacji dowodzi, że konto A nie widzi ani nie modyfikuje danych konta B; `clients_vehicles_test.sql` pokrywa izolację klientów i aut, blokadę cudzego klienta (`23503`), jawne cudze `user_id` (`42501`), duplikat numeru rejestracyjnego między formatami (`23505`), kaskady i brak dostępu dla anon; `services_test.sql` pokrywa izolację usług, blokadę cudzego auta (`23503`), jawne cudze `user_id` (`42501`), ograniczenia opisu (`23514`), dozwolony ten sam wpis u innego konta, kaskady po usunięciu auta i użytkownika oraz brak dostępu dla anon; `record_updates_test.sql` dowodzi izolacji UPDATE — konto aktualizuje wyłącznie własne wiersze, nie przepisze auta do cudzego klienta (`23503`), nie podmieni `user_id` (`42501`), kolumny `*_sort` przeliczają się po zmianie wartości, a kaskada po usunięciu użytkownika zostawia dane drugiego konta; `list_sort_columns_test.sql` sprawdza normalizację `*_sort` (`lower` + `unaccent`), a `list_views_test.sql` — liczniki aut, właścicieli w widoku i izolację wierszy; guard pilnuje, że każda tabela w `public` ma włączony RLS i politykę. CLI wypisuje wynik `pg_prove`; sukces kończy się `Result: PASS`.
 
 Pliku `src/lib/database.types.ts` nie edytuj ręcznie — jest generowany przez `npm run db:types` i wykluczony z ESLint oraz Prettier. Zasady migracji i szablon nowej tabeli opisuje `supabase/migrations/README.md`.
 
 ### Smoke test uwierzytelniania, klientów, aut i usług
 
-`npm run smoke` uruchamia `scripts/smoke.mjs` — skrypt Node bez zależności, który wykonuje żądania HTTP do działającego serwera. Domyślnie używa `BASE_URL=http://localhost:4321`. Kroki: strona główna z asercjami nagłówków observability (`X-Request-Id` jest UUID, `Server-Timing` zaczyna się od `app;dur=` i zawiera liczbę), przekierowanie `/dashboard`, rejestracja → `/dashboard`, zalogowany start z nagłówkami, przekierowanie zalogowanego z `/auth/signin` i `/auth/signup` do `/dashboard`, odrzucenie błędnego hasła, logowanie → `/dashboard`, panel oraz listy i formularze klientów i aut (200 z nagłówkami), zapis klienta → `/clients/<id>`, strona klienta z nazwą, zapis auta → `/vehicles/<id>?info=vehicle-created` z numerem rejestracyjnym na stronie auta, stronie klienta i liście aut z nazwą właściciela, odrzucenie duplikatu numeru w innym formacie → `/vehicles/new?error=`, formularz usługi `GET /services/new?vehicle=<id>`, zapis usługi → `/vehicles/<id>?info=service-created`, opis i komunikat sukcesu na stronie auta, filtr tekstowy `?q=` znajdujący usługę oraz nieznajdujący jej dla frazy `brak-<stamp>`, inkluzywny zakres dat `?from=<dziś>&to=<dziś>` znajdujący usługę i `?from=<jutro>` nieznajdujący jej, wylogowanie, ponowne przekierowanie `/dashboard`, ochrona `POST /api/clients` i `POST /api/services` po wylogowaniu → `/auth/signin`, 404 dla usuniętego ekranu potwierdzenia e-maila i polska strona 404 dla nieistniejącej trasy. Kroki zapisu klienta, auta i usługi wykonują się tylko przy `SMOKE_WRITE_STEPS=1`; produkcyjny deploy uruchamia `SMOKE_ANONYMOUS=1`, który sprawdza wyłącznie anonimowe trasy (w tym `/services/new` i `POST /api/services`) i nie tworzy ani konta, ani danych testowych. Smoke sprawdza też filtry `q` na listach (w tym odrzucenie `*`), paging ze stroną poza zakresem, sortowania list i historii usług, klikalne wiersze (`data-href`), licznik „Auta: N”, nagłówki sortowania oraz to, że przycisk wyszukiwania jest ukryty w HTML (fallback ujawnia go w `noscript`). Te kontrole działają w trybie `SMOKE_WRITE_STEPS=1` (uwierzytelnione); produkcyjny `SMOKE_ANONYMOUS=1` ich nie uruchamia. Skrypt kończy się kodem 1, jeśli którykolwiek krok się nie powiedzie.
+`npm run smoke` uruchamia `scripts/smoke.mjs` — skrypt Node bez zależności, który wykonuje żądania HTTP do działającego serwera. Domyślnie używa `BASE_URL=http://localhost:4321`. Kroki: strona główna z asercjami nagłówków observability (`X-Request-Id` jest UUID, `Server-Timing` zaczyna się od `app;dur=` i zawiera liczbę), przekierowanie `/dashboard`, rejestracja → `/dashboard`, zalogowany start z nagłówkami, przekierowanie zalogowanego z `/auth/signin` i `/auth/signup` do `/dashboard`, odrzucenie błędnego hasła, logowanie → `/dashboard`, panel oraz listy i formularze klientów i aut (200 z nagłówkami), zapis klienta → `/clients/<id>`, strona klienta z nazwą, zapis auta → `/vehicles/<id>?info=vehicle-created` z numerem rejestracyjnym na stronie auta, stronie klienta i liście aut z nazwą właściciela, odrzucenie duplikatu numeru w innym formacie → `/vehicles/new?error=`, formularz usługi `GET /services/new?vehicle=<id>`, zapis usługi → `/vehicles/<id>?info=service-created`, opis i komunikat sukcesu na stronie auta, edycja klienta → `303` do `/clients/<id>?info=client-updated`, nowa nazwa i komunikat na stronie klienta, edycja auta → `303` do `/vehicles/<id>?info=vehicle-updated`, nowa rejestracja i komunikat na stronie auta, edycja usługi → `303` do `/vehicles/<id>?info=service-updated`, nowy opis na stronie auta, zachowanie wpisanego opisu przy przyszłej dacie (`400`), odrzucenie duplikatu numeru rejestracyjnego przy edycji auta (`400`) z zachowanym modelem, filtr tekstowy `?q=` znajdujący usługę oraz nieznajdujący jej dla frazy `brak-<stamp>`, inkluzywny zakres dat `?from=<dziś>&to=<dziś>` znajdujący usługę i `?from=<jutro>` nieznajdujący jej, wylogowanie, ponowne przekierowanie `/dashboard`, ochrona `POST /api/clients` i `POST /api/services` po wylogowaniu → `/auth/signin`, 404 dla usuniętego ekranu potwierdzenia e-maila i polska strona 404 dla nieistniejącej trasy. Kroki zapisu i edycji klienta, auta i usługi wykonują się tylko przy `SMOKE_WRITE_STEPS=1`; produkcyjny deploy uruchamia `SMOKE_ANONYMOUS=1`, który sprawdza wyłącznie anonimowe trasy (w tym `/services/new`, `POST /api/services` i strony edycji) i nie tworzy ani konta, ani danych testowych. Smoke sprawdza też filtry `q` na listach (w tym odrzucenie `*`), paging ze stroną poza zakresem, sortowania list i historii usług, klikalne wiersze (`data-href`), licznik „Auta: N”, nagłówki sortowania oraz to, że przycisk wyszukiwania jest ukryty w HTML (fallback ujawnia go w `noscript`). Te kontrole działają w trybie `SMOKE_WRITE_STEPS=1` (uwierzytelnione); produkcyjny `SMOKE_ANONYMOUS=1` ich nie uruchamia. Skrypt kończy się kodem 1, jeśli którykolwiek krok się nie powiedzie.
 
 ```bash
 npm run dev
@@ -277,7 +281,7 @@ SMOKE_WRITE_STEPS=1 BASE_URL=http://localhost:4321 npm run smoke
 SMOKE_ANONYMOUS=1 BASE_URL=http://localhost:4321 npm run smoke
 ```
 
-Smoke test wymaga osiągalnego Supabase z wyłączonym potwierdzaniem e-maila. Sprawdza przepływ uwierzytelniania, zapis klienta, auta i usługi wraz z filtrem historii, podstawowe trasy i nagłówki observability — nie zastępuje testów AI ani speech-to-text.
+Smoke test wymaga osiągalnego Supabase z wyłączonym potwierdzaniem e-maila. Sprawdza przepływ uwierzytelniania, zapis i edycję klienta, auta i usługi wraz z filtrem historii, podstawowe trasy i nagłówki observability — nie zastępuje testów AI ani speech-to-text.
 
 Dodatkowa weryfikacja: `npm run lint`, `npm run build` oraz `npx astro check`. Pre-commit hook (`husky` + `lint-staged`) uruchamia `eslint --fix` dla `*.{ts,tsx,astro}` i `prettier --write` dla `*.{json,css,md}`.
 

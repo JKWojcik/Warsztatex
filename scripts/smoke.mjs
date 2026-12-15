@@ -19,10 +19,26 @@ const duplicateRegistrationMessage = "Auto z tym numerem rejestracyjnym już ist
 const serviceDescription = `Wymiana oleju i filtra (smoke-${stamp})`;
 const serviceCreatedMessage = "Usługa została zapisana.";
 const serviceFilterInvalidMessage = "Nieprawidłowy filtr listy usług. Sprawdź daty i spróbuj ponownie.";
+const updatedClientName = `Smoke Klient Nowy ${stamp}`;
+const updatedPhone = `+48 600 ${String(stamp).slice(-6)}`;
+const updatedVehicleMake = "Honda";
+const updatedVehicleModel = "Civic";
+const updatedRegistrationNumber = `KR ${String(stamp).slice(-4)}B`;
+const secondVehicleMake = "Skoda";
+const secondVehicleModel = "Fabia";
+const secondRegistrationNumber = `PO ${String(stamp).slice(-4)}C`;
+const updatedServiceDescription = `Wymiana klocków hamulcowych (smoke-${stamp})`;
+const retainedServiceDescription = `Opis zachowany po błędzie (smoke-${stamp})`;
+const clientUpdatedMessage = "Dane klienta zostały zaktualizowane.";
+const vehicleUpdatedMessage = "Dane auta zostały zaktualizowane.";
+const serviceUpdatedMessage = "Usługa została zaktualizowana.";
 const todayIso = new Date().toISOString().slice(0, 10);
 const tomorrowIso = new Date(Date.parse(todayIso) + 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+const futureIso = "2999-12-31";
 let createdClientId = "";
 let createdVehicleId = "";
+let secondVehicleId = "";
+let createdServiceId = "";
 
 function cookieHeader() {
   return [...jar.entries()].map(([k, v]) => `${k}=${v}`).join("; ");
@@ -58,13 +74,13 @@ async function request(path, { method = "GET", form } = {}) {
   };
 }
 
-function postVehicle(registration) {
+function postVehicle(registration, { make = vehicleMake, model = vehicleModel } = {}) {
   return request("/api/vehicles", {
     method: "POST",
     form: {
       client_id: createdClientId,
-      make: vehicleMake,
-      model: vehicleModel,
+      make,
+      model,
       registration_number: registration,
     },
   });
@@ -82,6 +98,7 @@ function postService(vehicleId, serviceDate, description) {
 }
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const SERVICE_EDIT_PATTERN = /\/services\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/edit/i;
 const SERVER_TIMING_PATTERN = /app;dur=\d+(?:\.\d+)?/;
 const OBSERVABILITY_HEADERS = {
   "x-request-id": (value) => UUID_PATTERN.test(value),
@@ -125,6 +142,21 @@ const anonymousSteps = [
   [
     "service form redirects anonymous user",
     () => request("/services/new"),
+    { status: 302, location: "/auth/signin", headers: OBSERVABILITY_HEADERS },
+  ],
+  [
+    "client edit redirects anonymous user",
+    () => request("/clients/00000000-0000-4000-8000-000000000000/edit"),
+    { status: 302, location: "/auth/signin", headers: OBSERVABILITY_HEADERS },
+  ],
+  [
+    "vehicle edit redirects anonymous user",
+    () => request("/vehicles/00000000-0000-4000-8000-000000000000/edit"),
+    { status: 302, location: "/auth/signin", headers: OBSERVABILITY_HEADERS },
+  ],
+  [
+    "service edit redirects anonymous user",
+    () => request("/services/00000000-0000-4000-8000-000000000000/edit"),
     { status: 302, location: "/auth/signin", headers: OBSERVABILITY_HEADERS },
   ],
   [
@@ -579,6 +611,148 @@ const steps = anonymousMode
               "vehicle page hides the service for a later date filter",
               () => request(`/vehicles/${createdVehicleId}?from=${tomorrowIso}`),
               { status: 200, headers: OBSERVABILITY_HEADERS, bodyExcludes: serviceDescription },
+            ],
+            [
+              "client edit form renders the saved values",
+              () => request(`/clients/${createdClientId}/edit`),
+              { status: 200, headers: OBSERVABILITY_HEADERS, bodyIncludes: clientName },
+            ],
+            [
+              "client update redirects to the client page",
+              () =>
+                request(`/clients/${createdClientId}/edit`, {
+                  method: "POST",
+                  form: { full_name: updatedClientName, phone: updatedPhone },
+                }),
+              {
+                status: 303,
+                get location() {
+                  return `/clients/${createdClientId}?info=client-updated`;
+                },
+              },
+            ],
+            [
+              "client page shows the updated name",
+              () => request(`/clients/${createdClientId}?info=client-updated`),
+              { status: 200, headers: OBSERVABILITY_HEADERS, bodyIncludes: updatedClientName },
+            ],
+            [
+              "client page confirms the client update",
+              () => request(`/clients/${createdClientId}?info=client-updated`),
+              { status: 200, headers: OBSERVABILITY_HEADERS, bodyIncludes: clientUpdatedMessage },
+            ],
+            [
+              "vehicle edit form renders the saved values",
+              () => request(`/vehicles/${createdVehicleId}/edit`),
+              { status: 200, headers: OBSERVABILITY_HEADERS, bodyIncludes: registrationNumber },
+            ],
+            [
+              "vehicle update redirects to the vehicle page",
+              () =>
+                request(`/vehicles/${createdVehicleId}/edit`, {
+                  method: "POST",
+                  form: {
+                    client_id: createdClientId,
+                    make: updatedVehicleMake,
+                    model: updatedVehicleModel,
+                    registration_number: updatedRegistrationNumber,
+                  },
+                }),
+              {
+                status: 303,
+                get location() {
+                  return `/vehicles/${createdVehicleId}?info=vehicle-updated`;
+                },
+              },
+            ],
+            [
+              "vehicle page shows the updated vehicle",
+              () => request(`/vehicles/${createdVehicleId}?info=vehicle-updated`),
+              { status: 200, headers: OBSERVABILITY_HEADERS, bodyIncludes: updatedRegistrationNumber },
+            ],
+            [
+              "vehicle page confirms the vehicle update",
+              () => request(`/vehicles/${createdVehicleId}?info=vehicle-updated`),
+              { status: 200, headers: OBSERVABILITY_HEADERS, bodyIncludes: vehicleUpdatedMessage },
+            ],
+            [
+              "service edit form renders the saved values",
+              async () => {
+                const vehiclePage = await request(`/vehicles/${createdVehicleId}`);
+                const match = vehiclePage.body.match(SERVICE_EDIT_PATTERN);
+                createdServiceId = match?.[1] ?? "";
+                return request(`/services/${createdServiceId}/edit`);
+              },
+              { status: 200, headers: OBSERVABILITY_HEADERS, bodyIncludes: serviceDescription },
+            ],
+            [
+              "service update redirects to the vehicle page",
+              () =>
+                request(`/services/${createdServiceId}/edit`, {
+                  method: "POST",
+                  form: { service_date: todayIso, description: updatedServiceDescription },
+                }),
+              {
+                status: 303,
+                get location() {
+                  return `/vehicles/${createdVehicleId}?info=service-updated`;
+                },
+              },
+            ],
+            [
+              "vehicle page shows the updated service",
+              () => request(`/vehicles/${createdVehicleId}?info=service-updated`),
+              { status: 200, headers: OBSERVABILITY_HEADERS, bodyIncludes: updatedServiceDescription },
+            ],
+            [
+              "vehicle page confirms the service update",
+              () => request(`/vehicles/${createdVehicleId}?info=service-updated`),
+              { status: 200, headers: OBSERVABILITY_HEADERS, bodyIncludes: serviceUpdatedMessage },
+            ],
+            [
+              "service edit keeps the typed description on a future date",
+              () =>
+                request(`/services/${createdServiceId}/edit`, {
+                  method: "POST",
+                  form: { service_date: futureIso, description: retainedServiceDescription },
+                }),
+              { status: 400, headers: OBSERVABILITY_HEADERS, bodyIncludes: retainedServiceDescription },
+            ],
+            [
+              "vehicle edit rejects a duplicate registration",
+              async () => {
+                const created = await postVehicle(secondRegistrationNumber, {
+                  make: secondVehicleMake,
+                  model: secondVehicleModel,
+                });
+                const vehiclePath = created.location.split("?")[0];
+                const candidateId = vehiclePath.startsWith("/vehicles/") ? vehiclePath.slice("/vehicles/".length) : "";
+                secondVehicleId = UUID_PATTERN.test(candidateId) ? candidateId : "";
+                return request(`/vehicles/${secondVehicleId}/edit`, {
+                  method: "POST",
+                  form: {
+                    client_id: createdClientId,
+                    make: secondVehicleMake,
+                    model: secondVehicleModel,
+                    registration_number: updatedRegistrationNumber,
+                  },
+                });
+              },
+              { status: 400, headers: OBSERVABILITY_HEADERS, bodyIncludes: duplicateRegistrationMessage },
+            ],
+            [
+              "vehicle edit keeps the typed model on a duplicate registration",
+              () =>
+                request(`/vehicles/${secondVehicleId}/edit`, {
+                  method: "POST",
+                  form: {
+                    client_id: createdClientId,
+                    make: secondVehicleMake,
+                    model: secondVehicleModel,
+                    registration_number: updatedRegistrationNumber,
+                  },
+                }),
+              { status: 400, headers: OBSERVABILITY_HEADERS, bodyIncludes: secondVehicleModel },
             ],
           ]
         : []),

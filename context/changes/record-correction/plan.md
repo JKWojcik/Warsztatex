@@ -441,30 +441,30 @@ Brak migracji i zmian schematu. Polityki `update`, indeksy i composite FK już i
 
 #### Automated
 
-- [x] 4.1 Testy jednostkowe przechodzą: `npm test`
-- [x] 4.2 Lint przechodzi: `npm run lint`
-- [x] 4.3 Typecheck przechodzi: `npx astro sync && npx astro check`
-- [x] 4.4 Build przechodzi: `npm run build`
+- [x] 4.1 Testy jednostkowe przechodzą: `npm test` — 1a1554d
+- [x] 4.2 Lint przechodzi: `npm run lint` — 1a1554d
+- [x] 4.3 Typecheck przechodzi: `npx astro sync && npx astro check` — 1a1554d
+- [x] 4.4 Build przechodzi: `npm run build` — 1a1554d
 
 #### Manual
 
-- [x] 4.5 Link „Edytuj” w każdym wierszu usług otwiera formularz z zapisaną datą i opisem; zapis wraca na stronę auta z komunikatem „Usługa została zaktualizowana.” i nowymi wartościami.
-- [x] 4.6 Przyszła data pokazuje polski błąd, zachowuje wpisany opis i nie zmienia zapisu; zmiana daty poprawnie przestawia usługę w sortowaniu; w formularzu nie ma możliwości zmiany auta.
+- [x] 4.5 Link „Edytuj” w każdym wierszu usług otwiera formularz z zapisaną datą i opisem; zapis wraca na stronę auta z komunikatem „Usługa została zaktualizowana.” i nowymi wartościami. — 1a1554d
+- [x] 4.6 Przyszła data pokazuje polski błąd, zachowuje wpisany opis i nie zmienia zapisu; zmiana daty poprawnie przestawia usługę w sortowaniu; w formularzu nie ma możliwości zmiany auta. — 1a1554d
 
 ### Phase 5: Izolacja w bazie, smoke, dokumentacja i pełna weryfikacja
 
 #### Automated
 
-- [ ] 5.1 Baza i pgTAP przechodzą na czystym stanie: `npm run db:reset && npm run db:test`
-- [ ] 5.2 Testy jednostkowe przechodzą: `npm test`
-- [ ] 5.3 Lint przechodzi: `npm run lint`
-- [ ] 5.4 Typecheck przechodzi: `npx astro sync && npx astro check`
-- [ ] 5.5 Build przechodzi: `npm run build`
-- [ ] 5.6 Smoke z edycją przechodzi: `SMOKE_WRITE_STEPS=1 BASE_URL=http://localhost:4321 npm run smoke`
-- [ ] 5.7 Typy pozostają bez zmian: `npm run db:types`, następnie `git diff --exit-code -- src/lib/database.types.ts`
+- [x] 5.1 Baza i pgTAP przechodzą na czystym stanie: `npm run db:reset && npm run db:test`
+- [x] 5.2 Testy jednostkowe przechodzą: `npm test`
+- [x] 5.3 Lint przechodzi: `npm run lint`
+- [x] 5.4 Typecheck przechodzi: `npx astro sync && npx astro check`
+- [x] 5.5 Build przechodzi: `npm run build`
+- [x] 5.6 Smoke z edycją przechodzi: `SMOKE_WRITE_STEPS=1 BASE_URL=http://localhost:4321 npm run smoke`
+- [x] 5.7 Typy pozostają bez zmian: `npm run db:types`, następnie `git diff --exit-code -- src/lib/database.types.ts`
 
 #### Manual
 
-- [ ] 5.8 Dwa konta: próba edycji zasobu drugiego konta przez URL daje 404 i nie zmienia danych; logi nie zawierają PII — tylko nazwy operacji i kody błędów.
-- [ ] 5.9 README i AGENTS.md poprawnie opisują edycję, nowe trasy i różnicę między create a edit.
-- [ ] 5.10 Pełny przepływ na preview: lista → edycja → zapis → detal, polskie komunikaty, nagłówki `X-Request-Id`/`Server-Timing`, brak regresji list, filtrów i sortowania.
+- [x] 5.8 Dwa konta: próba edycji zasobu drugiego konta przez URL daje 404 i nie zmienia danych; logi nie zawierają PII — tylko nazwy operacji i kody błędów.
+- [x] 5.9 README i AGENTS.md poprawnie opisują edycję, nowe trasy i różnicę między create a edit.
+- [x] 5.10 Pełny przepływ na preview: lista → edycja → zapis → detal, polskie komunikaty, nagłówki `X-Request-Id`/`Server-Timing`, brak regresji list, filtrów i sortowania.
