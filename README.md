@@ -23,7 +23,6 @@ Aplikacja webowa dla właściciela warsztatu samochodowego. Zapisuje historię u
 ### Planowane (MVP, jeszcze niezaimplementowane)
 
 - Edycja i usuwanie klientów, aut oraz usług.
-- Oś czasu historii auta (S-07).
 - Wyszukiwanie AI po polsku z odpowiedzią wskazującą zapisane usługi.
 - Speech-to-text dla języka polskiego.
 

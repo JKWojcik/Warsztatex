@@ -1,6 +1,6 @@
 ---
 project: Warsztatex
-version: 3
+version: 4
 status: draft
 created: 2026-12-07
 context_type: greenfield
@@ -35,7 +35,6 @@ Do tej pory odnalezienie informacji w historii pojazdu było drogie — trzeba b
 ### Secondary
 
 - Po odpowiedzi AI właściciel widzi, z których zapisanych usług pochodzi informacja.
-- Historia auta jest pokazana jako czytelna oś czasu, nie tylko surowa lista wpisów.
 
 ### Guardrails
 

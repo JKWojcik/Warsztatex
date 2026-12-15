@@ -4,7 +4,7 @@ version: 1
 status: draft
 created: 2026-12-12
 updated: 2026-12-15
-prd_version: 3
+prd_version: 4
 main_goal: quality
 top_blocker: time
 milestone_id: first-usable-service-history-loop
@@ -14,7 +14,7 @@ milestone_status: open
 
 # Roadmap: Warsztatex
 
-> Derived from `context/foundation/prd.md` (v3) + auto-researched codebase baseline.
+> Derived from `context/foundation/prd.md` (v4) + auto-researched codebase baseline.
 > Edit-in-place; the next milestone continues this file. Archive only when an independent roadmap replaces it.
 > Slices below are listed in dependency order. The "At a glance" table is the index.
 
@@ -23,9 +23,9 @@ milestone_status: open
 **M-01: Pierwsza użyteczna pętla historii usług** — Status: open
 
 - **Intent:** Dowiezienie pełnej głównej pętli MVP — konto, klient i auto, usługa z datą, pytanie tekstem lub głosem i odpowiedź oparta wyłącznie na zapisanych usługach — tak, by produkt udowodnił hipotezę wyszukiwania AI na realnych notatkach warsztatu.
-- **Source materials:** `context/foundation/prd.md` (v3)
+- **Source materials:** `context/foundation/prd.md` (v4)
 - **Done when:** wszystkie F-NN i S-NN poniżej mają status `done`.
-- **Scope anchors:** FR-001–FR-011, US-01 (PRD v3).
+- **Scope anchors:** FR-001–FR-011, US-01 (PRD v4).
 
 ## Vision recap
 
@@ -49,7 +49,6 @@ Historia wykonanych usług nie jest zapisana w jednym miejscu — żyje w pamię
 | S-04  | grounded-service-history-search | właściciel zadaje pytanie o historię tekstem lub głosem i dostaje odpowiedź wskazującą właściwe zapisane usługi | S-03, F-02    | FR-009, FR-010, FR-011, US-01; NFR (odpowiedzi AI w języku pytania); Success Criteria (Secondary: źródła odpowiedzi) | proposed |
 | S-05  | record-correction               | właściciel poprawia zapisane dane klientów, aut i usług                                                       | S-02, S-03    | FR-007                                                                | proposed |
 | S-06  | record-removal                  | właściciel usuwa zapisane dane klientów, aut i usług, z jawnym potwierdzeniem                                | S-02, S-03    | FR-008                                                                | proposed |
-| S-07  | vehicle-history-timeline        | właściciel widzi historię auta jako czytelną oś czasu, nie tylko surową listę wpisów                          | S-03          | FR-006; Success Criteria (Secondary: oś czasu)                        | proposed |
 
 ## Baseline
 
@@ -135,7 +134,7 @@ Foundations below assume these are present and do NOT re-scaffold them.
 - **Change ID:** grounded-service-history-search
 - **PRD refs:** FR-009, FR-010, FR-011, US-01; NFR (odpowiedzi AI w języku pytania); Success Criteria (Secondary: źródła odpowiedzi)
 - **Prerequisites:** S-03, F-02
-- **Parallel with:** S-05, S-06, S-07
+- **Parallel with:** S-05, S-06
 - **Blockers:** —
 - **Unknowns:** —
 - **Risk:** Gwiazda przewodnia; jakość zależy od dwóch nowych integracji — modelu AI i polskiego rozpoznawania mowy — a odpowiedź musi mieścić się w 10 s i nie zmyślać usług.
@@ -147,7 +146,7 @@ Foundations below assume these are present and do NOT re-scaffold them.
 - **Change ID:** record-correction
 - **PRD refs:** FR-007
 - **Prerequisites:** S-02, S-03
-- **Parallel with:** S-04, S-06, S-07
+- **Parallel with:** S-04, S-06
 - **Blockers:** —
 - **Unknowns:** —
 - **Risk:** Edycja dotyczy trzech powiązanych encji i warunku ochronnego o nieutracie wpisów; następuje po zapisie i AI, ale przed uznaniem danych za stabilne.
@@ -159,22 +158,10 @@ Foundations below assume these are present and do NOT re-scaffold them.
 - **Change ID:** record-removal
 - **PRD refs:** FR-008
 - **Prerequisites:** S-02, S-03
-- **Parallel with:** S-04, S-05, S-07
+- **Parallel with:** S-04, S-05
 - **Blockers:** —
 - **Unknowns:** —
 - **Risk:** Usuwanie wymaga obsługi powiązań klient → auto → usługi i świadomego potwierdzenia, inaczej łatwo naruszyć warunek ochronny o trwałości danych.
-- **Status:** proposed
-
-### S-07: Oś czasu historii auta
-
-- **Outcome:** Właściciel widzi historię auta jako czytelną oś czasu, nie tylko surową listę wpisów.
-- **Change ID:** vehicle-history-timeline
-- **PRD refs:** FR-006; Success Criteria (Secondary: oś czasu)
-- **Prerequisites:** S-03
-- **Parallel with:** S-04, S-05, S-06
-- **Blockers:** —
-- **Unknowns:** —
-- **Risk:** Kryterium drugorzędne; nie powinno wyprzedzać gwiazdy przewodniej, ale wzmacnia codzienną użyteczność.
 - **Status:** proposed
 
 ## Backlog Handoff
@@ -189,11 +176,10 @@ Foundations below assume these are present and do NOT re-scaffold them.
 | S-04       | grounded-service-history-search | Pytanie tekstem lub głosem i odpowiedź z zapisanej historii | no                  | Gwiazda przewodnia; czeka na S-03 i F-02.                             |
 | S-05       | record-correction               | Poprawianie zapisanych danych                             | no                    | Czeka na S-02 i S-03.                                                 |
 | S-06       | record-removal                  | Usuwanie zapisanych danych                                | no                    | Czeka na S-02 i S-03.                                                 |
-| S-07       | vehicle-history-timeline        | Oś czasu historii auta                                    | no                    | Czeka na S-03.                                                        |
 
 ## Open Roadmap Questions
 
-Brak — PRD v1 nie zawiera otwartych pytań, a wywiad nie ujawnił decyzji przekrojowych.
+Brak — PRD v4 nie zawiera otwartych pytań, a wywiad nie ujawnił decyzji przekrojowych.
 
 ## Parked
 
