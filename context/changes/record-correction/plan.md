@@ -455,16 +455,16 @@ Brak migracji i zmian schematu. Polityki `update`, indeksy i composite FK już i
 
 #### Automated
 
-- [x] 5.1 Baza i pgTAP przechodzą na czystym stanie: `npm run db:reset && npm run db:test`
-- [x] 5.2 Testy jednostkowe przechodzą: `npm test`
-- [x] 5.3 Lint przechodzi: `npm run lint`
-- [x] 5.4 Typecheck przechodzi: `npx astro sync && npx astro check`
-- [x] 5.5 Build przechodzi: `npm run build`
-- [x] 5.6 Smoke z edycją przechodzi: `SMOKE_WRITE_STEPS=1 BASE_URL=http://localhost:4321 npm run smoke`
-- [x] 5.7 Typy pozostają bez zmian: `npm run db:types`, następnie `git diff --exit-code -- src/lib/database.types.ts`
+- [x] 5.1 Baza i pgTAP przechodzą na czystym stanie: `npm run db:reset && npm run db:test` — a02062a
+- [x] 5.2 Testy jednostkowe przechodzą: `npm test` — a02062a
+- [x] 5.3 Lint przechodzi: `npm run lint` — a02062a
+- [x] 5.4 Typecheck przechodzi: `npx astro sync && npx astro check` — a02062a
+- [x] 5.5 Build przechodzi: `npm run build` — a02062a
+- [x] 5.6 Smoke z edycją przechodzi: `SMOKE_WRITE_STEPS=1 BASE_URL=http://localhost:4321 npm run smoke` — a02062a
+- [x] 5.7 Typy pozostają bez zmian: `npm run db:types`, następnie `git diff --exit-code -- src/lib/database.types.ts` — a02062a
 
 #### Manual
 
-- [x] 5.8 Dwa konta: próba edycji zasobu drugiego konta przez URL daje 404 i nie zmienia danych; logi nie zawierają PII — tylko nazwy operacji i kody błędów.
-- [x] 5.9 README i AGENTS.md poprawnie opisują edycję, nowe trasy i różnicę między create a edit.
-- [x] 5.10 Pełny przepływ na preview: lista → edycja → zapis → detal, polskie komunikaty, nagłówki `X-Request-Id`/`Server-Timing`, brak regresji list, filtrów i sortowania.
+- [x] 5.8 Dwa konta: próba edycji zasobu drugiego konta przez URL daje 404 i nie zmienia danych; logi nie zawierają PII — tylko nazwy operacji i kody błędów. — a02062a
+- [x] 5.9 README i AGENTS.md poprawnie opisują edycję, nowe trasy i różnicę między create a edit. — a02062a
+- [x] 5.10 Pełny przepływ na preview: lista → edycja → zapis → detal, polskie komunikaty, nagłówki `X-Request-Id`/`Server-Timing`, brak regresji list, filtrów i sortowania. — a02062a
