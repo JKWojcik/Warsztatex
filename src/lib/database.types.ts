@@ -19,6 +19,26 @@ export type Database = {
                   Relationships: [
                     
                   ]
+                },"services": {
+                  Row: {
+                    "created_at": string,"description": string,"id": string,"service_date": string,"user_id": string,"vehicle_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"description": string,"id"?: string,"service_date": string,"user_id"?: string,"vehicle_id": string
+                  }
+                  Update: {
+                    "created_at"?: string,"description"?: string,"id"?: string,"service_date"?: string,"user_id"?: string,"vehicle_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "services_vehicle_owner_fkey"
+      columns: ["vehicle_id","user_id"]
+isOneToOne: false
+      referencedRelation: "vehicles"
+      referencedColumns: ["id","user_id"]
+    }
+                  ]
                 },"vehicles": {
                   Row: {
                     "client_id": string,"created_at": string,"id": string,"make": string,"model": string,"registration_number": string,"user_id": string
