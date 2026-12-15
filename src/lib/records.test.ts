@@ -3,6 +3,7 @@ import {
   CLIENT_CREATED_FOR_VEHICLE_MESSAGE,
   CLIENT_CREATED_MESSAGE,
   CLIENT_NOT_FOUND_MESSAGE,
+  CLIENT_UPDATED_MESSAGE,
   DUPLICATE_REGISTRATION_MESSAGE,
   RECORDS_NOT_CONFIGURED_MESSAGE,
   RECORD_INVALID_FORM_MESSAGE,
@@ -11,9 +12,11 @@ import {
   SERVICE_DATE_INVALID_MESSAGE,
   SERVICE_FILTER_INVALID_MESSAGE,
   SERVICE_PAGE_SIZE,
+  SERVICE_UPDATED_MESSAGE,
   LIST_FILTER_INVALID_MESSAGE,
   VEHICLE_CREATED_MESSAGE,
   VEHICLE_NOT_FOUND_MESSAGE,
+  VEHICLE_UPDATED_MESSAGE,
   currentDateInEuropeWarsaw,
   clientSearchFilter,
   escapeLikePattern,
@@ -26,12 +29,17 @@ import {
   parseClientSort,
   parseListQuery,
   parsePage,
+  parseServiceFields,
   parseServiceFilter,
   parseServiceForm,
   parseServiceSort,
   parseVehicleForm,
   parseVehicleSort,
+  readClientInput,
   readRecordErrorCode,
+  readServiceFieldsInput,
+  readServiceInput,
+  readVehicleInput,
   vehicleSearchFilter,
 } from "@/lib/records";
 
@@ -90,7 +98,91 @@ describe("record messages", () => {
     expect(SERVICE_DATE_INVALID_MESSAGE).toBe("Podaj poprawną datę wykonania usługi (nie późniejszą niż dziś).");
     expect(VEHICLE_NOT_FOUND_MESSAGE).toBe("Nie znaleziono wybranego auta. Odśwież stronę i spróbuj ponownie.");
     expect(SERVICE_CREATED_MESSAGE).toBe("Usługa została zapisana.");
+    expect(CLIENT_UPDATED_MESSAGE).toBe("Dane klienta zostały zaktualizowane.");
+    expect(VEHICLE_UPDATED_MESSAGE).toBe("Dane auta zostały zaktualizowane.");
+    expect(SERVICE_UPDATED_MESSAGE).toBe("Usługa została zaktualizowana.");
     expect(SERVICE_FILTER_INVALID_MESSAGE).toBe("Nieprawidłowy filtr listy usług. Sprawdź daty i spróbuj ponownie.");
+  });
+});
+
+describe("readClientInput", () => {
+  it("trims the client fields without validating them", () => {
+    expect(readClientInput(buildForm({ full_name: `  ${FULL_NAME}  `, phone: `  ${PHONE}  ` }))).toEqual({
+      fullName: FULL_NAME,
+      phone: PHONE,
+    });
+    expect(readClientInput(buildForm({ full_name: "   ", phone: "" }))).toEqual({ fullName: "", phone: "" });
+  });
+
+  it("returns empty strings for missing fields", () => {
+    expect(readClientInput(buildForm({}))).toEqual({ fullName: "", phone: "" });
+  });
+});
+
+describe("readVehicleInput", () => {
+  it("trims the vehicle fields without validating them", () => {
+    const form = buildForm({
+      client_id: `  ${CLIENT_ID}  `,
+      make: `  ${MAKE}  `,
+      model: `  ${MODEL}  `,
+      registration_number: `  ${REGISTRATION_NUMBER}  `,
+    });
+
+    expect(readVehicleInput(form)).toEqual({
+      clientId: CLIENT_ID,
+      make: MAKE,
+      model: MODEL,
+      registrationNumber: REGISTRATION_NUMBER,
+    });
+    expect(
+      readVehicleInput(buildForm({ client_id: "not-a-uuid", make: "", model: "", registration_number: "" })),
+    ).toEqual({
+      clientId: "not-a-uuid",
+      make: "",
+      model: "",
+      registrationNumber: "",
+    });
+  });
+
+  it("returns empty strings for missing fields", () => {
+    expect(readVehicleInput(buildForm({}))).toEqual({
+      clientId: "",
+      make: "",
+      model: "",
+      registrationNumber: "",
+    });
+  });
+});
+
+describe("readServiceFieldsInput", () => {
+  it("trims the fields without validating the raw date", () => {
+    expect(
+      readServiceFieldsInput(buildForm({ service_date: "  2026-02-30  ", description: `  ${SERVICE_DESCRIPTION}  ` })),
+    ).toEqual({ serviceDate: "2026-02-30", description: SERVICE_DESCRIPTION });
+  });
+
+  it("returns empty strings for missing fields", () => {
+    expect(readServiceFieldsInput(buildForm({}))).toEqual({ serviceDate: "", description: "" });
+  });
+});
+
+describe("readServiceInput", () => {
+  it("composes the vehicle id with the service fields", () => {
+    const form = buildForm({
+      vehicle_id: `  ${SERVICE_VEHICLE_ID}  `,
+      service_date: `  ${SERVICE_DATE}  `,
+      description: `  ${SERVICE_DESCRIPTION}  `,
+    });
+
+    expect(readServiceInput(form)).toEqual({
+      vehicleId: SERVICE_VEHICLE_ID,
+      serviceDate: SERVICE_DATE,
+      description: SERVICE_DESCRIPTION,
+    });
+  });
+
+  it("returns empty strings for missing fields", () => {
+    expect(readServiceInput(buildForm({}))).toEqual({ vehicleId: "", serviceDate: "", description: "" });
   });
 });
 
@@ -276,6 +368,40 @@ describe("parseServiceForm", () => {
     expect(parseServiceForm(buildServiceForm({ service_date: "2026-12-14" }), TODAY)).toEqual({
       ok: true,
       value: { vehicleId: SERVICE_VEHICLE_ID, serviceDate: "2026-12-14", description: SERVICE_DESCRIPTION },
+    });
+  });
+});
+
+describe("parseServiceFields", () => {
+  it("rejects a whitespace-only description", () => {
+    expect(parseServiceFields(buildServiceForm({ description: "   " }), TODAY)).toEqual({
+      ok: false,
+      error: RECORD_INVALID_FORM_MESSAGE,
+    });
+  });
+
+  it("validates the description before the date", () => {
+    expect(parseServiceFields(buildServiceForm({ description: "   ", service_date: "2999-12-31" }), TODAY)).toEqual({
+      ok: false,
+      error: RECORD_INVALID_FORM_MESSAGE,
+    });
+  });
+
+  it("rejects a future date against the injected today", () => {
+    expect(parseServiceFields(buildServiceForm({ service_date: "2026-12-16" }), TODAY)).toEqual({
+      ok: false,
+      error: SERVICE_DATE_INVALID_MESSAGE,
+    });
+  });
+
+  it("accepts a valid date and description", () => {
+    expect(parseServiceFields(buildServiceForm({}), TODAY)).toEqual({
+      ok: true,
+      value: { serviceDate: SERVICE_DATE, description: SERVICE_DESCRIPTION },
+    });
+    expect(parseServiceFields(buildServiceForm({ service_date: TODAY }), TODAY)).toEqual({
+      ok: true,
+      value: { serviceDate: TODAY, description: SERVICE_DESCRIPTION },
     });
   });
 });
@@ -537,6 +663,9 @@ describe("normalizeRecordErrorMessage", () => {
   it("returns null for arbitrary text", () => {
     expect(normalizeRecordErrorMessage("Zmień dane tutaj: evil.example")).toBeNull();
     expect(normalizeRecordErrorMessage("created")).toBeNull();
+    expect(normalizeRecordErrorMessage(CLIENT_UPDATED_MESSAGE)).toBeNull();
+    expect(normalizeRecordErrorMessage(VEHICLE_UPDATED_MESSAGE)).toBeNull();
+    expect(normalizeRecordErrorMessage(SERVICE_UPDATED_MESSAGE)).toBeNull();
   });
 
   it("returns null for a missing message", () => {
@@ -552,6 +681,9 @@ describe("normalizeRecordInfoMessage", () => {
     ["vehicle-created", VEHICLE_CREATED_MESSAGE],
     ["client-created", CLIENT_CREATED_FOR_VEHICLE_MESSAGE],
     ["service-created", SERVICE_CREATED_MESSAGE],
+    ["client-updated", CLIENT_UPDATED_MESSAGE],
+    ["vehicle-updated", VEHICLE_UPDATED_MESSAGE],
+    ["service-updated", SERVICE_UPDATED_MESSAGE],
   ])("maps the %s info code to a Polish message", (code, message) => {
     expect(normalizeRecordInfoMessage(code)).toBe(message);
   });

@@ -20,6 +20,12 @@ export const VEHICLE_NOT_FOUND_MESSAGE = "Nie znaleziono wybranego auta. Odświe
 
 export const SERVICE_CREATED_MESSAGE = "Usługa została zapisana.";
 
+export const CLIENT_UPDATED_MESSAGE = "Dane klienta zostały zaktualizowane.";
+
+export const VEHICLE_UPDATED_MESSAGE = "Dane auta zostały zaktualizowane.";
+
+export const SERVICE_UPDATED_MESSAGE = "Usługa została zaktualizowana.";
+
 export const SERVICE_FILTER_INVALID_MESSAGE = "Nieprawidłowy filtr listy usług. Sprawdź daty i spróbuj ponownie.";
 
 export const SERVICE_PAGE_SIZE = 25;
@@ -58,14 +64,17 @@ const RECORD_INFO_MESSAGES = new Map<string, string>([
   ["vehicle-created", VEHICLE_CREATED_MESSAGE],
   ["client-created", CLIENT_CREATED_FOR_VEHICLE_MESSAGE],
   ["service-created", SERVICE_CREATED_MESSAGE],
+  ["client-updated", CLIENT_UPDATED_MESSAGE],
+  ["vehicle-updated", VEHICLE_UPDATED_MESSAGE],
+  ["service-updated", SERVICE_UPDATED_MESSAGE],
 ]);
 
-interface ClientFormValues {
+export interface ClientFormValues {
   fullName: string;
   phone: string;
 }
 
-interface VehicleFormValues {
+export interface VehicleFormValues {
   clientId: string;
   make: string;
   model: string;
@@ -114,9 +123,38 @@ function isCalendarDate(value: string): boolean {
   return parsed.toISOString().slice(0, 10) === value;
 }
 
+export function readClientInput(form: FormData): ClientFormValues {
+  return {
+    fullName: readTrimmedField(form, "full_name"),
+    phone: readTrimmedField(form, "phone"),
+  };
+}
+
+export function readVehicleInput(form: FormData): VehicleFormValues {
+  return {
+    clientId: readTrimmedField(form, "client_id"),
+    make: readTrimmedField(form, "make"),
+    model: readTrimmedField(form, "model"),
+    registrationNumber: readTrimmedField(form, "registration_number"),
+  };
+}
+
+export function readServiceFieldsInput(form: FormData): Pick<ServiceFormValues, "serviceDate" | "description"> {
+  return {
+    serviceDate: readTrimmedField(form, "service_date"),
+    description: readTrimmedField(form, "description"),
+  };
+}
+
+export function readServiceInput(form: FormData): ServiceFormValues {
+  return {
+    vehicleId: readTrimmedField(form, "vehicle_id"),
+    ...readServiceFieldsInput(form),
+  };
+}
+
 export function parseClientForm(form: FormData): ParseFormResult<ClientFormValues> {
-  const fullName = readTrimmedField(form, "full_name");
-  const phone = readTrimmedField(form, "phone");
+  const { fullName, phone } = readClientInput(form);
 
   if (!isWithinLimit(fullName, CLIENT_NAME_MAX_LENGTH) || !isWithinLimit(phone, CLIENT_PHONE_MAX_LENGTH)) {
     return { ok: false, error: RECORD_INVALID_FORM_MESSAGE };
@@ -126,10 +164,7 @@ export function parseClientForm(form: FormData): ParseFormResult<ClientFormValue
 }
 
 export function parseVehicleForm(form: FormData): ParseFormResult<VehicleFormValues> {
-  const clientId = readTrimmedField(form, "client_id");
-  const make = readTrimmedField(form, "make");
-  const model = readTrimmedField(form, "model");
-  const registrationNumber = readTrimmedField(form, "registration_number");
+  const { clientId, make, model, registrationNumber } = readVehicleInput(form);
 
   if (
     !isUuid(clientId) ||
@@ -143,15 +178,13 @@ export function parseVehicleForm(form: FormData): ParseFormResult<VehicleFormVal
   return { ok: true, value: { clientId, make, model, registrationNumber } };
 }
 
-export function parseServiceForm(
+export function parseServiceFields(
   form: FormData,
   today: string = currentDateInEuropeWarsaw(),
-): ParseFormResult<ServiceFormValues> {
-  const vehicleId = readTrimmedField(form, "vehicle_id");
-  const serviceDate = readTrimmedField(form, "service_date");
-  const description = readTrimmedField(form, "description");
+): ParseFormResult<Pick<ServiceFormValues, "serviceDate" | "description">> {
+  const { serviceDate, description } = readServiceFieldsInput(form);
 
-  if (!isUuid(vehicleId) || !isWithinLimit(description, SERVICE_DESCRIPTION_MAX_LENGTH)) {
+  if (!isWithinLimit(description, SERVICE_DESCRIPTION_MAX_LENGTH)) {
     return { ok: false, error: RECORD_INVALID_FORM_MESSAGE };
   }
 
@@ -159,7 +192,26 @@ export function parseServiceForm(
     return { ok: false, error: SERVICE_DATE_INVALID_MESSAGE };
   }
 
-  return { ok: true, value: { vehicleId, serviceDate, description } };
+  return { ok: true, value: { serviceDate, description } };
+}
+
+export function parseServiceForm(
+  form: FormData,
+  today: string = currentDateInEuropeWarsaw(),
+): ParseFormResult<ServiceFormValues> {
+  const { vehicleId } = readServiceInput(form);
+
+  if (!isUuid(vehicleId)) {
+    return { ok: false, error: RECORD_INVALID_FORM_MESSAGE };
+  }
+
+  const fields = parseServiceFields(form, today);
+
+  if (!fields.ok) {
+    return fields;
+  }
+
+  return { ok: true, value: { vehicleId, ...fields.value } };
 }
 
 export function parseServiceFilter(params: URLSearchParams): ParseFormResult<ServiceFilterValues> {
