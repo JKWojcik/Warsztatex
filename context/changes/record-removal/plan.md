@@ -411,30 +411,30 @@ Brak migracji i zmian schematu. Polityki `delete` (`clients_delete_own`, `vehicl
 
 #### Automated
 
-- [x] 2.1 Testy jednostkowe przechodzą: `npm test`
-- [x] 2.2 Lint przechodzi: `npm run lint`
-- [x] 2.3 Typecheck przechodzi: `npx astro sync && npx astro check`
-- [x] 2.4 Build przechodzi: `npm run build`
+- [x] 2.1 Testy jednostkowe przechodzą: `npm test` — 2bdc839
+- [x] 2.2 Lint przechodzi: `npm run lint` — 2bdc839
+- [x] 2.3 Typecheck przechodzi: `npx astro sync && npx astro check` — 2bdc839
+- [x] 2.4 Build przechodzi: `npm run build` — 2bdc839
 
 #### Manual
 
-- [x] 2.5 Ze strony auta link „Usuń” w wierszu usług otwiera `/services/[id]/delete` z datą, opisem, kontekstem auta i ostrzeżeniem; „Wróć do auta” wraca bez usuwania, a nagłówek „Akcje” i oba linki są czytelne w tabeli.
-- [x] 2.6 Potwierdzenie usuwa usługę i wraca na stronę auta z komunikatem „Usługa została usunięta.”, a usługa znika z historii; ponowne otwarcie `/services/[id]/delete` po usunięciu oraz nieznany lub cudzy UUID dają 404; „Edytuj” w innych wierszach nadal działa.
+- [x] 2.5 Ze strony auta link „Usuń” w wierszu usług otwiera `/services/[id]/delete` z datą, opisem, kontekstem auta i ostrzeżeniem; „Wróć do auta” wraca bez usuwania, a nagłówek „Akcje” i oba linki są czytelne w tabeli. — 2bdc839
+- [x] 2.6 Potwierdzenie usuwa usługę i wraca na stronę auta z komunikatem „Usługa została usunięta.”, a usługa znika z historii; ponowne otwarcie `/services/[id]/delete` po usunięciu oraz nieznany lub cudzy UUID dają 404; „Edytuj” w innych wierszach nadal działa. — 2bdc839
 
 ### Phase 3: Usuwanie auta
 
 #### Automated
 
-- [ ] 3.1 Testy jednostkowe przechodzą: `npm test`
-- [ ] 3.2 Lint przechodzi: `npm run lint`
-- [ ] 3.3 Typecheck przechodzi: `npx astro sync && npx astro check`
-- [ ] 3.4 Build przechodzi: `npm run build`
+- [x] 3.1 Testy jednostkowe przechodzą: `npm test`
+- [x] 3.2 Lint przechodzi: `npm run lint`
+- [x] 3.3 Typecheck przechodzi: `npx astro sync && npx astro check`
+- [x] 3.4 Build przechodzi: `npm run build`
 
 #### Manual
 
-- [ ] 3.5 Z listy aut, strony auta i tabeli aut klienta link „Usuń” otwiera `/vehicles/[id]/delete` z numerem, marką/model i ostrzeżeniem o usunięciu historii usług; „Wróć do auta” wraca bez usuwania.
-- [ ] 3.6 Potwierdzenie usuwa auto wraz z usługami i wraca na stronę klienta z komunikatem „Auto zostało usunięte.”; auto znika z listy aut i tabeli klienta, a strona usuniętego auta daje 404; nieznany lub cudzy UUID daje 404.
-- [ ] 3.7 Linki „Usuń” w klikalnych wierszach listy aut i tabeli klienta otwierają potwierdzenie, nie stronę rekordu; nagłówek „Akcje” i układ tabeli pozostają czytelne.
+- [x] 3.5 Z listy aut, strony auta i tabeli aut klienta link „Usuń” otwiera `/vehicles/[id]/delete` z numerem, marką/model i ostrzeżeniem o usunięciu historii usług; „Wróć do auta” wraca bez usuwania.
+- [x] 3.6 Potwierdzenie usuwa auto wraz z usługami i wraca na stronę klienta z komunikatem „Auto zostało usunięte.”; auto znika z listy aut i tabeli klienta, a strona usuniętego auta daje 404; nieznany lub cudzy UUID daje 404.
+- [x] 3.7 Linki „Usuń” w klikalnych wierszach listy aut i tabeli klienta otwierają potwierdzenie, nie stronę rekordu; nagłówek „Akcje” i układ tabeli pozostają czytelne.
 
 ### Phase 4: Usuwanie klienta
 

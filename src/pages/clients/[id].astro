@@ -168,7 +168,10 @@ if (notFound) {
 
 const infoCode = Astro.url.searchParams.get("info");
 const infoMessage =
-  infoCode === "created" || infoCode === "client-updated" || infoCode === "vehicle-created"
+  infoCode === "created" ||
+  infoCode === "client-updated" ||
+  infoCode === "vehicle-created" ||
+  infoCode === "vehicle-deleted"
     ? normalizeRecordInfoMessage(infoCode)
     : null;
 
@@ -365,7 +368,7 @@ if (notFound) {
                                   Dodano {createdArrow}
                                 </a>
                               </th>
-                              <th class="px-3 py-2 font-medium">Edycja</th>
+                              <th class="px-3 py-2 font-medium">Akcje</th>
                             </tr>
                           </thead>
                           <tbody class="divide-y divide-white/10">
@@ -379,9 +382,14 @@ if (notFound) {
                                 </td>
                                 <td class="px-3 py-2 text-blue-100/60">{formatRecordDate(vehicle.created_at)}</td>
                                 <td class="px-3 py-2">
-                                  <a href={`/vehicles/${vehicle.id}/edit`} class="text-purple-300 hover:underline">
-                                    Edytuj
-                                  </a>
+                                  <div class="inline-flex items-center gap-3">
+                                    <a href={`/vehicles/${vehicle.id}/edit`} class="text-purple-300 hover:underline">
+                                      Edytuj
+                                    </a>
+                                    <a href={`/vehicles/${vehicle.id}/delete`} class="text-red-300 hover:underline">
+                                      Usuń
+                                    </a>
+                                  </div>
                                 </td>
                               </tr>
                             ))}
