@@ -19,8 +19,7 @@ interface DeleteCapture {
   table: string | null;
   deleteCalled: boolean;
   columns: string | null;
-  eqColumn: string | null;
-  eqValue: string | null;
+  eqCalls: [string, string][];
 }
 
 interface DeleteBuilderStub {
@@ -31,7 +30,7 @@ interface DeleteBuilderStub {
 }
 
 function createDeleteCapture(): DeleteCapture {
-  return { table: null, deleteCalled: false, columns: null, eqColumn: null, eqValue: null };
+  return { table: null, deleteCalled: false, columns: null, eqCalls: [] };
 }
 
 function stubDelete(outcome: DeleteOutcome, capture: DeleteCapture): SupabaseClientStub {
@@ -41,8 +40,7 @@ function stubDelete(outcome: DeleteOutcome, capture: DeleteCapture): SupabaseCli
       return builder;
     },
     eq(column, value) {
-      capture.eqColumn = column;
-      capture.eqValue = value;
+      capture.eqCalls.push([column, value]);
       return builder;
     },
     select(columns) {
@@ -65,8 +63,7 @@ function stubDelete(outcome: DeleteOutcome, capture: DeleteCapture): SupabaseCli
 function expectDeleteQuery(capture: DeleteCapture, table: string, id: string): void {
   expect(capture.table).toBe(table);
   expect(capture.deleteCalled).toBe(true);
-  expect(capture.eqColumn).toBe("id");
-  expect(capture.eqValue).toBe(id);
+  expect(capture.eqCalls).toEqual([["id", id]]);
   expect(capture.columns).toBe("id");
 }
 

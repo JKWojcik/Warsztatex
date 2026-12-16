@@ -48,7 +48,7 @@ Historia wykonanych usług nie jest zapisana w jednym miejscu — żyje w pamię
 | S-03  | service-history-entry           | właściciel zapisuje wykonaną usługę z datą dla wybranego auta i widzi listę usług tego auta                    | S-02          | FR-005, FR-006                                                        | done |
 | S-04  | grounded-service-history-search | właściciel zadaje pytanie o historię tekstem lub głosem i dostaje odpowiedź wskazującą właściwe zapisane usługi | S-03, F-02    | FR-009, FR-010, FR-011, US-01; NFR (odpowiedzi AI w języku pytania); Success Criteria (Secondary: źródła odpowiedzi) | proposed |
 | S-05  | record-correction               | właściciel poprawia zapisane dane klientów, aut i usług                                                       | S-02, S-03    | FR-007                                                                | done    |
-| S-06  | record-removal                  | właściciel usuwa zapisane dane klientów, aut i usług, z jawnym potwierdzeniem                                | S-02, S-03    | FR-008                                                                | proposed |
+| S-06  | record-removal                  | właściciel usuwa zapisane dane klientów, aut i usług, z jawnym potwierdzeniem                                | S-02, S-03    | FR-008                                                                | in-progress |
 
 ## Baseline
 
@@ -162,7 +162,7 @@ Foundations below assume these are present and do NOT re-scaffold them.
 - **Blockers:** —
 - **Unknowns:** —
 - **Risk:** Usuwanie wymaga obsługi powiązań klient → auto → usługi i świadomego potwierdzenia, inaczej łatwo naruszyć warunek ochronny o trwałości danych.
-- **Status:** proposed
+- **Status:** in-progress
 
 ## Backlog Handoff
 
