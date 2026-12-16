@@ -734,16 +734,16 @@ Faza 6 zmienia decyzję z fazy 4: `/` staje się jedyną stroną startu i pytani
 
 #### Automated
 
-- [x] 6.1 Testy middleware i tras auth przechodzą: `npx vitest run src/middleware.test.ts src/lib/auth-routes.test.ts`
-- [x] 6.2 Pełny zestaw testów przechodzi: `npm test`
-- [x] 6.3 Lint przechodzi: `npm run lint`
-- [x] 6.4 Typecheck przechodzi: `npx astro sync && npx astro check`
-- [x] 6.5 Build przechodzi z zastępczymi kluczami: `$env:GEMINI_API_KEY="ci-placeholder"; $env:GROQ_API_KEY="ci-placeholder"; npm run build`
-- [x] 6.6 Smoke anonimowy przechodzi na preview: `$env:SMOKE_ANONYMOUS="1"; $env:BASE_URL="http://localhost:4321"; npm run smoke`
-- [x] 6.7 Smoke zapisowy przechodzi na lokalnym Supabase i preview: `$env:SMOKE_WRITE_STEPS="1"; $env:BASE_URL="http://localhost:4321"; npm run smoke`
+- [x] 6.1 Testy middleware i tras auth przechodzą: `npx vitest run src/middleware.test.ts src/lib/auth-routes.test.ts` — 58329ca
+- [x] 6.2 Pełny zestaw testów przechodzi: `npm test` — 58329ca
+- [x] 6.3 Lint przechodzi: `npm run lint` — 58329ca
+- [x] 6.4 Typecheck przechodzi: `npx astro sync && npx astro check` — 58329ca
+- [x] 6.5 Build przechodzi z zastępczymi kluczami: `$env:GEMINI_API_KEY="ci-placeholder"; $env:GROQ_API_KEY="ci-placeholder"; npm run build` — 58329ca
+- [x] 6.6 Smoke anonimowy przechodzi na preview: `$env:SMOKE_ANONYMOUS="1"; $env:BASE_URL="http://localhost:4321"; npm run smoke` — 58329ca
+- [x] 6.7 Smoke zapisowy przechodzi na lokalnym Supabase i preview: `$env:SMOKE_WRITE_STEPS="1"; $env:BASE_URL="http://localhost:4321"; npm run smoke` — 58329ca
 
 #### Manual
 
-- [x] 6.8 Anonimowy `/` pokazuje dotychczasowy ekran startowy z „Zaloguj się”/„Załóż konto”; `/ask` zwraca 404; zalogowany `/` pokazuje kompaktowe hero + dominujący panel pytania; brak informacji o przetwarzaniu danych.
-- [x] 6.9 Po logowaniu/rejestracji użytkownik trafia na `/`; zalogowany na `/auth/signin` lub `/auth/signup` trafia na `/`; dashboard ma kafelek „Zapytaj o historię” prowadzący na `/`; nawigacja ma „Start” i nie ma „Zapytaj”.
-- [x] 6.10 Konto bez danych: `/` pokazuje panel oraz pusty stan z linkami „Dodaj klienta”, „Dodaj auto”, „Przejdź do pulpitu”; po dodaniu danych CTA znika, a pytanie głosowe/tekstowe działa na `/` bez błędów konsoli/hydratacji; układ responsywny z panelem jako głównym elementem.
+- [x] 6.8 Anonimowy `/` pokazuje dotychczasowy ekran startowy z „Zaloguj się”/„Załóż konto”; `/ask` zwraca 404; zalogowany `/` pokazuje kompaktowe hero + dominujący panel pytania; brak informacji o przetwarzaniu danych. — 58329ca
+- [x] 6.9 Po logowaniu/rejestracji użytkownik trafia na `/`; zalogowany na `/auth/signin` lub `/auth/signup` trafia na `/`; dashboard ma kafelek „Zapytaj o historię” prowadzący na `/`; nawigacja ma „Start” i nie ma „Zapytaj”. — 58329ca
+- [x] 6.10 Konto bez danych: `/` pokazuje panel oraz pusty stan z linkami „Dodaj klienta”, „Dodaj auto”, „Przejdź do pulpitu”; po dodaniu danych CTA znika, a pytanie głosowe/tekstowe działa na `/` bez błędów konsoli/hydratacji; układ responsywny z panelem jako głównym elementem. — 58329ca
