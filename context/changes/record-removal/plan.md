@@ -402,24 +402,24 @@ Brak migracji i zmian schematu. Polityki `delete` (`clients_delete_own`, `vehicl
 
 #### Automated
 
-- [x] 1.1 Testy jednostkowe nowych modułów przechodzą: `npx vitest run src/lib/records.test.ts src/lib/record-deletions.test.ts`
-- [x] 1.2 Pełny zestaw testów przechodzi: `npm test`
-- [x] 1.3 Lint przechodzi: `npm run lint`
-- [x] 1.4 Typecheck przechodzi: `npx astro sync && npx astro check`
+- [x] 1.1 Testy jednostkowe nowych modułów przechodzą: `npx vitest run src/lib/records.test.ts src/lib/record-deletions.test.ts` — b6678da
+- [x] 1.2 Pełny zestaw testów przechodzi: `npm test` — b6678da
+- [x] 1.3 Lint przechodzi: `npm run lint` — b6678da
+- [x] 1.4 Typecheck przechodzi: `npx astro sync && npx astro check` — b6678da
 
 ### Phase 2: Usuwanie usługi
 
 #### Automated
 
-- [ ] 2.1 Testy jednostkowe przechodzą: `npm test`
-- [ ] 2.2 Lint przechodzi: `npm run lint`
-- [ ] 2.3 Typecheck przechodzi: `npx astro sync && npx astro check`
-- [ ] 2.4 Build przechodzi: `npm run build`
+- [x] 2.1 Testy jednostkowe przechodzą: `npm test`
+- [x] 2.2 Lint przechodzi: `npm run lint`
+- [x] 2.3 Typecheck przechodzi: `npx astro sync && npx astro check`
+- [x] 2.4 Build przechodzi: `npm run build`
 
 #### Manual
 
-- [ ] 2.5 Ze strony auta link „Usuń” w wierszu usług otwiera `/services/[id]/delete` z datą, opisem, kontekstem auta i ostrzeżeniem; „Wróć do auta” wraca bez usuwania, a nagłówek „Akcje” i oba linki są czytelne w tabeli.
-- [ ] 2.6 Potwierdzenie usuwa usługę i wraca na stronę auta z komunikatem „Usługa została usunięta.”, a usługa znika z historii; ponowne otwarcie `/services/[id]/delete` po usunięciu oraz nieznany lub cudzy UUID dają 404; „Edytuj” w innych wierszach nadal działa.
+- [x] 2.5 Ze strony auta link „Usuń” w wierszu usług otwiera `/services/[id]/delete` z datą, opisem, kontekstem auta i ostrzeżeniem; „Wróć do auta” wraca bez usuwania, a nagłówek „Akcje” i oba linki są czytelne w tabeli.
+- [x] 2.6 Potwierdzenie usuwa usługę i wraca na stronę auta z komunikatem „Usługa została usunięta.”, a usługa znika z historii; ponowne otwarcie `/services/[id]/delete` po usunięciu oraz nieznany lub cudzy UUID dają 404; „Edytuj” w innych wierszach nadal działa.
 
 ### Phase 3: Usuwanie auta
 
