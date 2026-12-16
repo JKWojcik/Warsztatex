@@ -26,6 +26,22 @@ export const VEHICLE_UPDATED_MESSAGE = "Dane auta zostały zaktualizowane.";
 
 export const SERVICE_UPDATED_MESSAGE = "Usługa została zaktualizowana.";
 
+export const CLIENT_DELETED_MESSAGE = "Klient został usunięty.";
+
+export const VEHICLE_DELETED_MESSAGE = "Auto zostało usunięte.";
+
+export const SERVICE_DELETED_MESSAGE = "Usługa została usunięta.";
+
+export const RECORD_DELETE_FAILED_MESSAGE = "Nie udało się usunąć danych. Spróbuj ponownie.";
+
+export const CLIENT_DELETE_WARNING =
+  "Usunięcie klienta usunie także wszystkie jego auta oraz historię ich usług. Tej operacji nie można cofnąć.";
+
+export const VEHICLE_DELETE_WARNING =
+  "Usunięcie auta usunie także całą jego historię usług. Tej operacji nie można cofnąć.";
+
+export const SERVICE_DELETE_WARNING = "Usunięcie usługi jest nieodwracalne.";
+
 export const SERVICE_FILTER_INVALID_MESSAGE = "Nieprawidłowy filtr listy usług. Sprawdź daty i spróbuj ponownie.";
 
 export const SERVICE_PAGE_SIZE = 25;
@@ -69,6 +85,9 @@ const RECORD_INFO_MESSAGES = new Map<string, string>([
   ["client-updated", CLIENT_UPDATED_MESSAGE],
   ["vehicle-updated", VEHICLE_UPDATED_MESSAGE],
   ["service-updated", SERVICE_UPDATED_MESSAGE],
+  ["client-deleted", CLIENT_DELETED_MESSAGE],
+  ["vehicle-deleted", VEHICLE_DELETED_MESSAGE],
+  ["service-deleted", SERVICE_DELETED_MESSAGE],
 ]);
 
 export interface ClientFormValues {

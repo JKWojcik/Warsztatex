@@ -2,19 +2,26 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   CLIENT_CREATED_FOR_VEHICLE_MESSAGE,
   CLIENT_CREATED_MESSAGE,
+  CLIENT_DELETE_WARNING,
+  CLIENT_DELETED_MESSAGE,
   CLIENT_NOT_FOUND_MESSAGE,
   CLIENT_UPDATED_MESSAGE,
   DUPLICATE_REGISTRATION_MESSAGE,
   RECORDS_NOT_CONFIGURED_MESSAGE,
+  RECORD_DELETE_FAILED_MESSAGE,
   RECORD_INVALID_FORM_MESSAGE,
   RECORD_SAVE_FAILED_MESSAGE,
   SERVICE_CREATED_MESSAGE,
   SERVICE_DATE_INVALID_MESSAGE,
+  SERVICE_DELETE_WARNING,
+  SERVICE_DELETED_MESSAGE,
   SERVICE_FILTER_INVALID_MESSAGE,
   SERVICE_PAGE_SIZE,
   SERVICE_UPDATED_MESSAGE,
   LIST_FILTER_INVALID_MESSAGE,
   VEHICLE_CREATED_MESSAGE,
+  VEHICLE_DELETE_WARNING,
+  VEHICLE_DELETED_MESSAGE,
   VEHICLE_NOT_FOUND_MESSAGE,
   VEHICLE_UPDATED_MESSAGE,
   currentDateInEuropeWarsaw,
@@ -101,6 +108,17 @@ describe("record messages", () => {
     expect(CLIENT_UPDATED_MESSAGE).toBe("Dane klienta zostały zaktualizowane.");
     expect(VEHICLE_UPDATED_MESSAGE).toBe("Dane auta zostały zaktualizowane.");
     expect(SERVICE_UPDATED_MESSAGE).toBe("Usługa została zaktualizowana.");
+    expect(CLIENT_DELETED_MESSAGE).toBe("Klient został usunięty.");
+    expect(VEHICLE_DELETED_MESSAGE).toBe("Auto zostało usunięte.");
+    expect(SERVICE_DELETED_MESSAGE).toBe("Usługa została usunięta.");
+    expect(RECORD_DELETE_FAILED_MESSAGE).toBe("Nie udało się usunąć danych. Spróbuj ponownie.");
+    expect(CLIENT_DELETE_WARNING).toBe(
+      "Usunięcie klienta usunie także wszystkie jego auta oraz historię ich usług. Tej operacji nie można cofnąć.",
+    );
+    expect(VEHICLE_DELETE_WARNING).toBe(
+      "Usunięcie auta usunie także całą jego historię usług. Tej operacji nie można cofnąć.",
+    );
+    expect(SERVICE_DELETE_WARNING).toBe("Usunięcie usługi jest nieodwracalne.");
     expect(SERVICE_FILTER_INVALID_MESSAGE).toBe("Nieprawidłowy filtr listy usług. Sprawdź daty i spróbuj ponownie.");
   });
 });
@@ -684,6 +702,9 @@ describe("normalizeRecordInfoMessage", () => {
     ["client-updated", CLIENT_UPDATED_MESSAGE],
     ["vehicle-updated", VEHICLE_UPDATED_MESSAGE],
     ["service-updated", SERVICE_UPDATED_MESSAGE],
+    ["client-deleted", CLIENT_DELETED_MESSAGE],
+    ["vehicle-deleted", VEHICLE_DELETED_MESSAGE],
+    ["service-deleted", SERVICE_DELETED_MESSAGE],
   ])("maps the %s info code to a Polish message", (code, message) => {
     expect(normalizeRecordInfoMessage(code)).toBe(message);
   });
