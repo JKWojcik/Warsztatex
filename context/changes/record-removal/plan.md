@@ -425,31 +425,31 @@ Brak migracji i zmian schematu. Polityki `delete` (`clients_delete_own`, `vehicl
 
 #### Automated
 
-- [x] 3.1 Testy jednostkowe przechodzą: `npm test`
-- [x] 3.2 Lint przechodzi: `npm run lint`
-- [x] 3.3 Typecheck przechodzi: `npx astro sync && npx astro check`
-- [x] 3.4 Build przechodzi: `npm run build`
+- [x] 3.1 Testy jednostkowe przechodzą: `npm test` — 69eaf15
+- [x] 3.2 Lint przechodzi: `npm run lint` — 69eaf15
+- [x] 3.3 Typecheck przechodzi: `npx astro sync && npx astro check` — 69eaf15
+- [x] 3.4 Build przechodzi: `npm run build` — 69eaf15
 
 #### Manual
 
-- [x] 3.5 Z listy aut, strony auta i tabeli aut klienta link „Usuń” otwiera `/vehicles/[id]/delete` z numerem, marką/model i ostrzeżeniem o usunięciu historii usług; „Wróć do auta” wraca bez usuwania.
-- [x] 3.6 Potwierdzenie usuwa auto wraz z usługami i wraca na stronę klienta z komunikatem „Auto zostało usunięte.”; auto znika z listy aut i tabeli klienta, a strona usuniętego auta daje 404; nieznany lub cudzy UUID daje 404.
-- [x] 3.7 Linki „Usuń” w klikalnych wierszach listy aut i tabeli klienta otwierają potwierdzenie, nie stronę rekordu; nagłówek „Akcje” i układ tabeli pozostają czytelne.
+- [x] 3.5 Z listy aut, strony auta i tabeli aut klienta link „Usuń” otwiera `/vehicles/[id]/delete` z numerem, marką/model i ostrzeżeniem o usunięciu historii usług; „Wróć do auta” wraca bez usuwania. — 69eaf15
+- [x] 3.6 Potwierdzenie usuwa auto wraz z usługami i wraca na stronę klienta z komunikatem „Auto zostało usunięte.”; auto znika z listy aut i tabeli klienta, a strona usuniętego auta daje 404; nieznany lub cudzy UUID daje 404. — 69eaf15
+- [x] 3.7 Linki „Usuń” w klikalnych wierszach listy aut i tabeli klienta otwierają potwierdzenie, nie stronę rekordu; nagłówek „Akcje” i układ tabeli pozostają czytelne. — 69eaf15
 
 ### Phase 4: Usuwanie klienta
 
 #### Automated
 
-- [ ] 4.1 Testy jednostkowe przechodzą: `npm test`
-- [ ] 4.2 Lint przechodzi: `npm run lint`
-- [ ] 4.3 Typecheck przechodzi: `npx astro sync && npx astro check`
-- [ ] 4.4 Build przechodzi: `npm run build`
+- [x] 4.1 Testy jednostkowe przechodzą: `npm test`
+- [x] 4.2 Lint przechodzi: `npm run lint`
+- [x] 4.3 Typecheck przechodzi: `npx astro sync && npx astro check`
+- [x] 4.4 Build przechodzi: `npm run build`
 
 #### Manual
 
-- [ ] 4.5 Z listy klientów i strony klienta link „Usuń” otwiera `/clients/[id]/delete` z nazwą, telefonem i ostrzeżeniem o usunięciu aut i historii usług; „Wróć do klienta” wraca bez usuwania.
-- [ ] 4.6 Potwierdzenie usuwa klienta i wraca na `/clients` z komunikatem „Klient został usunięty.” na zielonym banerze; klient znika z listy, a jego auta i usługi są usunięte; nieznany lub cudzy UUID daje 404.
-- [ ] 4.7 Link „Usuń” w klikalnym wierszu listy klientów otwiera potwierdzenie, nie stronę klienta; wyszukiwarka, sortowanie i paginacja listy klientów działają po zmianach.
+- [x] 4.5 Z listy klientów i strony klienta link „Usuń” otwiera `/clients/[id]/delete` z nazwą, telefonem i ostrzeżeniem o usunięciu aut i historii usług; „Wróć do klienta” wraca bez usuwania.
+- [x] 4.6 Potwierdzenie usuwa klienta i wraca na `/clients` z komunikatem „Klient został usunięty.” na zielonym banerze; klient znika z listy, a jego auta i usługi są usunięte; nieznany lub cudzy UUID daje 404.
+- [x] 4.7 Link „Usuń” w klikalnym wierszu listy klientów otwiera potwierdzenie, nie stronę klienta; wyszukiwarka, sortowanie i paginacja listy klientów działają po zmianach.
 
 ### Phase 5: Izolacja w bazie, smoke, dokumentacja i pełna weryfikacja
 

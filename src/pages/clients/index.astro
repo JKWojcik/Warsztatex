@@ -10,6 +10,7 @@ import {
   LIST_PAGE_SIZE,
   clientSearchFilter,
   formatRecordDate,
+  normalizeRecordInfoMessage,
   parseClientSort,
   parseListQuery,
   parsePage,
@@ -145,6 +146,9 @@ const createdSortHref = buildQuery(1, sort === "newest" ? "oldest" : "newest");
 const nameArrow = sort === "name" ? "▲" : sort === "name-desc" ? "▼" : "";
 const carsArrow = sort === "cars" ? "▲" : sort === "cars-desc" ? "▼" : "";
 const createdArrow = sort === "newest" ? "▼" : sort === "oldest" ? "▲" : "";
+
+const infoCode = Astro.url.searchParams.get("info");
+const infoMessage = infoCode === "client-deleted" ? normalizeRecordInfoMessage(infoCode) : null;
 ---
 
 <Layout title="Klienci — Warsztatex">
@@ -162,6 +166,12 @@ const createdArrow = sort === "newest" ? "▼" : sort === "oldest" ? "▲" : "";
           Dodaj klienta
         </a>
       </header>
+
+      {infoMessage && (
+        <p class="mb-4 rounded-lg border border-emerald-500/30 bg-emerald-900/30 px-3 py-2 text-sm text-emerald-300">
+          {infoMessage}
+        </p>
+      )}
 
       <form
         method="GET"
@@ -259,7 +269,7 @@ const createdArrow = sort === "newest" ? "▼" : sort === "oldest" ? "▲" : "";
                       Dodano {createdArrow}
                     </a>
                   </th>
-                  <th class="px-4 py-3 text-right font-medium">Edycja</th>
+                  <th class="px-4 py-3 text-right font-medium">Akcje</th>
                 </tr>
               </thead>
               <tbody class="divide-y divide-white/10">
@@ -278,9 +288,14 @@ const createdArrow = sort === "newest" ? "▼" : sort === "oldest" ? "▲" : "";
                     </td>
                     <td class="px-4 py-3 text-blue-100/60">{formatRecordDate(client.created_at)}</td>
                     <td class="px-4 py-3 text-right">
-                      <a href={`/clients/${client.id}/edit`} class="text-purple-300 hover:underline">
-                        Edytuj
-                      </a>
+                      <div class="inline-flex items-center gap-3">
+                        <a href={`/clients/${client.id}/edit`} class="text-purple-300 hover:underline">
+                          Edytuj
+                        </a>
+                        <a href={`/clients/${client.id}/delete`} class="text-red-300 hover:underline">
+                          Usuń
+                        </a>
+                      </div>
                     </td>
                   </tr>
                 ))}
