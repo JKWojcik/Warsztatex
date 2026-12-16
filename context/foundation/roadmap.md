@@ -46,7 +46,7 @@ Historia wykonanych usług nie jest zapisana w jednym miejscu — żyje w pamię
 | S-01  | owner-account-access            | właściciel trafia na ekran startowy aplikacji, zakłada konto lub loguje się; zalogowany trafia od razu do panelu | —             | FR-001, FR-002; NFR (interfejs po polsku); Access Control (stan zalogowania) | done |
 | S-02  | client-and-vehicle-records      | właściciel dodaje klienta i przypisane do niego auto oraz widzi ich listę                                     | S-01, F-01    | FR-003, FR-004, FR-006                                                | done     |
 | S-03  | service-history-entry           | właściciel zapisuje wykonaną usługę z datą dla wybranego auta i widzi listę usług tego auta                    | S-02          | FR-005, FR-006                                                        | done |
-| S-04  | grounded-service-history-search | właściciel zadaje pytanie o historię tekstem lub głosem i dostaje odpowiedź wskazującą właściwe zapisane usługi | S-03, F-02    | FR-009, FR-010, FR-011, US-01; NFR (odpowiedzi AI w języku pytania); Success Criteria (Secondary: źródła odpowiedzi) | in-progress |
+| S-04  | grounded-service-history-search | właściciel zadaje pytanie o historię tekstem lub głosem i dostaje odpowiedź wskazującą właściwe zapisane usługi | S-03, F-02    | FR-009, FR-010, FR-011, US-01; NFR (odpowiedzi AI w języku pytania); Success Criteria (Secondary: źródła odpowiedzi) | done |
 | S-05  | record-correction               | właściciel poprawia zapisane dane klientów, aut i usług                                                       | S-02, S-03    | FR-007                                                                | done    |
 | S-06  | record-removal                  | właściciel usuwa zapisane dane klientów, aut i usług, z jawnym potwierdzeniem                                | S-02, S-03    | FR-008                                                                | done |
 
@@ -138,7 +138,7 @@ Foundations below assume these are present and do NOT re-scaffold them.
 - **Blockers:** —
 - **Unknowns:** —
 - **Risk:** Gwiazda przewodnia; jakość zależy od dwóch nowych integracji — modelu AI i polskiego rozpoznawania mowy — a odpowiedź musi mieścić się w 10 s i nie zmyślać usług.
-- **Status:** in-progress
+- **Status:** done
 
 ### S-05: Poprawianie zapisanych danych
 
@@ -203,3 +203,4 @@ _Pusty — to pierwszy kamień milowy; wpisy pojawiają się przy zamykaniu kole
 - **S-03: Właściciel zapisuje wykonaną usługę z datą dla wybranego auta i widzi listę usług tego auta.** — Archived 2026-12-15 → `context/archive/2026-12-15-service-history-entry/`. Lesson: —.
 - **S-05: Właściciel poprawia zapisane dane klientów, aut i usług.** — Archived 2026-12-16 → `context/archive/2026-12-15-record-correction/`. Lesson: —.
 - **S-06: Właściciel usuwa zapisane dane klientów, aut i usług, z jawnym potwierdzeniem.** — Archived 2026-12-16 → `context/archive/2026-12-16-record-removal/`. Lesson: —.
+- **S-04: Właściciel zadaje pytanie o historię tekstem lub głosem i otrzymuje odpowiedź wskazującą właściwe zapisane usługi, opartą wyłącznie na jego danych.** — Archived 2026-12-16 → `context/archive/2026-12-16-grounded-service-history-search/`. Lesson: —.
