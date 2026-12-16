@@ -24,6 +24,8 @@ jobs:
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_KEY: ${{ secrets.SUPABASE_KEY }}
+          GEMINI_API_KEY: ci-placeholder
+          GROQ_API_KEY: ci-placeholder
       - name: Reject test routes in build
         run: |
           if grep -qE '"route": ".*\.test"' dist/server/entry.mjs; then
@@ -47,7 +49,7 @@ jobs:
       - name: Configure secrets for build and preview
         run: |
           source supabase.env
-          printf 'SUPABASE_URL=%s\nSUPABASE_KEY=%s\n' "$API_URL" "$ANON_KEY" > .env
+          printf 'SUPABASE_URL=%s\nSUPABASE_KEY=%s\nGEMINI_API_KEY=ci-placeholder\nGROQ_API_KEY=ci-placeholder\n' "$API_URL" "$ANON_KEY" > .env
           cp .env .dev.vars
       - name: Reset database and run RLS tests
         run: |
@@ -89,22 +91,30 @@ jobs:
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_KEY: ${{ secrets.SUPABASE_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
         run: |
           test -n "$CLOUDFLARE_API_TOKEN"
           test -n "$CLOUDFLARE_ACCOUNT_ID"
           test -n "$SUPABASE_URL"
           test -n "$SUPABASE_KEY"
+          test -n "$GEMINI_API_KEY"
+          test -n "$GROQ_API_KEY"
       - name: Write Worker secrets file
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_KEY: ${{ secrets.SUPABASE_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
         run: |
-          node -e 'const fs=require("node:fs");const p=process.env.RUNNER_TEMP+"/wrangler-secrets.json";fs.writeFileSync(p,JSON.stringify({SUPABASE_URL:process.env.SUPABASE_URL,SUPABASE_KEY:process.env.SUPABASE_KEY}));'
+          node -e 'const fs=require("node:fs");const p=process.env.RUNNER_TEMP+"/wrangler-secrets.json";fs.writeFileSync(p,JSON.stringify({SUPABASE_URL:process.env.SUPABASE_URL,SUPABASE_KEY:process.env.SUPABASE_KEY,GEMINI_API_KEY:process.env.GEMINI_API_KEY,GROQ_API_KEY:process.env.GROQ_API_KEY}));'
       - name: Build
         run: npm run build
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_KEY: ${{ secrets.SUPABASE_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
       - name: Deploy to Cloudflare Workers
         run: npx wrangler deploy --secrets-file "$RUNNER_TEMP/wrangler-secrets.json"
       - name: Remove secrets file

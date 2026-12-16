@@ -581,24 +581,24 @@ Faza domyka pokrycie smoke bez wywołań zewnętrznych dostawców, aktualizuje d
 
 #### Automated
 
-- [x] 1.1 Testy jednostkowe nowych modułów przechodzą: `npx vitest run src/lib/ai/grounding.test.ts src/lib/ai/validation.test.ts`
-- [x] 1.2 Pełny zestaw testów przechodzi: `npm test`
-- [x] 1.3 Lint przechodzi: `npm run lint`
-- [x] 1.4 Typecheck przechodzi: `npx astro sync && npx astro check`
+- [x] 1.1 Testy jednostkowe nowych modułów przechodzą: `npx vitest run src/lib/ai/grounding.test.ts src/lib/ai/validation.test.ts` — 921a708
+- [x] 1.2 Pełny zestaw testów przechodzi: `npm test` — 921a708
+- [x] 1.3 Lint przechodzi: `npm run lint` — 921a708
+- [x] 1.4 Typecheck przechodzi: `npx astro sync && npx astro check` — 921a708
 
 ### Phase 2: Konfiguracja i klienci dostawców
 
 #### Automated
 
-- [ ] 2.1 Testy klientów dostawców przechodzą: `npx vitest run src/lib/ai/gemini.test.ts src/lib/ai/groq.test.ts`
-- [ ] 2.2 Pełny zestaw testów przechodzi: `npm test`
-- [ ] 2.3 Lint przechodzi: `npm run lint`
-- [ ] 2.4 Typecheck przechodzi: `npx astro sync && npx astro check`
-- [ ] 2.5 Build przechodzi z zastępczymi kluczami: `$env:GEMINI_API_KEY="ci-placeholder"; $env:GROQ_API_KEY="ci-placeholder"; npm run build`
+- [x] 2.1 Testy klientów dostawców przechodzą: `npx vitest run src/lib/ai/gemini.test.ts src/lib/ai/groq.test.ts`
+- [x] 2.2 Pełny zestaw testów przechodzi: `npm test`
+- [x] 2.3 Lint przechodzi: `npm run lint`
+- [x] 2.4 Typecheck przechodzi: `npx astro sync && npx astro check`
+- [x] 2.5 Build przechodzi z zastępczymi kluczami: `$env:GEMINI_API_KEY="ci-placeholder"; $env:GROQ_API_KEY="ci-placeholder"; npm run build`
 
 #### Manual
 
-- [ ] 2.6 `npm run build` bez ustawionych `GEMINI_API_KEY`/`GROQ_API_KEY` kończy się błędem `EnvInvalidVariables` wskazującym brakujące klucze, a z niepustymi wartościami w `.env`/env build i `npm run dev` startują poprawnie; `SUPABASE_*` nadal mogą być puste i pokazują dotychczasowy banner.
+- [x] 2.6 `npm run build` bez ustawionych `GEMINI_API_KEY`/`GROQ_API_KEY` kończy się błędem `EnvInvalidVariables` wskazującym brakujące klucze, a z niepustymi wartościami w `.env`/env build i `npm run dev` startują poprawnie; `SUPABASE_*` nadal mogą być puste i pokazują dotychczasowy banner.
 
 ### Phase 3: Warstwa serwerowa wyszukiwania i głosu
 

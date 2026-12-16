@@ -27,7 +27,7 @@ export const AI_REQUEST_DEADLINE_MS = 9_500;
 export const AI_LLM_TIMEOUT_MS = 8_000;
 export const AI_STT_TIMEOUT_MS = 8_000;
 
-export const DEFAULT_GEMINI_MODEL = "gemini-2.5-flash";
+export const DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite";
 export const DEFAULT_GROQ_STT_MODEL = "whisper-large-v3-turbo";
 export const AI_RECORDER_MIME_CANDIDATES: readonly string[] = [
   "audio/webm;codecs=opus",
