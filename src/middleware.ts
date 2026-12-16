@@ -11,7 +11,6 @@ import { createClient } from "@/lib/supabase";
 
 const PROTECTED_ROUTES = [
   "/dashboard",
-  "/ask",
   "/api/clients",
   "/api/vehicles",
   "/api/services",
@@ -119,7 +118,7 @@ export const onRequest = defineMiddleware(async (context, next) => {
     context.locals.logger = logger;
 
     if (path.startsWith(AUTH_ROUTE_PREFIX) && context.locals.user && !context.locals.requestFailed) {
-      return completeRequest(context.redirect("/dashboard"), { logger, requestId, method, path, startedAt });
+      return completeRequest(context.redirect("/"), { logger, requestId, method, path, startedAt });
     }
 
     if (

@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { audioFilenameForMimeType, formatRecordingTime, selectRecorderMimeType } from "@/lib/ai/client";
+import {
+  audioFilenameForMimeType,
+  computeAudioRms,
+  formatRecordingTime,
+  selectRecorderMimeType,
+} from "@/lib/ai/client";
 import { AI_RECORDER_MIME_CANDIDATES } from "@/lib/ai/config";
 
 describe("selectRecorderMimeType", () => {
@@ -47,5 +52,18 @@ describe("formatRecordingTime", () => {
 
   it.each(cases)("formats %d seconds as %s", (seconds, expected) => {
     expect(formatRecordingTime(seconds)).toBe(expected);
+  });
+});
+
+describe("computeAudioRms", () => {
+  it("returns zero for silence and empty input", () => {
+    expect(computeAudioRms([])).toBe(0);
+    expect(computeAudioRms([0, 0, 0, 0])).toBe(0);
+  });
+
+  it("returns the root mean square of the samples", () => {
+    expect(computeAudioRms([1, -1, 1, -1])).toBe(1);
+    expect(computeAudioRms([0.5, -0.5])).toBe(0.5);
+    expect(computeAudioRms([0.3, 0.4])).toBeCloseTo(Math.sqrt(0.125));
   });
 });

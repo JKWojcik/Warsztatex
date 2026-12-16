@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { loadAccountData } from "@/lib/ai/account-data";
-import { AI_REQUEST_DEADLINE_MS } from "@/lib/ai/config";
+import { AI_LLM_TIMEOUT_MS, AI_REQUEST_DEADLINE_MS } from "@/lib/ai/config";
 import { generateGroundedAnswer } from "@/lib/ai/gemini";
 import { AI_NO_DATA_MESSAGE, AI_NO_MATCH_MESSAGE } from "@/lib/ai/messages";
 import { runGroundedSearch } from "@/lib/ai/search";
@@ -138,9 +138,10 @@ describe("runGroundedSearch", () => {
         model: CONFIG.geminiModel,
         question: QUESTION,
         limited: true,
-        timeoutMs: AI_REQUEST_DEADLINE_MS - 250,
+        timeoutMs: AI_LLM_TIMEOUT_MS,
       }),
     );
+    expect(vi.mocked(loadAccountData).mock.calls[0][2]).toBeInstanceOf(AbortSignal);
 
     const call = vi.mocked(generateGroundedAnswer).mock.calls[0];
 
@@ -176,6 +177,18 @@ describe("runGroundedSearch", () => {
     expect(generateGroundedAnswer).not.toHaveBeenCalled();
   });
 
+  it("returns timeout without calling Gemini when the loader reports the deadline exceeded", async () => {
+    vi.mocked(loadAccountData).mockResolvedValue({ ok: false, errorCode: null, timedOut: true });
+
+    const result = await runGroundedSearch({ supabase: SUPABASE, question: QUESTION, config: CONFIG });
+
+    expect(result).toEqual({
+      ok: false,
+      error: { kind: "timeout", source: "data" },
+    });
+    expect(generateGroundedAnswer).not.toHaveBeenCalled();
+  });
+
   const providerCodes: ProviderErrorCode[] = ["timeout", "rate_limited", "unavailable", "invalid_response"];
 
   it.each(providerCodes)("propagates the provider error code %s", async (code) => {
@@ -202,7 +215,7 @@ describe("runGroundedSearch", () => {
 
     expect(result).toEqual({
       ok: false,
-      error: { kind: "provider", provider: "gemini", code: "timeout" },
+      error: { kind: "timeout", source: "deadline" },
     });
     expect(generateGroundedAnswer).not.toHaveBeenCalled();
   });

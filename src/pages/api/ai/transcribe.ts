@@ -1,9 +1,15 @@
 import type { APIRoute } from "astro";
-import { AI_OPERATION_BUDGET_MS, AI_QUESTION_MAX_LENGTH, AI_STT_TIMEOUT_MS } from "@/lib/ai/config";
+import {
+  AI_OPERATION_BUDGET_MS,
+  AI_QUESTION_MAX_LENGTH,
+  AI_STT_TIMEOUT_MS,
+  AI_TRANSCRIBE_MAX_BODY_BYTES,
+} from "@/lib/ai/config";
 import { aiEnv } from "@/lib/ai/env";
 import { transcribeAudio, type TranscribeAudioRequest } from "@/lib/ai/groq";
 import {
   AI_AUDIO_INVALID_MESSAGE,
+  AI_AUDIO_TOO_LARGE_MESSAGE,
   AI_NOT_LOGGED_MESSAGE,
   AI_TRANSCRIBE_FAILED_MESSAGE,
   AI_TRANSCRIBE_RATE_LIMITED_MESSAGE,
@@ -11,7 +17,7 @@ import {
   AI_TRANSCRIBE_TOO_LONG_MESSAGE,
 } from "@/lib/ai/messages";
 import type { ProviderResult } from "@/lib/ai/types";
-import { validateAudioUpload } from "@/lib/ai/validation";
+import { cloneRequestWithinLimit, exceedsContentLength, validateAudioUpload } from "@/lib/ai/validation";
 import { getRequestLogger, withOperation } from "@/lib/observability";
 
 const JSON_HEADERS = {
@@ -49,11 +55,13 @@ function readAudioUpload(value: unknown): AudioUpload | null {
   return { audio: value as Blob, filename };
 }
 
-async function transcribeSafely(request: TranscribeAudioRequest): Promise<ProviderResult<{ text: string }>> {
+type TranscribeOutcome = ProviderResult<{ text: string }> | { ok: false; error: { code: "internal" } };
+
+async function transcribeSafely(request: TranscribeAudioRequest): Promise<TranscribeOutcome> {
   try {
     return await transcribeAudio(request);
   } catch {
-    return { ok: false, error: { code: "unavailable" } };
+    return { ok: false, error: { code: "internal" } };
   }
 }
 
@@ -62,10 +70,20 @@ export const POST: APIRoute = async (context) => {
     return jsonResponse({ error: AI_NOT_LOGGED_MESSAGE }, 401);
   }
 
+  if (exceedsContentLength(context.request.headers, AI_TRANSCRIBE_MAX_BODY_BYTES)) {
+    return jsonResponse({ error: AI_AUDIO_TOO_LARGE_MESSAGE }, 413);
+  }
+
+  const boundedRequest = await cloneRequestWithinLimit(context.request, AI_TRANSCRIBE_MAX_BODY_BYTES);
+
+  if (!boundedRequest) {
+    return jsonResponse({ error: AI_AUDIO_TOO_LARGE_MESSAGE }, 413);
+  }
+
   let form: FormData;
 
   try {
-    form = await context.request.formData();
+    form = await boundedRequest.formData();
   } catch {
     return jsonResponse({ error: AI_AUDIO_INVALID_MESSAGE }, 400);
   }
@@ -94,6 +112,15 @@ export const POST: APIRoute = async (context) => {
 
     if (!transcript.ok) {
       const code = transcript.error.code;
+
+      if (code === "internal") {
+        logger.error("ai.transcribe_failed", {
+          operation: "ai.transcribe",
+          provider: "internal",
+          errorCode: "internal",
+        });
+        return { status: 500 as const, body: { error: AI_TRANSCRIBE_FAILED_MESSAGE } };
+      }
 
       if (code === "rate_limited") {
         logger.warn("ai.transcribe_rate_limited", {

@@ -1,6 +1,6 @@
 import type { APIContext } from "astro";
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from "vitest";
-import { AI_QUESTION_MAX_LENGTH } from "@/lib/ai/config";
+import { AI_ASK_MAX_BODY_BYTES, AI_QUESTION_MAX_LENGTH } from "@/lib/ai/config";
 import {
   AI_ANSWER_FAILED_MESSAGE,
   AI_DATA_FAILED_MESSAGE,
@@ -332,6 +332,28 @@ describe("POST /api/ai/ask", () => {
     expectNoAiPii([infoSpy, warnSpy, errorSpy]);
   });
 
+  it("logs loader timeouts with the data source and returns 504", async () => {
+    vi.mocked(createClient).mockReturnValue(SUPABASE_STUB);
+    vi.mocked(runGroundedSearch).mockResolvedValue({
+      ok: false,
+      error: { kind: "timeout", source: "data" },
+    });
+
+    const response = await askQuestion(createContext({ request: askRequest({ question: QUESTION }) }));
+
+    expect(response.status).toBe(504);
+    expectJsonHeaders(response);
+    await expect(response.json()).resolves.toEqual({ error: AI_TIMEOUT_MESSAGE });
+    expect(findEntry(warnSpy, "ai.search_timeout")).toMatchObject({
+      operation: "ai.search",
+      provider: "supabase",
+      errorCode: "timeout",
+    });
+    expect(findEntry(infoSpy, "operation.completed")).toMatchObject({ operation: "ai.search" });
+    expect(logLines(errorSpy)).toHaveLength(0);
+    expectNoAiPii([infoSpy, warnSpy, errorSpy]);
+  });
+
   it("maps data failures to a 500 response", async () => {
     vi.mocked(createClient).mockReturnValue(SUPABASE_STUB);
     vi.mocked(runGroundedSearch).mockResolvedValue({
@@ -348,6 +370,39 @@ describe("POST /api/ai/ask", () => {
       operation: "ai.search",
       provider: "supabase",
       errorCode: "XX000",
+    });
+    expect(findEntry(infoSpy, "operation.completed")).toMatchObject({ operation: "ai.search" });
+    expectNoAiPii([infoSpy, warnSpy, errorSpy]);
+  });
+
+  it("rejects an oversized body before parsing and without calling the search", async () => {
+    vi.mocked(createClient).mockReturnValue(SUPABASE_STUB);
+
+    const response = await askQuestion(
+      createContext({
+        request: askRequest({ question: "x".repeat(AI_ASK_MAX_BODY_BYTES) }),
+      }),
+    );
+
+    expect(response.status).toBe(400);
+    expectJsonHeaders(response);
+    await expect(response.json()).resolves.toEqual({ error: AI_REQUEST_INVALID_MESSAGE });
+    expect(runGroundedSearch).not.toHaveBeenCalled();
+  });
+
+  it("logs unexpected search exceptions as internal without leaking them", async () => {
+    vi.mocked(createClient).mockReturnValue(SUPABASE_STUB);
+    vi.mocked(runGroundedSearch).mockRejectedValue(new Error(PROVIDER_SECRET));
+
+    const response = await askQuestion(createContext({ request: askRequest({ question: QUESTION }) }));
+
+    expect(response.status).toBe(500);
+    expectJsonHeaders(response);
+    await expect(response.json()).resolves.toEqual({ error: AI_ANSWER_FAILED_MESSAGE });
+    expect(findEntry(errorSpy, "ai.search_failed")).toMatchObject({
+      operation: "ai.search",
+      provider: "internal",
+      errorCode: "internal",
     });
     expect(findEntry(infoSpy, "operation.completed")).toMatchObject({ operation: "ai.search" });
     expectNoAiPii([infoSpy, warnSpy, errorSpy]);

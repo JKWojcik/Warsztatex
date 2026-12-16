@@ -23,6 +23,8 @@ import {
 } from "@/lib/ai/messages";
 import type { AiSource } from "@/lib/ai/types";
 import {
+  cloneRequestWithinLimit,
+  exceedsContentLength,
   isSupportedAudioMimeType,
   parseAskPayload,
   parseAskResponse,
@@ -269,5 +271,39 @@ describe("validateAudioUpload", () => {
       status: 413,
       message: AI_AUDIO_TOO_LARGE_MESSAGE,
     });
+  });
+});
+
+describe("exceedsContentLength", () => {
+  it("returns false for missing, non-numeric or within-limit headers", () => {
+    expect(exceedsContentLength(new Headers(), 1024)).toBe(false);
+    expect(exceedsContentLength(new Headers({ "content-length": "abc" }), 1024)).toBe(false);
+    expect(exceedsContentLength(new Headers({ "content-length": "1024" }), 1024)).toBe(false);
+  });
+
+  it("returns true when content-length is over the limit", () => {
+    expect(exceedsContentLength(new Headers({ "content-length": "1025" }), 1024)).toBe(true);
+  });
+});
+
+describe("cloneRequestWithinLimit", () => {
+  it("returns a readable copy when the body fits the limit", async () => {
+    const request = new Request("http://localhost/test", { method: "POST", body: "abcdef" });
+    const cloned = await cloneRequestWithinLimit(request, 6);
+
+    expect(cloned).not.toBeNull();
+    await expect(cloned?.text()).resolves.toBe("abcdef");
+  });
+
+  it("returns null when the body exceeds the limit without a Content-Length header", async () => {
+    const request = new Request("http://localhost/test", { method: "POST", body: "abcdef" });
+
+    expect(await cloneRequestWithinLimit(request, 5)).toBeNull();
+  });
+
+  it("returns the original request when there is no body", async () => {
+    const request = new Request("http://localhost/test", { method: "GET" });
+
+    expect(await cloneRequestWithinLimit(request, 5)).toBe(request);
   });
 });

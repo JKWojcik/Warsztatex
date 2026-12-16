@@ -163,7 +163,7 @@ describe("auth API routes", () => {
       expectNoSensitiveData([infoSpy, warnSpy, errorSpy]);
     });
 
-    it("redirects to the dashboard and logs operation.completed on success", async () => {
+    it("redirects to the home page and logs operation.completed on success", async () => {
       vi.mocked(createClient).mockReturnValue(
         stubClient({ signInWithPassword: () => Promise.resolve({ error: null }) }),
       );
@@ -172,7 +172,7 @@ describe("auth API routes", () => {
       const response = await signIn(createContext({ form: { email: EMAIL, password: PASSWORD }, logger }));
 
       expect(response.status).toBe(302);
-      expect(response.headers.get("Location")).toBe("/dashboard");
+      expect(response.headers.get("Location")).toBe("/");
       const completed = findEntry(infoSpy, "operation.completed");
       expect(completed).toMatchObject({ operation: "auth.signin" });
       expect(typeof completed.durationMs).toBe("number");
@@ -241,7 +241,7 @@ describe("auth API routes", () => {
       expectNoSensitiveData([infoSpy, warnSpy, errorSpy]);
     });
 
-    it("redirects to the dashboard when a session exists", async () => {
+    it("redirects to the home page when a session exists", async () => {
       vi.mocked(createClient).mockReturnValue(
         stubClient({
           signUp: () => Promise.resolve({ data: { session: { access_token: "session-token" } }, error: null }),
@@ -252,7 +252,7 @@ describe("auth API routes", () => {
       const response = await signUp(createContext({ form: { email: EMAIL, password: PASSWORD }, logger }));
 
       expect(response.status).toBe(302);
-      expect(response.headers.get("Location")).toBe("/dashboard");
+      expect(response.headers.get("Location")).toBe("/");
       expect(findEntry(infoSpy, "operation.completed")).toMatchObject({ operation: "auth.signup" });
       expect(logLines(infoSpy).join("\n")).not.toContain("session-token");
       expect(logLines(warnSpy)).toHaveLength(0);

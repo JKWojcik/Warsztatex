@@ -1,5 +1,5 @@
 import type { APIRoute } from "astro";
-import { AI_OPERATION_BUDGET_MS } from "@/lib/ai/config";
+import { AI_ASK_MAX_BODY_BYTES, AI_OPERATION_BUDGET_MS } from "@/lib/ai/config";
 import { aiEnv } from "@/lib/ai/env";
 import {
   AI_ANSWER_FAILED_MESSAGE,
@@ -11,7 +11,7 @@ import {
   AI_TIMEOUT_MESSAGE,
 } from "@/lib/ai/messages";
 import { runGroundedSearch, type GroundedSearchResult, type RunGroundedSearchInput } from "@/lib/ai/search";
-import { parseAskPayload } from "@/lib/ai/validation";
+import { cloneRequestWithinLimit, exceedsContentLength, parseAskPayload } from "@/lib/ai/validation";
 import { getRequestLogger, withOperation } from "@/lib/observability";
 import { createClient } from "@/lib/supabase";
 
@@ -24,11 +24,13 @@ function jsonResponse(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), { status, headers: JSON_HEADERS });
 }
 
-async function searchSafely(input: RunGroundedSearchInput): Promise<GroundedSearchResult> {
+type SearchOutcome = GroundedSearchResult | { ok: false; error: { kind: "internal" } };
+
+async function searchSafely(input: RunGroundedSearchInput): Promise<SearchOutcome> {
   try {
     return await runGroundedSearch(input);
   } catch {
-    return { ok: false, error: { kind: "provider", provider: "gemini", code: "unavailable" } };
+    return { ok: false, error: { kind: "internal" } };
   }
 }
 
@@ -37,10 +39,20 @@ export const POST: APIRoute = async (context) => {
     return jsonResponse({ error: AI_NOT_LOGGED_MESSAGE }, 401);
   }
 
+  if (exceedsContentLength(context.request.headers, AI_ASK_MAX_BODY_BYTES)) {
+    return jsonResponse({ error: AI_REQUEST_INVALID_MESSAGE }, 400);
+  }
+
+  const boundedRequest = await cloneRequestWithinLimit(context.request, AI_ASK_MAX_BODY_BYTES);
+
+  if (!boundedRequest) {
+    return jsonResponse({ error: AI_REQUEST_INVALID_MESSAGE }, 400);
+  }
+
   let payload: unknown;
 
   try {
-    payload = await context.request.json();
+    payload = await boundedRequest.json();
   } catch {
     return jsonResponse({ error: AI_REQUEST_INVALID_MESSAGE }, 400);
   }
@@ -72,6 +84,15 @@ export const POST: APIRoute = async (context) => {
 
     const error = search.error;
 
+    if (error.kind === "internal") {
+      logger.error("ai.search_failed", {
+        operation: "ai.search",
+        provider: "internal",
+        errorCode: "internal",
+      });
+      return { status: 500 as const, body: { error: AI_ANSWER_FAILED_MESSAGE } };
+    }
+
     if (error.kind === "data_failed") {
       logger.error("ai.search_failed", {
         operation: "ai.search",
@@ -79,6 +100,15 @@ export const POST: APIRoute = async (context) => {
         errorCode: error.errorCode,
       });
       return { status: 500 as const, body: { error: AI_DATA_FAILED_MESSAGE } };
+    }
+
+    if (error.kind === "timeout") {
+      logger.warn("ai.search_timeout", {
+        operation: "ai.search",
+        provider: error.source === "data" ? "supabase" : "internal",
+        errorCode: "timeout",
+      });
+      return { status: 504 as const, body: { error: AI_TIMEOUT_MESSAGE } };
     }
 
     if (error.code === "rate_limited") {

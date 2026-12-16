@@ -1,6 +1,11 @@
 import type { APIContext } from "astro";
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from "vitest";
-import { AI_AUDIO_MAX_BYTES, AI_QUESTION_MAX_LENGTH, AI_STT_TIMEOUT_MS } from "@/lib/ai/config";
+import {
+  AI_AUDIO_MAX_BYTES,
+  AI_QUESTION_MAX_LENGTH,
+  AI_STT_TIMEOUT_MS,
+  AI_TRANSCRIBE_MAX_BODY_BYTES,
+} from "@/lib/ai/config";
 import { transcribeAudio } from "@/lib/ai/groq";
 import {
   AI_AUDIO_INVALID_MESSAGE,
@@ -327,6 +332,38 @@ describe("POST /api/ai/transcribe", () => {
       operation: "ai.transcribe",
       provider: "groq",
       errorCode: code,
+    });
+    expect(findEntry(infoSpy, "operation.completed")).toMatchObject({ operation: "ai.transcribe" });
+    expectNoAiPii([infoSpy, warnSpy, errorSpy]);
+  });
+
+  it("rejects an oversized multipart body with 413 before calling Groq", async () => {
+    const request = new Request("http://localhost/api/ai/transcribe", {
+      method: "POST",
+      headers: { "Content-Type": "multipart/form-data; boundary=test" },
+      body: "x".repeat(AI_TRANSCRIBE_MAX_BODY_BYTES + 100),
+    });
+
+    const response = await transcribe(createContext({ request }));
+
+    expect(response.status).toBe(413);
+    expectJsonHeaders(response);
+    await expect(response.json()).resolves.toEqual({ error: AI_AUDIO_TOO_LARGE_MESSAGE });
+    expect(transcribeAudio).not.toHaveBeenCalled();
+  });
+
+  it("logs unexpected transcription exceptions as internal without leaking them", async () => {
+    vi.mocked(transcribeAudio).mockRejectedValue(new Error(PROVIDER_SECRET));
+
+    const response = await transcribe(createContext({ request: audioRequest() }));
+
+    expect(response.status).toBe(500);
+    expectJsonHeaders(response);
+    await expect(response.json()).resolves.toEqual({ error: AI_TRANSCRIBE_FAILED_MESSAGE });
+    expect(findEntry(errorSpy, "ai.transcribe_failed")).toMatchObject({
+      operation: "ai.transcribe",
+      provider: "internal",
+      errorCode: "internal",
     });
     expect(findEntry(infoSpy, "operation.completed")).toMatchObject({ operation: "ai.transcribe" });
     expectNoAiPii([infoSpy, warnSpy, errorSpy]);

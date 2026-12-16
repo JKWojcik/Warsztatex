@@ -15,7 +15,6 @@ const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0
 const CLIENT_ID = "123e4567-e89b-42d3-a456-426614174000";
 
 const PROTECTED_PAGES = [
-  "/ask",
   "/clients",
   "/clients/new",
   `/clients/${CLIENT_ID}`,
@@ -213,7 +212,7 @@ describe("middleware", () => {
     });
   });
 
-  it("redirects authenticated users from auth routes to the dashboard", async () => {
+  it("redirects authenticated users from auth routes to the home page", async () => {
     vi.mocked(createClient).mockReturnValue(
       createClientStub(() => Promise.resolve({ data: { user: { id: "user-1" } } })),
     );
@@ -223,7 +222,7 @@ describe("middleware", () => {
     const response = (await onRequest(context, next)) as Response;
 
     expect(response.status).toBe(302);
-    expect(response.headers.get("Location")).toBe("/dashboard");
+    expect(response.headers.get("Location")).toBe("/");
     expect(response.headers.get("X-Request-Id")).toMatch(UUID_PATTERN);
     expect(response.headers.get("Server-Timing")).toMatch(/^app;dur=[\d.]+$/);
     expect(next).not.toHaveBeenCalled();
@@ -236,7 +235,7 @@ describe("middleware", () => {
     });
   });
 
-  it("redirects authenticated users from the signup screen to the dashboard", async () => {
+  it("redirects authenticated users from the signup screen to the home page", async () => {
     vi.mocked(createClient).mockReturnValue(
       createClientStub(() => Promise.resolve({ data: { user: { id: "user-1" } } })),
     );
@@ -246,8 +245,34 @@ describe("middleware", () => {
     const response = (await onRequest(context, next)) as Response;
 
     expect(response.status).toBe(302);
-    expect(response.headers.get("Location")).toBe("/dashboard");
+    expect(response.headers.get("Location")).toBe("/");
     expect(next).not.toHaveBeenCalled();
+  });
+
+  it("passes anonymous GET / through as a public route", async () => {
+    vi.mocked(createClient).mockReturnValue(null);
+
+    const context = createContext("/");
+    const next = vi.fn(() => Promise.resolve(new Response("landing page", { status: 200 })));
+    const response = (await onRequest(context, next)) as Response;
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get("Location")).toBeNull();
+    expect(response.headers.get("X-Request-Id")).toMatch(UUID_PATTERN);
+    expect(response.headers.get("Server-Timing")).toMatch(/^app;dur=[\d.]+$/);
+    expect(next).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not redirect anonymous GET /ask because /ask is no longer protected", async () => {
+    vi.mocked(createClient).mockReturnValue(null);
+
+    const context = createContext("/ask");
+    const next = vi.fn(() => Promise.resolve(new Response("Nie znaleziono strony", { status: 404 })));
+    const response = (await onRequest(context, next)) as Response;
+
+    expect(response.status).toBe(404);
+    expect(response.headers.get("Location")).toBeNull();
+    expect(next).toHaveBeenCalledTimes(1);
   });
 
   it("renders auth screens for anonymous users", async () => {

@@ -34,3 +34,15 @@ export function formatRecordingTime(seconds: number): string {
 
   return `${String(minutes).padStart(2, "0")}:${String(remainder).padStart(2, "0")}`;
 }
+
+export function computeAudioRms(samples: Iterable<number>): number {
+  let sum = 0;
+  let count = 0;
+
+  for (const sample of samples) {
+    sum += sample * sample;
+    count += 1;
+  }
+
+  return count === 0 ? 0 : Math.sqrt(sum / count);
+}

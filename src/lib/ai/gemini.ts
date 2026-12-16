@@ -161,6 +161,7 @@ export async function generateGroundedAnswer(
     ]);
 
     if (!response.ok) {
+      await response.body?.cancel();
       return fail(response.status === 429 ? "rate_limited" : "unavailable");
     }
 

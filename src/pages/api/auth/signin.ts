@@ -36,6 +36,6 @@ export const POST: APIRoute = async (context) => {
       return context.redirect(`/auth/signin?error=${encodeURIComponent(mapAuthError(error))}`);
     }
 
-    return context.redirect("/dashboard");
+    return context.redirect("/");
   });
 };

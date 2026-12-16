@@ -98,7 +98,7 @@ Do tej pory odnalezienie informacji w historii pojazdu było drogie — trzeba b
 
 ## Non-Functional Requirements
 
-- Odpowiedź na pytanie o historię pojazdu pojawia się w ≤ 10 s dla typowego zapytania.
+- Odpowiedź na pytanie o historię pojazdu pojawia się w < 30 s dla typowego zapytania.
 - Zapisana historia usług pozostaje dostępna bezterminowo, dopóki konto istnieje.
 - Typowe polskie zdanie wypowiedziane zamiast wpisanego pytania jest rozpoznawane poprawnie w ≥ 9/10 prób.
 - Cały interfejs aplikacji, komunikaty błędów i stany są w języku polskim.

@@ -69,6 +69,7 @@ export async function transcribeAudio(request: TranscribeAudioRequest): Promise<
     ]);
 
     if (!response.ok) {
+      await response.body?.cancel();
       return fail(response.status === 429 ? "rate_limited" : "unavailable");
     }
 

@@ -37,6 +37,7 @@ interface QueryRecord {
   rangeFrom: number | null;
   rangeTo: number | null;
   limit: number | null;
+  abortSignal: AbortSignal | null;
 }
 
 interface QueryBuilderStub {
@@ -47,6 +48,7 @@ interface QueryBuilderStub {
   limit(value: number): Promise<StubOutcome>;
   in(column: string, values: readonly string[]): QueryBuilderStub;
   eq(column: string, value: string): QueryBuilderStub;
+  abortSignal(signal: AbortSignal): QueryBuilderStub;
 }
 
 type StubHandler = (query: QueryRecord) => StubOutcome | Promise<StubOutcome>;
@@ -67,6 +69,7 @@ function createStub(handler: StubHandler): { client: SupabaseClient<Database>; q
         rangeFrom: null,
         rangeTo: null,
         limit: null,
+        abortSignal: null,
       };
       queries.push(query);
 
@@ -100,6 +103,10 @@ function createStub(handler: StubHandler): { client: SupabaseClient<Database>; q
         limit(value) {
           query.limit = value;
           return Promise.resolve(handler(query));
+        },
+        abortSignal(signal) {
+          query.abortSignal = signal;
+          return builder;
         },
       };
 
@@ -434,5 +441,29 @@ describe("loadAccountData", () => {
     expect(result).not.toHaveProperty("message");
     expect(result).not.toHaveProperty("details");
     expect(queries).toHaveLength(1);
+  });
+
+  it("returns timeout without querying when the signal is already aborted", async () => {
+    const controller = new AbortController();
+    controller.abort();
+    const { client, queries } = createStub(() => ({ data: [], error: null }));
+
+    const result = await loadAccountData(client, "olej", controller.signal);
+
+    expect(result).toEqual({ ok: false, errorCode: null, timedOut: true });
+    expect(queries).toHaveLength(0);
+  });
+
+  it("passes an abort signal to queries and returns timeout when aborted during a query", async () => {
+    const controller = new AbortController();
+    const { client, queries } = createStub(() => {
+      controller.abort();
+      return { data: null, error: { code: "57014", message: "canceling statement due to user request" } };
+    });
+
+    const result = await loadAccountData(client, "olej", controller.signal);
+
+    expect(result).toEqual({ ok: false, errorCode: null, timedOut: true });
+    expect(queries[0]?.abortSignal).toBe(controller.signal);
   });
 });

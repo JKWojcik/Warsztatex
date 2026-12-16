@@ -1,7 +1,18 @@
 import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore, type SubmitEvent } from "react";
 import { Mic, RotateCcw, Square } from "lucide-react";
-import { audioFilenameForMimeType, formatRecordingTime, selectRecorderMimeType } from "@/lib/ai/client";
-import { AI_AUDIO_MAX_SECONDS, AI_QUESTION_MAX_LENGTH } from "@/lib/ai/config";
+import {
+  audioFilenameForMimeType,
+  computeAudioRms,
+  formatRecordingTime,
+  selectRecorderMimeType,
+} from "@/lib/ai/client";
+import {
+  AI_AUDIO_MAX_SECONDS,
+  AI_AUDIO_SILENCE_MS,
+  AI_AUDIO_SILENCE_THRESHOLD,
+  AI_AUDIO_VAD_INTERVAL_MS,
+  AI_QUESTION_MAX_LENGTH,
+} from "@/lib/ai/config";
 import {
   AI_ANSWER_FAILED_MESSAGE,
   AI_CONTEXT_LIMITED_NOTICE,
@@ -9,6 +20,8 @@ import {
   AI_MIC_UNSUPPORTED_MESSAGE,
   AI_QUESTION_INVALID_MESSAGE,
   AI_RECORDING_LIMIT_MESSAGE,
+  AI_RECORDING_LISTENING_MESSAGE,
+  AI_RECORDING_SILENCE_HINT,
   AI_TRANSCRIBE_FAILED_MESSAGE,
 } from "@/lib/ai/messages";
 import type { AiAskResult, AiSource } from "@/lib/ai/types";
@@ -34,7 +47,11 @@ function readRecorderEnvironment(): RecorderEnvironment | null {
   const recorder = scope.MediaRecorder;
   const mediaDevices = scope.navigator?.mediaDevices;
 
-  if (typeof recorder === "undefined" || typeof mediaDevices === "undefined") {
+  if (
+    typeof recorder === "undefined" ||
+    typeof mediaDevices === "undefined" ||
+    typeof mediaDevices.getUserMedia !== "function"
+  ) {
     return null;
   }
 
@@ -130,8 +147,10 @@ export function AskPanel() {
   const [answer, setAnswer] = useState<AiAskResult | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [retryQuestion, setRetryQuestion] = useState<string | null>(null);
+  const [retryAudio, setRetryAudio] = useState<Blob | null>(null);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
+  const [silenceDetectionActive, setSilenceDetectionActive] = useState(false);
   const recorderSupported = useSyncExternalStore(
     subscribeRecorderSupport,
     getRecorderSupport,
@@ -143,6 +162,11 @@ export function AskPanel() {
   const stoppingRef = useRef(false);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
+  const audioContextRef = useRef<AudioContext | null>(null);
+  const analyserRef = useRef<AnalyserNode | null>(null);
+  const vadTimerRef = useRef<number | null>(null);
+  const hasSpeechRef = useRef(false);
+  const lastVoiceAtRef = useRef(0);
   const chunksRef = useRef<Blob[]>([]);
   const elapsedRef = useRef(0);
   const askAbortRef = useRef<AbortController | null>(null);
@@ -168,12 +192,37 @@ export function AskPanel() {
     }
   }, []);
 
+  const stopSilenceDetection = useCallback(() => {
+    if (vadTimerRef.current !== null) {
+      window.clearInterval(vadTimerRef.current);
+      vadTimerRef.current = null;
+    }
+
+    analyserRef.current = null;
+
+    const context = audioContextRef.current;
+    audioContextRef.current = null;
+
+    if (context) {
+      void context.close().catch(() => undefined);
+    }
+
+    hasSpeechRef.current = false;
+
+    if (mountedRef.current) {
+      setSilenceDetectionActive(false);
+    }
+
+    lastVoiceAtRef.current = 0;
+  }, []);
+
   const stopRecording = useCallback(
     (showLimitMessage: boolean) => {
       if (stoppingRef.current) {
         return;
       }
 
+      stopSilenceDetection();
       stoppingRef.current = true;
 
       if (showLimitMessage) {
@@ -201,7 +250,69 @@ export function AskPanel() {
         updatePhase("idle");
       }
     },
-    [releaseStream, updatePhase],
+    [releaseStream, stopSilenceDetection, updatePhase],
+  );
+
+  const startSilenceDetection = useCallback(
+    async (stream: MediaStream) => {
+      const scope = globalThis as { AudioContext?: typeof AudioContext };
+      const AudioContextCtor = scope.AudioContext;
+
+      if (typeof AudioContextCtor !== "function") {
+        setSilenceDetectionActive(false);
+        return;
+      }
+
+      stopSilenceDetection();
+
+      try {
+        const context = new AudioContextCtor();
+        audioContextRef.current = context;
+
+        if (context.state === "suspended") {
+          await context.resume();
+        }
+
+        if (context.state !== "running") {
+          stopSilenceDetection();
+          return;
+        }
+
+        const source = context.createMediaStreamSource(stream);
+        const analyser = context.createAnalyser();
+        analyser.fftSize = 2048;
+        source.connect(analyser);
+
+        const samples = new Float32Array(analyser.fftSize);
+        analyserRef.current = analyser;
+        hasSpeechRef.current = false;
+        lastVoiceAtRef.current = 0;
+        setSilenceDetectionActive(true);
+
+        vadTimerRef.current = window.setInterval(() => {
+          if (phaseRef.current !== "recording" || !analyserRef.current) {
+            return;
+          }
+
+          analyser.getFloatTimeDomainData(samples);
+          const level = computeAudioRms(samples);
+          const now = performance.now();
+
+          if (level >= AI_AUDIO_SILENCE_THRESHOLD) {
+            hasSpeechRef.current = true;
+            lastVoiceAtRef.current = now;
+            return;
+          }
+
+          if (hasSpeechRef.current && now - lastVoiceAtRef.current >= AI_AUDIO_SILENCE_MS) {
+            stopRecording(false);
+          }
+        }, AI_AUDIO_VAD_INTERVAL_MS);
+      } catch {
+        stopSilenceDetection();
+      }
+    },
+    [stopRecording, stopSilenceDetection],
   );
 
   useEffect(() => {
@@ -211,6 +322,7 @@ export function AskPanel() {
       mountedRef.current = false;
       requestingRef.current = false;
       stoppingRef.current = false;
+      stopSilenceDetection();
       askAbortRef.current?.abort();
       transcribeAbortRef.current?.abort();
 
@@ -240,7 +352,7 @@ export function AskPanel() {
 
       chunksRef.current = [];
     };
-  }, []);
+  }, [stopSilenceDetection]);
 
   useEffect(() => {
     if (phase !== "recording") {
@@ -266,9 +378,15 @@ export function AskPanel() {
 
     if (!validation.ok) {
       setError(validation.message);
+      setRetryAudio(null);
       updatePhase("idle");
       return;
     }
+
+    setError(null);
+    setRetryAudio(null);
+    setRetryQuestion(null);
+    updatePhase("transcribing");
 
     const controller = new AbortController();
     transcribeAbortRef.current = controller;
@@ -298,12 +416,14 @@ export function AskPanel() {
 
       if (!response.ok) {
         setError(readApiError(payload) ?? AI_TRANSCRIBE_FAILED_MESSAGE);
+        setRetryAudio(response.status === 429 || response.status >= 500 ? blob : null);
         updatePhase("idle");
         return;
       }
 
       if (!isJson) {
         setError(AI_TRANSCRIBE_FAILED_MESSAGE);
+        setRetryAudio(blob);
         updatePhase("idle");
         return;
       }
@@ -312,6 +432,7 @@ export function AskPanel() {
 
       if (text === null) {
         setError(AI_TRANSCRIBE_FAILED_MESSAGE);
+        setRetryAudio(blob);
         updatePhase("idle");
         return;
       }
@@ -320,6 +441,7 @@ export function AskPanel() {
       setError(null);
       setStatusMessage(null);
       setRetryQuestion(null);
+      setRetryAudio(null);
       updatePhase("idle");
       textareaRef.current?.focus();
     } catch {
@@ -328,6 +450,7 @@ export function AskPanel() {
       }
 
       setError(AI_TRANSCRIBE_FAILED_MESSAGE);
+      setRetryAudio(blob);
       updatePhase("idle");
     } finally {
       if (transcribeAbortRef.current === controller) {
@@ -358,6 +481,7 @@ export function AskPanel() {
     setError(null);
     setStatusMessage(null);
     setRetryQuestion(null);
+    setRetryAudio(null);
     requestingRef.current = true;
 
     let stream: MediaStream;
@@ -412,6 +536,7 @@ export function AskPanel() {
     };
 
     recorder.onstop = () => {
+      stopSilenceDetection();
       const finalMime = recorder.mimeType.length > 0 ? recorder.mimeType : mimeType;
       const blob = new Blob(chunksRef.current, { type: finalMime });
       chunksRef.current = [];
@@ -422,6 +547,7 @@ export function AskPanel() {
     };
 
     recorder.onerror = () => {
+      stopSilenceDetection();
       recorder.ondataavailable = null;
       recorder.onstop = null;
       recorder.onerror = null;
@@ -440,7 +566,9 @@ export function AskPanel() {
 
     try {
       recorder.start();
+      await startSilenceDetection(stream);
     } catch {
+      stopSilenceDetection();
       recorder.ondataavailable = null;
       recorder.onstop = null;
       recorder.onerror = null;
@@ -469,6 +597,7 @@ export function AskPanel() {
     setError(null);
     setStatusMessage(null);
     setRetryQuestion(null);
+    setRetryAudio(null);
     setAnswer(null);
     updatePhase("asking");
 
@@ -542,6 +671,11 @@ export function AskPanel() {
   }
 
   function handleRetry() {
+    if (retryAudio !== null) {
+      void transcribeRecording(retryAudio);
+      return;
+    }
+
     if (retryQuestion !== null) {
       void askQuestion(retryQuestion);
     }
@@ -575,6 +709,8 @@ export function AskPanel() {
             disabled={isBusy}
             onChange={(event) => {
               setQuestion(event.target.value);
+              setRetryQuestion(null);
+              setRetryAudio(null);
             }}
             className="w-full resize-y rounded-lg border border-white/20 bg-white/10 px-3 py-2 text-white placeholder-white/40 transition-colors focus:ring-2 focus:ring-purple-400 focus:outline-none disabled:opacity-60"
           />
@@ -610,11 +746,18 @@ export function AskPanel() {
             {phase === "recording" ? "Zatrzymaj nagrywanie" : "Nagraj głosem"}
           </button>
           {phase === "recording" && (
-            <span className="font-mono text-sm text-blue-100/70" aria-live="off">
-              {formatRecordingTime(elapsedSeconds)}
+            <span className="inline-flex items-center gap-2 text-sm text-blue-100/70">
+              <span className="size-2 animate-pulse rounded-full bg-red-400" aria-hidden="true" />
+              <span role="status">{AI_RECORDING_LISTENING_MESSAGE}</span>
+              <span className="font-mono" aria-live="off">
+                {formatRecordingTime(elapsedSeconds)}
+              </span>
             </span>
           )}
         </div>
+        {phase === "recording" && silenceDetectionActive && (
+          <p className="text-xs text-blue-100/60">{AI_RECORDING_SILENCE_HINT}</p>
+        )}
         {!recorderSupported && <p className="text-sm text-blue-100/60">{AI_MIC_UNSUPPORTED_MESSAGE}</p>}
         {phase === "transcribing" && (
           <p role="status" className="text-sm text-blue-100/70">
@@ -634,7 +777,7 @@ export function AskPanel() {
             {error}
           </p>
         )}
-        {retryQuestion !== null && phase === "idle" && (
+        {(retryQuestion !== null || retryAudio !== null) && phase === "idle" && (
           <button
             type="button"
             onClick={handleRetry}

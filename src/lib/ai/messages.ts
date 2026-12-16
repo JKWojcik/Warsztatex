@@ -38,3 +38,7 @@ export const AI_MIC_UNSUPPORTED_MESSAGE = "Ta przeglądarka nie obsługuje nagry
 export const AI_MIC_DENIED_MESSAGE = "Nie udało się uzyskać dostępu do mikrofonu.";
 
 export const AI_RECORDING_LIMIT_MESSAGE = "Nagrywanie zatrzymane po 60 sekundach.";
+
+export const AI_RECORDING_LISTENING_MESSAGE = "Słucham…";
+
+export const AI_RECORDING_SILENCE_HINT = "Nagrywanie zatrzyma się automatycznie po chwili ciszy.";

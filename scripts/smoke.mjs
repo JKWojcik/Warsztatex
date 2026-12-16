@@ -192,11 +192,6 @@ const anonymousSteps = [
     { status: 302, location: "/auth/signin", headers: OBSERVABILITY_HEADERS },
   ],
   [
-    "ask page redirects anonymous user",
-    () => request("/ask"),
-    { status: 302, location: "/auth/signin", headers: OBSERVABILITY_HEADERS },
-  ],
-  [
     "client API redirects anonymous users to signin",
     () => request("/api/clients", { method: "POST", form: { full_name: "Anonymous", phone: "1" } }),
     { status: 302, location: "/auth/signin" },
@@ -271,22 +266,26 @@ const steps = anonymousMode
       [
         "signup creates account",
         () => request("/api/auth/signup", { method: "POST", form: { email, password } }),
-        { status: 302, location: "/dashboard" },
+        { status: 302, location: "/", locationExact: true },
       ],
       [
-        "signed-in home renders with observability headers",
+        "signed-in home renders the ask panel with observability headers",
         () => request("/"),
-        { status: 200, headers: OBSERVABILITY_HEADERS },
+        {
+          status: 200,
+          headers: OBSERVABILITY_HEADERS,
+          bodyIncludes: ["Zapytaj o historię", "data-ask-panel"],
+        },
       ],
       [
-        "signed-in auth signin redirects to dashboard",
+        "signed-in auth signin redirects to home",
         () => request("/auth/signin"),
-        { status: 302, location: "/dashboard", headers: OBSERVABILITY_HEADERS },
+        { status: 302, location: "/", locationExact: true, headers: OBSERVABILITY_HEADERS },
       ],
       [
-        "signed-in auth signup redirects to dashboard",
+        "signed-in auth signup redirects to home",
         () => request("/auth/signup"),
-        { status: 302, location: "/dashboard", headers: OBSERVABILITY_HEADERS },
+        { status: 302, location: "/", locationExact: true, headers: OBSERVABILITY_HEADERS },
       ],
       [
         "signin rejects wrong password",
@@ -296,13 +295,32 @@ const steps = anonymousMode
       [
         "signin accepts correct password",
         () => request("/api/auth/signin", { method: "POST", form: { email, password } }),
-        { status: 302, location: "/dashboard" },
+        { status: 302, location: "/", locationExact: true },
       ],
       ["dashboard renders for signed-in user", () => request("/dashboard"), { status: 200 }],
       [
         "clients list renders with observability headers",
         () => request("/clients"),
         { status: 200, headers: OBSERVABILITY_HEADERS },
+      ],
+      [
+        "navigation exposes the Start link to home",
+        () => request("/clients"),
+        {
+          status: 200,
+          headers: OBSERVABILITY_HEADERS,
+          bodyIncludes: ['href="/"', ">Start<"],
+          bodyExcludes: 'href="/ask"',
+        },
+      ],
+      [
+        "navigation has no Zapytaj link",
+        () => request("/clients"),
+        {
+          status: 200,
+          headers: OBSERVABILITY_HEADERS,
+          bodyExcludes: "Zapytaj",
+        },
       ],
       [
         "vehicles list renders with observability headers",
@@ -329,11 +347,7 @@ const steps = anonymousMode
         () => request("/vehicles/new"),
         { status: 200, headers: OBSERVABILITY_HEADERS },
       ],
-      [
-        "ask page renders for signed-in user",
-        () => request("/ask"),
-        { status: 200, headers: OBSERVABILITY_HEADERS, bodyIncludes: ["Zapytaj o historię", "data-ask-panel"] },
-      ],
+      ["ask page is gone for signed-in user", () => request("/ask"), { status: 404, headers: OBSERVABILITY_HEADERS }],
       [
         "ask API rejects a blank question",
         () => request("/api/ai/ask", { method: "POST", json: { question: "   " } }),
@@ -960,7 +974,6 @@ const steps = anonymousMode
         { status: 302, location: "/" },
       ],
       ["dashboard redirects after signout", () => request("/dashboard"), { status: 302, location: "/auth/signin" }],
-      ["ask page redirects after signout", () => request("/ask"), { status: 302, location: "/auth/signin" }],
       [
         "client API redirects anonymous users to signin",
         () => request("/api/clients", { method: "POST", form: { full_name: clientName, phone: clientPhone } }),
@@ -987,7 +1000,9 @@ let failed = 0;
 for (const [name, run, expected] of steps) {
   const actual = await run();
   const statusOk = actual.status === expected.status;
-  const locationOk = expected.location === undefined || actual.location.startsWith(expected.location);
+  const locationOk =
+    expected.location === undefined ||
+    (expected.locationExact ? actual.location === expected.location : actual.location.startsWith(expected.location));
   const locationIncludesOk =
     expected.locationIncludes === undefined || actual.location.includes(expected.locationIncludes);
   const headersOk = Object.entries(expected.headers ?? {}).every(([header, check]) =>

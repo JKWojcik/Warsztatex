@@ -1,8 +1,114 @@
 ---
+import { AskPanel } from "@/components/ai/AskPanel";
+import RecordsNav from "@/components/records/RecordsNav.astro";
 import Welcome from "@/components/Welcome.astro";
 import Layout from "@/layouts/Layout.astro";
+import { getRequestLogger, withOperation } from "@/lib/observability";
+import { readRecordErrorCode } from "@/lib/records";
+import { createClient } from "@/lib/supabase";
+
+const { user } = Astro.locals;
+
+async function checkAccountData(): Promise<boolean> {
+  const supabase = createClient(Astro.request.headers, Astro.cookies);
+
+  if (!supabase) {
+    return true;
+  }
+
+  const logger = getRequestLogger(Astro.locals);
+
+  try {
+    return await withOperation(logger, { name: "records.home.data" }, async () => {
+      try {
+        const [clients, vehicles, services] = await Promise.all([
+          supabase.from("clients").select("id").limit(1),
+          supabase.from("vehicles").select("id").limit(1),
+          supabase.from("services").select("id").limit(1),
+        ]);
+        const error = clients.error ?? vehicles.error ?? services.error;
+
+        if (error) {
+          logger.error("records.home_data_failed", {
+            operation: "records.home.data",
+            errorCode: readRecordErrorCode(error) ?? undefined,
+          });
+          return true;
+        }
+
+        return (clients.data?.length ?? 0) > 0 || (vehicles.data?.length ?? 0) > 0 || (services.data?.length ?? 0) > 0;
+      } catch {
+        logger.error("records.home_data_failed", { operation: "records.home.data" });
+        return true;
+      }
+    });
+  } catch {
+    return true;
+  }
+}
+
+const hasData = user ? await checkAccountData() : true;
 ---
 
-<Layout>
-  <Welcome />
+<Layout title={user ? "Warsztatex — zapytaj o historię" : undefined}>
+  {user ? (
+    <div class="bg-cosmic flex min-h-screen flex-col p-4 text-white sm:p-8">
+      <RecordsNav />
+      <main class="mx-auto flex w-full max-w-2xl flex-1 flex-col">
+        <header class="mb-6 text-center">
+          <h1 class="mb-2 bg-gradient-to-r from-blue-200 via-purple-200 to-pink-200 bg-clip-text text-4xl leading-tight font-bold text-transparent sm:text-5xl">
+            Warsztatex
+          </h1>
+          <p class="text-base text-blue-100/70 sm:text-lg">
+            Historia usług Twojego warsztatu — zapisana i zawsze pod ręką.
+          </p>
+        </header>
+        <section
+          aria-labelledby="ask-heading"
+          class="flex w-full flex-1 flex-col rounded-2xl border border-white/10 bg-white/10 p-6 text-white backdrop-blur-xl sm:p-8"
+        >
+          <h2
+            id="ask-heading"
+            class="mb-2 bg-gradient-to-r from-blue-200 to-purple-200 bg-clip-text text-2xl font-bold text-transparent"
+          >
+            Zapytaj o historię
+          </h2>
+          <p class="mb-6 text-sm text-blue-100/80">
+            Zadaj pytanie o klientów, auta i zapisane usługi na swoim koncie — tekstem lub głosem.
+          </p>
+          <AskPanel client:load />
+        </section>
+        {!hasData && (
+          <section
+            aria-label="Szybki start"
+            class="mt-4 rounded-2xl border border-white/10 bg-slate-950/40 p-6 backdrop-blur-xl"
+          >
+            <p class="mb-4 text-sm text-blue-100/80">Nie masz jeszcze zapisanych klientów, aut ani usług.</p>
+            <div class="flex flex-col gap-3 sm:flex-row">
+              <a
+                href="/clients/new"
+                class="inline-flex items-center justify-center rounded-lg bg-purple-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-purple-500"
+              >
+                Dodaj klienta
+              </a>
+              <a
+                href="/vehicles/new"
+                class="inline-flex items-center justify-center rounded-lg border border-white/20 bg-white/10 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-white/20"
+              >
+                Dodaj auto
+              </a>
+              <a
+                href="/dashboard"
+                class="inline-flex items-center justify-center rounded-lg border border-white/20 bg-white/10 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-white/20"
+              >
+                Przejdź do pulpitu
+              </a>
+            </div>
+          </section>
+        )}
+      </main>
+    </div>
+  ) : (
+    <Welcome />
+  )}
 </Layout>
