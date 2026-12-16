@@ -1,10 +1,10 @@
 ---
 change_id: record-removal
 title: Usuwanie zapisanych danych klientów, aut i usług
-status: impl_reviewed
+status: archived
 created: 2026-12-16
 updated: 2026-12-16
-archived_at: null
+archived_at: 2026-12-16T12:46:10Z
 ---
 
 ## Notes

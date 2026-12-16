@@ -48,7 +48,7 @@ Historia wykonanych usług nie jest zapisana w jednym miejscu — żyje w pamię
 | S-03  | service-history-entry           | właściciel zapisuje wykonaną usługę z datą dla wybranego auta i widzi listę usług tego auta                    | S-02          | FR-005, FR-006                                                        | done |
 | S-04  | grounded-service-history-search | właściciel zadaje pytanie o historię tekstem lub głosem i dostaje odpowiedź wskazującą właściwe zapisane usługi | S-03, F-02    | FR-009, FR-010, FR-011, US-01; NFR (odpowiedzi AI w języku pytania); Success Criteria (Secondary: źródła odpowiedzi) | proposed |
 | S-05  | record-correction               | właściciel poprawia zapisane dane klientów, aut i usług                                                       | S-02, S-03    | FR-007                                                                | done    |
-| S-06  | record-removal                  | właściciel usuwa zapisane dane klientów, aut i usług, z jawnym potwierdzeniem                                | S-02, S-03    | FR-008                                                                | in-progress |
+| S-06  | record-removal                  | właściciel usuwa zapisane dane klientów, aut i usług, z jawnym potwierdzeniem                                | S-02, S-03    | FR-008                                                                | done |
 
 ## Baseline
 
@@ -162,7 +162,7 @@ Foundations below assume these are present and do NOT re-scaffold them.
 - **Blockers:** —
 - **Unknowns:** —
 - **Risk:** Usuwanie wymaga obsługi powiązań klient → auto → usługi i świadomego potwierdzenia, inaczej łatwo naruszyć warunek ochronny o trwałości danych.
-- **Status:** in-progress
+- **Status:** done
 
 ## Backlog Handoff
 
@@ -202,3 +202,4 @@ _Pusty — to pierwszy kamień milowy; wpisy pojawiają się przy zamykaniu kole
 - **S-02: Właściciel dodaje klienta i przypisane do niego auto oraz widzi ich listę.** — Archived 2026-12-15 → `context/archive/2026-12-15-client-and-vehicle-records/`. Lesson: —.
 - **S-03: Właściciel zapisuje wykonaną usługę z datą dla wybranego auta i widzi listę usług tego auta.** — Archived 2026-12-15 → `context/archive/2026-12-15-service-history-entry/`. Lesson: —.
 - **S-05: Właściciel poprawia zapisane dane klientów, aut i usług.** — Archived 2026-12-16 → `context/archive/2026-12-15-record-correction/`. Lesson: —.
+- **S-06: Właściciel usuwa zapisane dane klientów, aut i usług, z jawnym potwierdzeniem.** — Archived 2026-12-16 → `context/archive/2026-12-16-record-removal/`. Lesson: —.
