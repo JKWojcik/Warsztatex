@@ -22,7 +22,7 @@ const error = normalizeAuthErrorMessage(Astro.url.searchParams.get("error"));
           {error}
         </p>
       )}
-      <div class="mt-6 grid gap-3 sm:grid-cols-2">
+      <div class="mt-6 grid gap-3 sm:grid-cols-3">
         <a href="/clients" class="rounded-lg bg-purple-600 px-4 py-3 text-left transition-colors hover:bg-purple-500">
           <span class="block text-sm font-semibold text-white">Klienci</span>
           <span class="mt-1 block text-xs text-purple-100/80">Lista klientów i przypisanych aut</span>
@@ -33,6 +33,13 @@ const error = normalizeAuthErrorMessage(Astro.url.searchParams.get("error"));
         >
           <span class="block text-sm font-semibold text-white">Auta</span>
           <span class="mt-1 block text-xs text-blue-100/60">Lista aut wraz z właścicielami</span>
+        </a>
+        <a
+          href="/ask"
+          class="rounded-lg border border-white/20 bg-white/10 px-4 py-3 text-left transition-colors hover:bg-white/20"
+        >
+          <span class="block text-sm font-semibold text-white">Zapytaj o historię</span>
+          <span class="mt-1 block text-xs text-blue-100/60">Pytania o klientów, auta i zapisane usługi</span>
         </a>
       </div>
     </div>

@@ -604,27 +604,27 @@ Faza domyka pokrycie smoke bez wywołań zewnętrznych dostawców, aktualizuje d
 
 #### Automated
 
-- [x] 3.1 Testy modułów i tras przechodzą: `npx vitest run src/lib/ai src/lib/ai-ask-route.test.ts src/lib/ai-transcribe-route.test.ts src/middleware.test.ts`
-- [x] 3.2 Pełny zestaw testów przechodzi: `npm test`
-- [x] 3.3 Lint przechodzi: `npm run lint`
-- [x] 3.4 Typecheck przechodzi: `npx astro sync && npx astro check`
-- [x] 3.5 Build przechodzi z zastępczymi kluczami: `$env:GEMINI_API_KEY="ci-placeholder"; $env:GROQ_API_KEY="ci-placeholder"; npm run build`
+- [x] 3.1 Testy modułów i tras przechodzą: `npx vitest run src/lib/ai src/lib/ai-ask-route.test.ts src/lib/ai-transcribe-route.test.ts src/middleware.test.ts` — 2ce3190
+- [x] 3.2 Pełny zestaw testów przechodzi: `npm test` — 2ce3190
+- [x] 3.3 Lint przechodzi: `npm run lint` — 2ce3190
+- [x] 3.4 Typecheck przechodzi: `npx astro sync && npx astro check` — 2ce3190
+- [x] 3.5 Build przechodzi z zastępczymi kluczami: `$env:GEMINI_API_KEY="ci-placeholder"; $env:GROQ_API_KEY="ci-placeholder"; npm run build` — 2ce3190
 
 ### Phase 4: Strona i panel pytania
 
 #### Automated
 
-- [ ] 4.1 Testy pomocników klienta przechodzą: `npx vitest run src/lib/ai/client.test.ts src/lib/ai/validation.test.ts`
-- [ ] 4.2 Pełny zestaw testów przechodzi: `npm test`
-- [ ] 4.3 Lint przechodzi: `npm run lint`
-- [ ] 4.4 Typecheck przechodzi: `npx astro sync && npx astro check`
-- [ ] 4.5 Build przechodzi z zastępczymi kluczami: `$env:GEMINI_API_KEY="ci-placeholder"; $env:GROQ_API_KEY="ci-placeholder"; npm run build`
+- [x] 4.1 Testy pomocników klienta przechodzą: `npx vitest run src/lib/ai/client.test.ts src/lib/ai/validation.test.ts`
+- [x] 4.2 Pełny zestaw testów przechodzi: `npm test`
+- [x] 4.3 Lint przechodzi: `npm run lint`
+- [x] 4.4 Typecheck przechodzi: `npx astro sync && npx astro check`
+- [x] 4.5 Build przechodzi z zastępczymi kluczami: `$env:GEMINI_API_KEY="ci-placeholder"; $env:GROQ_API_KEY="ci-placeholder"; npm run build`
 
 #### Manual
 
-- [ ] 4.6 Po zalogowaniu link „Zapytaj” w nawigacji i kafelek „Zapytaj o historię” na dashboardzie prowadzą do `/ask`; strona pokazuje nagłówek, opis, informację o dostawcach, pole pytania, przycisk „Zapytaj” i mikrofon (lub jasny komunikat o braku wsparcia nagrywania); nie ma błędów konsoli ani hydratacji.
-- [ ] 4.7 Wysłanie pytania tekstem pokazuje stan ładowania, odpowiedź po polsku i karty źródeł z działającymi linkami do usługi/auta/klienta; pytanie bez dopasowania pokazuje „Nie znalazłem pasujących informacji w zapisanych danych.” bez sekcji źródeł; błąd (np. po chwilowym ustawieniu złego `GEMINI_API_KEY` w `.env` i restarcie) pokazuje polski alert, zachowuje pytanie i „Spróbuj ponownie” ponawia wysłanie.
-- [ ] 4.8 Mikrofon prosi o zgodę, wyświetla licznik i zatrzymuje nagrywanie po 60 s lub po kliknięciu „Zatrzymaj nagrywanie”, a transkrypcja trafia do pola pytania bez automatycznego wysyłania; odmowa dostępu do mikrofonu daje polski komunikat; obsługa klawiaturą, etykiety i `aria` są poprawne, a po zmianie zakładki/odmontowaniu mikrofon i timery są zwalniane.
+- [x] 4.6 Po zalogowaniu link „Zapytaj” w nawigacji i kafelek „Zapytaj o historię” na dashboardzie prowadzą do `/ask`; strona pokazuje nagłówek, opis, informację o dostawcach, pole pytania, przycisk „Zapytaj” i mikrofon (lub jasny komunikat o braku wsparcia nagrywania); nie ma błędów konsoli ani hydratacji.
+- [x] 4.7 Wysłanie pytania tekstem pokazuje stan ładowania, odpowiedź po polsku i karty źródeł z działającymi linkami do usługi/auta/klienta; pytanie bez dopasowania pokazuje „Nie znalazłem pasujących informacji w zapisanych danych.” bez sekcji źródeł; błąd (np. po chwilowym ustawieniu złego `GEMINI_API_KEY` w `.env` i restarcie) pokazuje polski alert, zachowuje pytanie i „Spróbuj ponownie” ponawia wysłanie.
+- [x] 4.8 Mikrofon prosi o zgodę, wyświetla licznik i zatrzymuje nagrywanie po 60 s lub po kliknięciu „Zatrzymaj nagrywanie”, a transkrypcja trafia do pola pytania bez automatycznego wysyłania; odmowa dostępu do mikrofonu daje polski komunikat; obsługa klawiaturą, etykiety i `aria` są poprawne, a po zmianie zakładki/odmontowaniu mikrofon i timery są zwalniane.
 
 ### Phase 5: Smoke, dokumentacja i pełna weryfikacja
 
