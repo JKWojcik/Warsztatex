@@ -32,6 +32,13 @@ const retainedServiceDescription = `Opis zachowany po błędzie (smoke-${stamp})
 const clientUpdatedMessage = "Dane klienta zostały zaktualizowane.";
 const vehicleUpdatedMessage = "Dane auta zostały zaktualizowane.";
 const serviceUpdatedMessage = "Usługa została zaktualizowana.";
+const clientDeletedMessage = "Klient został usunięty.";
+const vehicleDeletedMessage = "Auto zostało usunięte.";
+const serviceDeletedMessage = "Usługa została usunięta.";
+const clientDeleteWarning =
+  "Usunięcie klienta usunie także wszystkie jego auta oraz historię ich usług. Tej operacji nie można cofnąć.";
+const vehicleDeleteWarning = "Usunięcie auta usunie także całą jego historię usług. Tej operacji nie można cofnąć.";
+const serviceDeleteWarning = "Usunięcie usługi jest nieodwracalne.";
 const todayIso = new Date().toISOString().slice(0, 10);
 const tomorrowIso = new Date(Date.parse(todayIso) + 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
 const futureIso = "2999-12-31";
@@ -162,6 +169,21 @@ const anonymousSteps = [
   [
     "service edit redirects anonymous user",
     () => request("/services/00000000-0000-4000-8000-000000000000/edit"),
+    { status: 302, location: "/auth/signin", headers: OBSERVABILITY_HEADERS },
+  ],
+  [
+    "client delete redirects anonymous user",
+    () => request("/clients/00000000-0000-4000-8000-000000000000/delete"),
+    { status: 302, location: "/auth/signin", headers: OBSERVABILITY_HEADERS },
+  ],
+  [
+    "vehicle delete redirects anonymous user",
+    () => request("/vehicles/00000000-0000-4000-8000-000000000000/delete"),
+    { status: 302, location: "/auth/signin", headers: OBSERVABILITY_HEADERS },
+  ],
+  [
+    "service delete redirects anonymous user",
+    () => request("/services/00000000-0000-4000-8000-000000000000/delete"),
     { status: 302, location: "/auth/signin", headers: OBSERVABILITY_HEADERS },
   ],
   [
@@ -784,6 +806,103 @@ const steps = anonymousMode
                 }),
               { status: 400, headers: OBSERVABILITY_HEADERS, bodyIncludes: secondVehicleModel },
             ],
+            [
+              "service delete confirmation renders the saved service and warning",
+              () => request(`/services/${createdServiceId}/delete`),
+              {
+                status: 200,
+                headers: OBSERVABILITY_HEADERS,
+                bodyIncludes: [updatedServiceDescription, serviceDeleteWarning],
+              },
+            ],
+            [
+              "service deletion redirects to the vehicle page",
+              () => request(`/services/${createdServiceId}/delete`, { method: "POST" }),
+              {
+                status: 303,
+                get location() {
+                  return `/vehicles/${createdVehicleId}?info=service-deleted`;
+                },
+              },
+            ],
+            [
+              "vehicle page confirms the service deletion",
+              () => request(`/vehicles/${createdVehicleId}?info=service-deleted`),
+              {
+                status: 200,
+                headers: OBSERVABILITY_HEADERS,
+                bodyIncludes: serviceDeletedMessage,
+                bodyExcludes: updatedServiceDescription,
+              },
+            ],
+            [
+              "deleted service page returns 404",
+              () => request(`/services/${createdServiceId}/delete`),
+              { status: 404, headers: OBSERVABILITY_HEADERS },
+            ],
+            [
+              "vehicle delete confirmation renders the saved vehicle and warning",
+              () => request(`/vehicles/${secondVehicleId}/delete`),
+              {
+                status: 200,
+                headers: OBSERVABILITY_HEADERS,
+                bodyIncludes: [secondRegistrationNumber, vehicleDeleteWarning],
+              },
+            ],
+            [
+              "vehicle deletion redirects to the client page",
+              () => request(`/vehicles/${secondVehicleId}/delete`, { method: "POST" }),
+              {
+                status: 303,
+                get location() {
+                  return `/clients/${createdClientId}?info=vehicle-deleted`;
+                },
+              },
+            ],
+            [
+              "client page confirms the vehicle deletion",
+              () => request(`/clients/${createdClientId}?info=vehicle-deleted`),
+              {
+                status: 200,
+                headers: OBSERVABILITY_HEADERS,
+                bodyIncludes: vehicleDeletedMessage,
+                bodyExcludes: secondRegistrationNumber,
+              },
+            ],
+            [
+              "client delete confirmation renders the saved client and warning",
+              () => request(`/clients/${createdClientId}/delete`),
+              {
+                status: 200,
+                headers: OBSERVABILITY_HEADERS,
+                bodyIncludes: [updatedClientName, clientDeleteWarning],
+              },
+            ],
+            [
+              "client deletion redirects to the clients list",
+              () => request(`/clients/${createdClientId}/delete`, { method: "POST" }),
+              { status: 303, location: "/clients?info=client-deleted" },
+            ],
+            [
+              "clients list confirms the client deletion",
+              () => request("/clients?info=client-deleted"),
+              {
+                status: 200,
+                headers: OBSERVABILITY_HEADERS,
+                bodyIncludes: clientDeletedMessage,
+                bodyExcludes: updatedClientName,
+              },
+            ],
+            [
+              "deleted client page returns 404",
+              () => request(`/clients/${createdClientId}/delete`),
+              { status: 404, headers: OBSERVABILITY_HEADERS },
+            ],
+            [
+              "deleted client vehicle page returns 404 after cascade",
+              () => request(`/vehicles/${createdVehicleId}`),
+              { status: 404, headers: OBSERVABILITY_HEADERS },
+            ],
           ]
         : []),
       [
@@ -824,7 +943,13 @@ for (const [name, run, expected] of steps) {
   const headersOk = Object.entries(expected.headers ?? {}).every(([header, check]) =>
     check(actual.headers[header] ?? ""),
   );
-  const bodyOk = expected.bodyIncludes === undefined || actual.body.includes(expected.bodyIncludes);
+  const bodyIncludes =
+    expected.bodyIncludes === undefined
+      ? []
+      : Array.isArray(expected.bodyIncludes)
+        ? expected.bodyIncludes
+        : [expected.bodyIncludes];
+  const bodyOk = bodyIncludes.every((text) => actual.body.includes(text));
   const bodyExcludesOk = expected.bodyExcludes === undefined || !actual.body.includes(expected.bodyExcludes);
   const ok = statusOk && locationOk && locationIncludesOk && headersOk && bodyOk && bodyExcludesOk;
   console.log(`${ok ? "PASS" : "FAIL"}  ${name}  -> ${actual.status} ${actual.location}`);
@@ -834,8 +959,8 @@ for (const [name, run, expected] of steps) {
     if (expected.locationIncludes !== undefined) {
       console.log(`      location should include: ${expected.locationIncludes}`);
     }
-    if (expected.bodyIncludes !== undefined) {
-      console.log(`      body should contain: ${expected.bodyIncludes}`);
+    for (const text of bodyIncludes) {
+      console.log(`      body should contain: ${text}`);
     }
     if (expected.bodyExcludes !== undefined) {
       console.log(`      body should not contain: ${expected.bodyExcludes}`);

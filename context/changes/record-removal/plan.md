@@ -440,32 +440,32 @@ Brak migracji i zmian schematu. Polityki `delete` (`clients_delete_own`, `vehicl
 
 #### Automated
 
-- [x] 4.1 Testy jednostkowe przechodzą: `npm test`
-- [x] 4.2 Lint przechodzi: `npm run lint`
-- [x] 4.3 Typecheck przechodzi: `npx astro sync && npx astro check`
-- [x] 4.4 Build przechodzi: `npm run build`
+- [x] 4.1 Testy jednostkowe przechodzą: `npm test` — 9473e37
+- [x] 4.2 Lint przechodzi: `npm run lint` — 9473e37
+- [x] 4.3 Typecheck przechodzi: `npx astro sync && npx astro check` — 9473e37
+- [x] 4.4 Build przechodzi: `npm run build` — 9473e37
 
 #### Manual
 
-- [x] 4.5 Z listy klientów i strony klienta link „Usuń” otwiera `/clients/[id]/delete` z nazwą, telefonem i ostrzeżeniem o usunięciu aut i historii usług; „Wróć do klienta” wraca bez usuwania.
-- [x] 4.6 Potwierdzenie usuwa klienta i wraca na `/clients` z komunikatem „Klient został usunięty.” na zielonym banerze; klient znika z listy, a jego auta i usługi są usunięte; nieznany lub cudzy UUID daje 404.
-- [x] 4.7 Link „Usuń” w klikalnym wierszu listy klientów otwiera potwierdzenie, nie stronę klienta; wyszukiwarka, sortowanie i paginacja listy klientów działają po zmianach.
+- [x] 4.5 Z listy klientów i strony klienta link „Usuń” otwiera `/clients/[id]/delete` z nazwą, telefonem i ostrzeżeniem o usunięciu aut i historii usług; „Wróć do klienta” wraca bez usuwania. — 9473e37
+- [x] 4.6 Potwierdzenie usuwa klienta i wraca na `/clients` z komunikatem „Klient został usunięty.” na zielonym banerze; klient znika z listy, a jego auta i usługi są usunięte; nieznany lub cudzy UUID daje 404. — 9473e37
+- [x] 4.7 Link „Usuń” w klikalnym wierszu listy klientów otwiera potwierdzenie, nie stronę klienta; wyszukiwarka, sortowanie i paginacja listy klientów działają po zmianach. — 9473e37
 
 ### Phase 5: Izolacja w bazie, smoke, dokumentacja i pełna weryfikacja
 
 #### Automated
 
-- [ ] 5.1 Baza i pgTAP przechodzą na czystym stanie: `npm run db:reset && npm run db:test`
-- [ ] 5.2 Testy jednostkowe przechodzą: `npm test`
-- [ ] 5.3 Lint przechodzi: `npm run lint`
-- [ ] 5.4 Typecheck przechodzi: `npx astro sync && npx astro check`
-- [ ] 5.5 Build przechodzi: `npm run build`
-- [ ] 5.6 Smoke z usuwaniem przechodzi: uruchom `npm run preview`, następnie `SMOKE_WRITE_STEPS=1 BASE_URL=http://localhost:4321 npm run smoke`
-- [ ] 5.7 Smoke anonimowy przechodzi: `SMOKE_ANONYMOUS=1 BASE_URL=http://localhost:4321 npm run smoke`
-- [ ] 5.8 Typy pozostają bez zmian (brak migracji): `npm run db:types`, następnie `git diff --exit-code -- src/lib/database.types.ts`
+- [x] 5.1 Baza i pgTAP przechodzą na czystym stanie: `npm run db:reset && npm run db:test`
+- [x] 5.2 Testy jednostkowe przechodzą: `npm test`
+- [x] 5.3 Lint przechodzi: `npm run lint`
+- [x] 5.4 Typecheck przechodzi: `npx astro sync && npx astro check`
+- [x] 5.5 Build przechodzi: `npm run build`
+- [x] 5.6 Smoke z usuwaniem przechodzi: uruchom `npm run preview`, następnie `SMOKE_WRITE_STEPS=1 BASE_URL=http://localhost:4321 npm run smoke`
+- [x] 5.7 Smoke anonimowy przechodzi: `SMOKE_ANONYMOUS=1 BASE_URL=http://localhost:4321 npm run smoke`
+- [x] 5.8 Typy pozostają bez zmian (brak migracji): `npm run db:types`, następnie `git diff --exit-code -- src/lib/database.types.ts`
 
 #### Manual
 
-- [ ] 5.9 Dwa konta: próba usunięcia klienta/auta/usługi drugiego konta przez GET i POST daje 404 i nie usuwa danych; logi zawierają tylko nazwy operacji i kody błędów, bez nazwisk, telefonów, marek, modeli, numerów ani opisów.
-- [ ] 5.10 README i AGENTS.md poprawnie opisują usuwanie, nowe trasy, kaskady, komunikaty i różnicę względem create/edycji.
-- [ ] 5.11 Pełny przepływ na preview: potwierdzenia i usuwanie trzech encji, polskie komunikaty, kaskady klient → auto → usługa, nagłówki `X-Request-Id`/`Server-Timing`, brak regresji list, filtrów, sortowania i edycji.
+- [x] 5.9 Dwa konta: próba usunięcia klienta/auta/usługi drugiego konta przez GET i POST daje 404 i nie usuwa danych; logi zawierają tylko nazwy operacji i kody błędów, bez nazwisk, telefonów, marek, modeli, numerów ani opisów.
+- [x] 5.10 README i AGENTS.md poprawnie opisują usuwanie, nowe trasy, kaskady, komunikaty i różnicę względem create/edycji.
+- [x] 5.11 Pełny przepływ na preview: potwierdzenia i usuwanie trzech encji, polskie komunikaty, kaskady klient → auto → usługa, nagłówki `X-Request-Id`/`Server-Timing`, brak regresji list, filtrów, sortowania i edycji.
