@@ -2,6 +2,7 @@
 import Layout from "@/layouts/Layout.astro";
 import RecordsNav from "@/components/records/RecordsNav.astro";
 import LiveSearch from "@/components/records/LiveSearch.astro";
+import SearchClear from "@/components/records/SearchClear.astro";
 import ClickableRows from "@/components/records/ClickableRows.astro";
 import { getRequestLogger, withOperation } from "@/lib/observability";
 import {
@@ -136,6 +137,8 @@ function buildQuery(targetPage: number, targetSort: string): string {
   return search ? `/clients?${search}` : "/clients";
 }
 
+const clearSearchHref = sort === "name" ? "/clients" : `/clients?sort=${sort}`;
+
 const nameSortHref = buildQuery(1, sort === "name" ? "name-desc" : "name");
 const carsSortHref = buildQuery(1, sort === "cars" ? "cars-desc" : "cars");
 const createdSortHref = buildQuery(1, sort === "newest" ? "oldest" : "newest");
@@ -168,15 +171,18 @@ const createdArrow = sort === "newest" ? "▼" : sort === "oldest" ? "▲" : "";
         class="mb-4 flex flex-wrap items-center gap-2"
       >
         {sort !== "name" && <input type="hidden" name="sort" value={sort} />}
-        <input
-          name="q"
-          type="text"
-          maxlength="100"
-          value={filterQuery}
-          placeholder="Szukaj po nazwie lub telefonie"
-          aria-label="Szukaj po nazwie lub telefonie"
-          class="min-w-[220px] flex-1 rounded-lg border border-white/20 bg-white/10 px-3 py-1.5 text-sm text-white placeholder-white/40 transition-colors focus:ring-2 focus:ring-purple-400 focus:outline-none"
-        />
+        <div class="relative min-w-[220px] flex-1">
+          <input
+            name="q"
+            type="text"
+            maxlength="100"
+            value={filterQuery}
+            placeholder="Szukaj po nazwie lub telefonie"
+            aria-label="Szukaj po nazwie lub telefonie"
+            class="w-full rounded-lg border border-white/20 bg-white/10 py-1.5 pr-9 pl-3 text-sm text-white placeholder-white/40 transition-colors focus:ring-2 focus:ring-purple-400 focus:outline-none"
+          />
+          <SearchClear href={clearSearchHref} hidden={filterQuery.length === 0} />
+        </div>
         <button
           type="submit"
           hidden
@@ -184,9 +190,6 @@ const createdArrow = sort === "newest" ? "▼" : sort === "oldest" ? "▲" : "";
         >
           Szukaj
         </button>
-        <a href="/clients" class="px-2 text-sm text-purple-300 hover:underline">
-          Wyczyść
-        </a>
       </form>
 
       <div id="records">

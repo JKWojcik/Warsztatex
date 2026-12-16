@@ -27,9 +27,34 @@
     const recordsTarget = target;
     const selector = targetSelector as string;
     const inputs = form.querySelectorAll<HTMLInputElement | HTMLSelectElement>("input[name], select[name]");
+    const clear = form.querySelector<HTMLElement>("[data-live-search-clear]");
+    const reset = form.querySelector<HTMLElement>("[data-live-search-reset]");
+    const textInputs = Array.from(
+      form.querySelectorAll<HTMLInputElement>('input[type="text"][name], input[type="search"][name]'),
+    );
+    const dateInputs = Array.from(form.querySelectorAll<HTMLInputElement>('input[type="date"][name]'));
     let timer: number | undefined;
     let controller: AbortController | undefined;
     let requestId = 0;
+
+    function syncClear() {
+      if (!clear) {
+        return;
+      }
+
+      clear.hidden = !textInputs.some((input) => input.value.trim().length > 0);
+    }
+
+    function syncReset() {
+      if (!reset) {
+        return;
+      }
+
+      reset.hidden = !dateInputs.some((input) => input.value.length > 0);
+    }
+
+    syncClear();
+    syncReset();
 
     async function refresh() {
       const url = new URL(form.action, window.location.href);
@@ -79,10 +104,11 @@
           return;
         }
 
+        const count = next.querySelectorAll("tbody tr").length;
+
         recordsTarget.replaceChildren(...next.childNodes);
 
         if (status) {
-          const count = next.querySelectorAll("tbody tr").length;
           status.textContent = `Zaktualizowano wyniki: ${count}.`;
         }
 
@@ -99,10 +125,25 @@
 
     for (const input of inputs) {
       input.addEventListener("input", () => {
+        syncClear();
+        syncReset();
         window.clearTimeout(timer);
         timer = window.setTimeout(refresh, 300);
       });
     }
+
+    clear?.addEventListener("click", (event) => {
+      event.preventDefault();
+
+      for (const input of textInputs) {
+        input.value = "";
+      }
+
+      syncClear();
+      window.clearTimeout(timer);
+      void refresh();
+      textInputs[0]?.focus();
+    });
 
     form.addEventListener("submit", (event) => {
       event.preventDefault();

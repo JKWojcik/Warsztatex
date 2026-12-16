@@ -76,6 +76,7 @@ Ta faza dostarcza fundament bez widocznej zmiany UI: czytniki wartości formular
 **Intent**: Udostępnić surowe, przycięte wartości formularza do ponownego renderowania po błędzie oraz dodać polskie komunikaty potwierdzenia edycji.
 
 **Contract**:
+
 - Wyeksportuj interfejsy `ClientFormValues` i `VehicleFormValues` (`ServiceFormValues` już jest eksportowany).
 - Dodaj eksportowane czytniki: `readClientInput(form)`, `readVehicleInput(form)`, `readServiceFieldsInput(form)` zwracający `{ serviceDate, description }` oraz `readServiceInput(form)` składający `vehicle_id` z polami. Czytniki przycinają spacje i zwracają puste stringi dla brakujących pól — nie walidują.
 - Przebuduj `parseClientForm`, `parseVehicleForm` i `parseServiceForm` tak, aby walidowały wynik czytników (zachowanie i komunikaty bez zmian). Dodaj `parseServiceFields(form, today)`: najpierw opis (długość), potem data (kalendarz, nie później niż `today`); `parseServiceForm` = walidacja UUID auta + `parseServiceFields`.
@@ -88,6 +89,7 @@ Ta faza dostarcza fundament bez widocznej zmiany UI: czytniki wartości formular
 **Intent**: Odizolować wywołania Supabase i mapowanie błędów od stron `.astro`, żeby kontrakt update był testowalny w Vitest.
 
 **Contract**:
+
 - Eksportuj `type RecordUpdateResult = { status: "updated" } | { status: "not_found" } | { status: "failed"; message: string }`.
 - Trzy funkcje przyjmujące typowanego klienta (`SupabaseClient<Database>` z `@supabase/supabase-js` — import wyłącznie typu), `id` i wartości formularza:
   - `updateClientRecord` → `update({ full_name, phone }).eq("id", id).select("id").maybeSingle()`;
@@ -140,6 +142,7 @@ Ta faza dodaje pierwszą widoczną edycję: stronę `/clients/[id]/edit` z zacho
 **Intent**: Umożliwić poprawę imienia/nazwiska i telefonu klienta z pełną walidacją serwerową i bez utraty wpisanych danych.
 
 **Contract**:
+
 - Parametr `id` walidowany przez `isUuid`; niepoprawny → stan 404 z linkiem do `/clients`.
 - Brak `user`/`createClient` → redirect `/auth/signin` (jak w istniejących stronach).
 - GET: `withOperation(logger, { name: "records.client_edit.view" })` pobiera `id, full_name, phone` po `id` przez `maybeSingle`; błąd → alert „Nie udało się pobrać danych klienta…”, `null` → 404, sukces → formularz wypełniony.
@@ -197,6 +200,7 @@ Ta faza dodaje edycję auta wraz z możliwością przepisania go do innego klien
 **Intent**: Pozwolić poprawić markę, model, numer rejestracyjny i właściciela auta, z czytelnym ostrzeżeniem, że zmiana właściciela przenosi historię.
 
 **Contract**:
+
 - `id` przez `isUuid`; brak `user`/klienta Supabase → `/auth/signin`; niepoprawny/nieistniejący/cudzy → 404 z linkiem do `/vehicles`.
 - GET: `withOperation(logger, { name: "records.vehicle_edit.view" })` pobiera `id, client_id, make, model, registration_number`; osobno `withOperation(logger, { name: "records.vehicle_edit.clients" })` pobiera `id, full_name, phone` z `clients` uporządkowane po `full_name_sort`. Błąd listy klientów → alert i brak formularza (wzorzec `vehicles/new.astro:62-75`); błąd auta → alert, `null` → 404.
 - POST: `readVehicleInput` + `parseVehicleForm`; błąd → 400, alert i wartości; sukces → `withOperation(logger, { name: "records.vehicle.update" })` + `updateVehicleRecord`; `updated` → 303 `/vehicles/${id}?info=vehicle-updated`; `not_found` → 404; `failed` → komunikat z `mapRecordError` (duplikat rejestracji, brak klienta, błąd zapisu) i wartości; status 400 dla duplikatu/brakującego klienta, 500 dla ogólnego błędu zapisu.
@@ -254,6 +258,7 @@ Ta faza dodaje edycję daty i opisu usługi z poziomu historii auta. Usługa poz
 **Intent**: Pozwolić poprawić datę wykonania i opis usługi bez ryzyka przeniesienia jej pod inne auto.
 
 **Contract**:
+
 - `id` przez `isUuid`; brak `user`/klienta Supabase → `/auth/signin`; niepoprawny/nieistniejący/cudzy → 404 z linkiem do `/vehicles`.
 - GET: `withOperation(logger, { name: "records.service_edit.view" })` pobiera `id, vehicle_id, service_date, description`; następnie `withOperation(logger, { name: "records.service_edit.vehicle" })` pobiera kontekst auta (`make, model, registration_number`) i właściciela (`full_name`) analogicznie do `services/new.astro:42-85`. Błąd rekordu → alert/404; błąd kontekstu auta → formularz nadal działa, z ostrzeżeniem (kontekst jest kosmetyczny).
 - POST: najpierw pobierz rekord usługi po `id` (potrzebny `vehicle_id` do redirectu i kontekstu; brak → 404), potem `readServiceFieldsInput` + `parseServiceFields`; błąd → 400, alert i wpisane wartości; sukces → `withOperation(logger, { name: "records.service.update" })` + `updateServiceRecord`; `updated` → 303 `/vehicles/${record.vehicle_id}?info=service-updated`; `not_found` → 404; `failed` → 500, alert i wartości.
@@ -301,6 +306,7 @@ Ta faza dowodzi, że UPDATE respektuje izolację kont, rozszerza smoke o pełny 
 **Intent**: Udowodnić warunek ochronny PRD na operacji edycji: konto zmienia wyłącznie własne rekordy, nie może przepisać auta do cudzego klienta ani podmienić właściciela.
 
 **Contract**: `begin`, `plan(12)`, `finish(); rollback`. Fixture jak w `services_test.sql:5-26` (użytkownicy A/B, klienci A1/A2/B1, auta A1/A2/B1, usługi A/B), asercje jako `authenticated` z `set local request.jwt.claims` (`owner_isolation_test.sql:44-45`). Dwanaście asercji:
+
 1. A aktualizuje własnego klienta → 1 wiersz i nowa nazwa.
 2. `full_name_sort` po zmianie nazwy jest przeliczony (lower/unaccent).
 3. A nie aktualizuje klienta B → 0 wierszy.
@@ -393,6 +399,10 @@ Brak migracji i zmian schematu. Polityki `update`, indeksy i composite FK już i
 - Testy: `src/lib/record-routes.test.ts:50-167`, `src/lib/service-routes.test.ts:50-166`, `supabase/tests/database/owner_isolation_test.sql:44-116`, `supabase/tests/database/services_test.sql:5-26`.
 - Smoke i CI: `scripts/smoke.mjs:5,41-82,240-299,613-646`, `.github/workflows/ci.yml:61-67`.
 - Lekcje projektu: `context/foundation/lessons.md` — polska konwersacja, WSL Docker do testów bazy, mechaniczne weryfikacje, review przed pushem.
+
+## Follow-up Addendum (2026-12-16)
+
+Po zamknięciu planu użytkownik zlecił follow-up poza pierwotnym zakresem: edycja auta używa React island `ClientPicker` z wyszukiwaniem klientów przez `GET /api/clients/search` (zamiast `<select>`), a search bary list mają `x` (`SearchClear`) widoczny tylko przy niepustej frazie. Szczegóły i decyzje: `reviews/impl-review-followups.md`. Zmiana właściciela wymaga JavaScriptu; bez JS SSR-owany hidden `client_id` zachowuje bieżącego właściciela.
 
 ## Progress
 

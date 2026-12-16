@@ -150,6 +150,11 @@ const anonymousSteps = [
     { status: 302, location: "/auth/signin", headers: OBSERVABILITY_HEADERS },
   ],
   [
+    "client search redirects anonymous user",
+    () => request("/api/clients/search?q=a"),
+    { status: 302, location: "/auth/signin", headers: OBSERVABILITY_HEADERS },
+  ],
+  [
     "vehicle edit redirects anonymous user",
     () => request("/vehicles/00000000-0000-4000-8000-000000000000/edit"),
     { status: 302, location: "/auth/signin", headers: OBSERVABILITY_HEADERS },
@@ -642,9 +647,19 @@ const steps = anonymousMode
               { status: 200, headers: OBSERVABILITY_HEADERS, bodyIncludes: clientUpdatedMessage },
             ],
             [
-              "vehicle edit search keeps the current owner",
-              () => request(`/vehicles/${createdVehicleId}/edit?q=brak-${stamp}`),
+              "vehicle edit preselects the current owner",
+              () => request(`/vehicles/${createdVehicleId}/edit`),
               { status: 200, headers: OBSERVABILITY_HEADERS, bodyIncludes: updatedClientName },
+            ],
+            [
+              "client search returns the current owner",
+              () => request(`/api/clients/search?q=${encodeURIComponent(updatedClientName)}`),
+              { status: 200, headers: OBSERVABILITY_HEADERS, bodyIncludes: updatedClientName },
+            ],
+            [
+              "client search hides non-matching clients",
+              () => request(`/api/clients/search?q=brak-${stamp}`),
+              { status: 200, headers: OBSERVABILITY_HEADERS, bodyExcludes: updatedClientName },
             ],
             [
               "vehicle edit form renders the saved values",

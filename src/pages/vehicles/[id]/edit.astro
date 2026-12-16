@@ -1,27 +1,19 @@
 ---
 import Layout from "@/layouts/Layout.astro";
 import RecordsNav from "@/components/records/RecordsNav.astro";
+import ClientPicker, { type ClientOption } from "@/components/records/ClientPicker";
 import { getRequestLogger, withOperation } from "@/lib/observability";
 import { submitVehicleEdit } from "@/lib/record-edit";
 import {
   CLIENT_NOT_FOUND_MESSAGE,
+  CLIENT_SEARCH_LIMIT,
   DUPLICATE_REGISTRATION_MESSAGE,
   RECORD_INVALID_FORM_MESSAGE,
-  clientSearchFilter,
   isUuid,
-  parseListQuery,
   readRecordErrorCode,
   type VehicleFormValues,
 } from "@/lib/records";
 import { createClient } from "@/lib/supabase";
-
-interface ClientOption {
-  id: string;
-  full_name: string;
-  phone: string;
-}
-
-const CLIENT_OPTIONS_LIMIT = 50;
 
 const { user } = Astro.locals;
 
@@ -39,11 +31,6 @@ const vehicleId = Astro.params.id ?? "";
 const isValidId = isUuid(vehicleId);
 const logger = getRequestLogger(Astro.locals);
 const isUpdate = Astro.request.method === "POST";
-const searchParams = Astro.url.searchParams;
-const rawSearchQuery = (searchParams.get("q") ?? "").trim();
-const parsedSearch = parseListQuery(searchParams);
-const searchQuery = parsedSearch.ok ? parsedSearch.value : "";
-const searchError = parsedSearch.ok ? null : parsedSearch.error;
 
 let values: VehicleFormValues = { clientId: "", make: "", model: "", registrationNumber: "" };
 let clientOptions: ClientOption[] = [];
@@ -55,13 +42,11 @@ let formError: string | null = null;
 if (isValidId) {
   const loadClients = () =>
     withOperation(logger, { name: "records.vehicle_edit.clients" }, async () => {
-      let query = supabase.from("clients").select("id, full_name, phone");
-
-      if (searchQuery) {
-        query = query.or(clientSearchFilter(searchQuery));
-      }
-
-      const { data, error } = await query.order("full_name_sort").limit(CLIENT_OPTIONS_LIMIT);
+      const { data, error } = await supabase
+        .from("clients")
+        .select("id, full_name, phone")
+        .order("full_name_sort")
+        .limit(CLIENT_SEARCH_LIMIT);
 
       if (error) {
         logger.error("records.vehicle_edit_clients_failed", {
@@ -256,114 +241,66 @@ if (notFound) {
             </p>
           )}
           {!vehicleFailed && !clientsFailed && (
-            <>
-              <form method="GET" action={Astro.url.pathname} class="mb-4 space-y-2">
-                <label for="client_q" class="block text-sm text-blue-100/80">
-                  Szukaj klienta
+            <form method="POST" action={Astro.url.pathname} class="space-y-4">
+              <p class="rounded-lg border border-amber-500/30 bg-amber-900/30 px-3 py-2 text-sm text-amber-200">
+                Zmiana klienta przeniesie auto wraz z historią usług.
+              </p>
+              <ClientPicker
+                client:load
+                initialOptions={clientOptions}
+                selectedId={values.clientId}
+                limit={CLIENT_SEARCH_LIMIT}
+              />
+              <div>
+                <label for="make" class="mb-1 block text-sm text-blue-100/80">
+                  Marka
                 </label>
-                <div class="flex gap-2">
-                  <input
-                    id="client_q"
-                    name="q"
-                    type="search"
-                    value={rawSearchQuery}
-                    maxlength="100"
-                    placeholder="Imię, nazwisko lub telefon"
-                    class="w-full rounded-lg border border-white/20 bg-white/10 px-3 py-2 text-white placeholder-white/40 transition-colors focus:ring-2 focus:ring-purple-400 focus:outline-none"
-                  />
-                  <button
-                    type="submit"
-                    class="rounded-lg border border-white/20 bg-white/10 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-white/20"
-                  >
-                    Szukaj
-                  </button>
-                </div>
-                {searchError && (
-                  <p
-                    role="alert"
-                    class="rounded-lg border border-red-500/30 bg-red-900/30 px-3 py-2 text-sm text-red-300"
-                  >
-                    {searchError}
-                  </p>
-                )}
-                {!searchError && clientOptions.length === CLIENT_OPTIONS_LIMIT && (
-                  <p class="text-xs text-blue-100/60">
-                    Pokazano pierwsze {CLIENT_OPTIONS_LIMIT} wyników — zawęź frazę, aby znaleźć więcej.
-                  </p>
-                )}
-              </form>
-              <form method="POST" action={Astro.url.pathname + Astro.url.search} class="space-y-4">
-                <p class="rounded-lg border border-amber-500/30 bg-amber-900/30 px-3 py-2 text-sm text-amber-200">
-                  Zmiana klienta przeniesie auto wraz z historią usług.
-                </p>
-                <div>
-                  <label for="client_id" class="mb-1 block text-sm text-blue-100/80">
-                    Klient
-                  </label>
-                  <select
-                    id="client_id"
-                    name="client_id"
-                    required
-                    class="w-full rounded-lg border border-white/20 bg-white/10 px-3 py-2 text-white transition-colors focus:ring-2 focus:ring-purple-400 focus:outline-none"
-                  >
-                    {clientOptions.map((client) => (
-                      <option value={client.id} selected={client.id === values.clientId} class="bg-slate-900">
-                        {client.full_name} — {client.phone}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div>
-                  <label for="make" class="mb-1 block text-sm text-blue-100/80">
-                    Marka
-                  </label>
-                  <input
-                    id="make"
-                    name="make"
-                    type="text"
-                    required
-                    maxlength="80"
-                    value={values.make}
-                    class="w-full rounded-lg border border-white/20 bg-white/10 px-3 py-2 text-white placeholder-white/40 transition-colors focus:ring-2 focus:ring-purple-400 focus:outline-none"
-                  />
-                </div>
-                <div>
-                  <label for="model" class="mb-1 block text-sm text-blue-100/80">
-                    Model
-                  </label>
-                  <input
-                    id="model"
-                    name="model"
-                    type="text"
-                    required
-                    maxlength="80"
-                    value={values.model}
-                    class="w-full rounded-lg border border-white/20 bg-white/10 px-3 py-2 text-white placeholder-white/40 transition-colors focus:ring-2 focus:ring-purple-400 focus:outline-none"
-                  />
-                </div>
-                <div>
-                  <label for="registration_number" class="mb-1 block text-sm text-blue-100/80">
-                    Numer rejestracyjny
-                  </label>
-                  <input
-                    id="registration_number"
-                    name="registration_number"
-                    type="text"
-                    required
-                    maxlength="16"
-                    autocomplete="off"
-                    value={values.registrationNumber}
-                    class="w-full rounded-lg border border-white/20 bg-white/10 px-3 py-2 text-white placeholder-white/40 transition-colors focus:ring-2 focus:ring-purple-400 focus:outline-none"
-                  />
-                </div>
-                <button
-                  type="submit"
-                  class="w-full rounded-lg bg-purple-600 px-4 py-2 font-medium text-white transition-colors hover:bg-purple-500"
-                >
-                  Zapisz zmiany
-                </button>
-              </form>
-            </>
+                <input
+                  id="make"
+                  name="make"
+                  type="text"
+                  required
+                  maxlength="80"
+                  value={values.make}
+                  class="w-full rounded-lg border border-white/20 bg-white/10 px-3 py-2 text-white placeholder-white/40 transition-colors focus:ring-2 focus:ring-purple-400 focus:outline-none"
+                />
+              </div>
+              <div>
+                <label for="model" class="mb-1 block text-sm text-blue-100/80">
+                  Model
+                </label>
+                <input
+                  id="model"
+                  name="model"
+                  type="text"
+                  required
+                  maxlength="80"
+                  value={values.model}
+                  class="w-full rounded-lg border border-white/20 bg-white/10 px-3 py-2 text-white placeholder-white/40 transition-colors focus:ring-2 focus:ring-purple-400 focus:outline-none"
+                />
+              </div>
+              <div>
+                <label for="registration_number" class="mb-1 block text-sm text-blue-100/80">
+                  Numer rejestracyjny
+                </label>
+                <input
+                  id="registration_number"
+                  name="registration_number"
+                  type="text"
+                  required
+                  maxlength="16"
+                  autocomplete="off"
+                  value={values.registrationNumber}
+                  class="w-full rounded-lg border border-white/20 bg-white/10 px-3 py-2 text-white placeholder-white/40 transition-colors focus:ring-2 focus:ring-purple-400 focus:outline-none"
+                />
+              </div>
+              <button
+                type="submit"
+                class="w-full rounded-lg bg-purple-600 px-4 py-2 font-medium text-white transition-colors hover:bg-purple-500"
+              >
+                Zapisz zmiany
+              </button>
+            </form>
           )}
           <p class="mt-4 text-center text-sm text-blue-100/60">
             <a href={`/vehicles/${vehicleId}`} class="text-purple-300 hover:underline">

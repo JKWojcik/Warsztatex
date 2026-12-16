@@ -32,6 +32,8 @@ export const SERVICE_PAGE_SIZE = 25;
 
 export const LIST_PAGE_SIZE = 25;
 
+export const CLIENT_SEARCH_LIMIT = 20;
+
 export const LIST_FILTER_INVALID_MESSAGE = "Nieprawidłowy filtr listy. Popraw frazę i spróbuj ponownie.";
 
 const CLIENT_NAME_MAX_LENGTH = 120;

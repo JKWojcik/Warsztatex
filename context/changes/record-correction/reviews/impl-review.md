@@ -43,7 +43,7 @@
 - **Location**: src/pages/vehicles/[id]/edit.astro:51
 - **Detail**: `select("id, full_name, phone").order("full_name_sort")` pobiera wszystkich klientów konta bez limitu przy każdym renderze. Plan (Performance Considerations) świadomie zaakceptował to dla MVP, tak samo jak `/vehicles/new`; przy dużych kontach wymaga wyszukiwania/comboboxa.
 - **Fix**: Pozostaw jako zaakceptowane ograniczenie MVP; przy wzroście kont dodaj limit + wyszukiwanie klienta (spójnie z `/vehicles/new`).
-- **Decision**: FIXED — dodano wyszukiwanie `q` (limit 50) z zawsze dołączonym bieżącym/wybranym klientem; krok smoke `vehicle edit search keeps the current owner`; README zaktualizowane; smoke PASS.
+- **Decision**: FIXED — zamiast serwerowego `q` dodano combobox z wyszukiwaniem na żywo (`GET /api/clients/search`, limit 20, RLS) i domyślnie zaznaczonym bieżącym właścicielem; smoke (preselekcja + API search) i README zaktualizowane.
 
 ### F3 — POST edycji auta pobiera listę klientów przed update
 

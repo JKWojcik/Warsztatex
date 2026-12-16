@@ -2,6 +2,7 @@
 import Layout from "@/layouts/Layout.astro";
 import RecordsNav from "@/components/records/RecordsNav.astro";
 import LiveSearch from "@/components/records/LiveSearch.astro";
+import SearchClear from "@/components/records/SearchClear.astro";
 import ClickableRows from "@/components/records/ClickableRows.astro";
 import { getRequestLogger, withOperation } from "@/lib/observability";
 import {
@@ -194,6 +195,8 @@ function buildQuery(targetPage: number, targetSort: string): string {
   return search ? `/clients/${clientId}?${search}` : `/clients/${clientId}`;
 }
 
+const clearSearchHref = sort === "plate" ? Astro.url.pathname : `${Astro.url.pathname}?sort=${sort}`;
+
 const makeSortHref = buildQuery(1, sort === "make" ? "make-desc" : "make");
 const plateSortHref = buildQuery(1, sort === "plate" ? "plate-desc" : "plate");
 const createdSortHref = buildQuery(1, sort === "newest" ? "oldest" : "newest");
@@ -279,15 +282,18 @@ if (notFound) {
                 class="mb-4 flex flex-wrap items-center gap-2"
               >
                 {sort !== "plate" && <input type="hidden" name="sort" value={sort} />}
-                <input
-                  name="q"
-                  type="text"
-                  maxlength="100"
-                  value={filterQuery}
-                  placeholder="Szukaj po marce, modelu lub numerze"
-                  aria-label="Szukaj po marce, modelu lub numerze"
-                  class="min-w-[220px] flex-1 rounded-lg border border-white/20 bg-white/10 px-3 py-1.5 text-sm text-white placeholder-white/40 transition-colors focus:ring-2 focus:ring-purple-400 focus:outline-none"
-                />
+                <div class="relative min-w-[220px] flex-1">
+                  <input
+                    name="q"
+                    type="text"
+                    maxlength="100"
+                    value={filterQuery}
+                    placeholder="Szukaj po marce, modelu lub numerze"
+                    aria-label="Szukaj po marce, modelu lub numerze"
+                    class="w-full rounded-lg border border-white/20 bg-white/10 py-1.5 pr-9 pl-3 text-sm text-white placeholder-white/40 transition-colors focus:ring-2 focus:ring-purple-400 focus:outline-none"
+                  />
+                  <SearchClear href={clearSearchHref} hidden={filterQuery.length === 0} />
+                </div>
                 <button
                   type="submit"
                   hidden
@@ -295,9 +301,6 @@ if (notFound) {
                 >
                   Szukaj
                 </button>
-                <a href={Astro.url.pathname} class="px-2 text-sm text-purple-300 hover:underline">
-                  Wyczyść
-                </a>
               </form>
               <h2 class="mb-3 text-lg font-semibold text-white">Auta</h2>
               <div id="records">

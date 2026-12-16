@@ -2,6 +2,7 @@
 import Layout from "@/layouts/Layout.astro";
 import RecordsNav from "@/components/records/RecordsNav.astro";
 import LiveSearch from "@/components/records/LiveSearch.astro";
+import SearchClear from "@/components/records/SearchClear.astro";
 import { getRequestLogger, withOperation } from "@/lib/observability";
 import {
   SERVICE_FILTER_INVALID_MESSAGE,
@@ -82,6 +83,28 @@ function buildQuery(targetPage: number, targetSort: string): string {
 
   return search ? `${Astro.url.pathname}?${search}` : Astro.url.pathname;
 }
+
+function buildClearSearchHref(): string {
+  const params = new URLSearchParams();
+
+  if (filterFrom) {
+    params.set("from", filterFrom);
+  }
+
+  if (filterTo) {
+    params.set("to", filterTo);
+  }
+
+  if (sort !== "date-desc") {
+    params.set("sort", sort);
+  }
+
+  const search = params.toString();
+
+  return search ? `${Astro.url.pathname}?${search}` : Astro.url.pathname;
+}
+
+const clearSearchHref = buildClearSearchHref();
 
 const dateSortHref = buildQuery(1, sort === "date-desc" ? "date-asc" : "date-desc");
 const createdSortHref = buildQuery(1, sort === "created-desc" ? "created-asc" : "created-desc");
@@ -356,15 +379,18 @@ if (notFound) {
                 class="mb-4 flex flex-wrap items-center gap-2"
               >
                 {sort !== "date-desc" && <input type="hidden" name="sort" value={sort} />}
-                <input
-                  name="q"
-                  type="text"
-                  maxlength="100"
-                  value={filterQuery}
-                  placeholder="Szukaj w opisie"
-                  aria-label="Szukaj w opisie"
-                  class="min-w-[200px] flex-1 rounded-lg border border-white/20 bg-white/10 px-3 py-1.5 text-sm text-white placeholder-white/40 transition-colors focus:ring-2 focus:ring-purple-400 focus:outline-none"
-                />
+                <div class="relative min-w-[200px] flex-1">
+                  <input
+                    name="q"
+                    type="text"
+                    maxlength="100"
+                    value={filterQuery}
+                    placeholder="Szukaj w opisie"
+                    aria-label="Szukaj w opisie"
+                    class="w-full rounded-lg border border-white/20 bg-white/10 py-1.5 pr-9 pl-3 text-sm text-white placeholder-white/40 transition-colors focus:ring-2 focus:ring-purple-400 focus:outline-none"
+                  />
+                  <SearchClear href={clearSearchHref} hidden={filterQuery.length === 0} />
+                </div>
                 <input
                   name="from"
                   type="date"
@@ -386,8 +412,13 @@ if (notFound) {
                 >
                   Filtruj
                 </button>
-                <a href={Astro.url.pathname} class="px-2 text-sm text-purple-300 hover:underline">
-                  Wyczyść
+                <a
+                  href={Astro.url.pathname}
+                  data-live-search-reset
+                  hidden={filterFrom.length === 0 && filterTo.length === 0}
+                  class="px-2 text-sm text-purple-300 hover:underline"
+                >
+                  Wyczyść filtr
                 </a>
               </form>
               <h2 class="mb-3 text-lg font-semibold text-white">Usługi</h2>
@@ -403,7 +434,12 @@ if (notFound) {
                 {!servicesFailed && (
                   <>
                     {filterBlocked ? (
-                      <p class="text-sm text-blue-100/60">Popraw filtr, aby zobaczyć historię.</p>
+                      <div>
+                        <p class="mb-3 text-sm text-blue-100/60">Popraw filtr, aby zobaczyć historię.</p>
+                        <a href={Astro.url.pathname} class="text-sm text-purple-300 hover:underline">
+                          Wyczyść filtr
+                        </a>
+                      </div>
                     ) : services.length === 0 ? (
                       outOfRange ? (
                         <div>
