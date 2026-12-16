@@ -11,9 +11,11 @@ import { createClient } from "@/lib/supabase";
 
 const PROTECTED_ROUTES = [
   "/dashboard",
+  "/ask",
   "/api/clients",
   "/api/vehicles",
   "/api/services",
+  "/api/ai",
   "/clients",
   "/vehicles",
   "/services",

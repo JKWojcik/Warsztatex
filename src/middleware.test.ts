@@ -15,6 +15,7 @@ const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0
 const CLIENT_ID = "123e4567-e89b-42d3-a456-426614174000";
 
 const PROTECTED_PAGES = [
+  "/ask",
   "/clients",
   "/clients/new",
   `/clients/${CLIENT_ID}`,
@@ -98,6 +99,9 @@ describe("middleware", () => {
     { method: "GET", path: "/api/vehicles" },
     { method: "POST", path: "/api/vehicles" },
     { method: "POST", path: "/api/services" },
+    { method: "GET", path: "/api/ai/ask" },
+    { method: "POST", path: "/api/ai/ask" },
+    { method: "POST", path: "/api/ai/transcribe" },
   ])("redirects anonymous $method requests to $path with observability headers", async ({ method, path }) => {
     vi.mocked(createClient).mockReturnValue(null);
 
@@ -162,7 +166,7 @@ describe("middleware", () => {
     });
   });
 
-  it.each(["/api/clients", "/api/vehicles", "/api/services"])(
+  it.each(["/api/clients", "/api/vehicles", "/api/services", "/api/ai/ask", "/api/ai/transcribe"])(
     "passes authenticated requests to %s through",
     async (path) => {
       vi.mocked(createClient).mockReturnValue(
@@ -186,6 +190,28 @@ describe("middleware", () => {
       });
     },
   );
+
+  it("passes authenticated GET /api/ai/ask through", async () => {
+    vi.mocked(createClient).mockReturnValue(
+      createClientStub(() => Promise.resolve({ data: { user: { id: "user-1" } } })),
+    );
+
+    const context = createContext("/api/ai/ask");
+    const next = vi.fn(() => Promise.resolve(new Response("ok", { status: 200 })));
+    const response = (await onRequest(context, next)) as Response;
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get("X-Request-Id")).toMatch(UUID_PATTERN);
+    expect(response.headers.get("Server-Timing")).toMatch(/^app;dur=[\d.]+$/);
+    expect(next).toHaveBeenCalledTimes(1);
+    expect(parseLastEntry(infoSpy)).toMatchObject({
+      event: "http.request",
+      method: "GET",
+      path: "/api/ai/ask",
+      status: 200,
+      outcome: "ok",
+    });
+  });
 
   it("redirects authenticated users from auth routes to the dashboard", async () => {
     vi.mocked(createClient).mockReturnValue(

@@ -590,25 +590,25 @@ Faza domyka pokrycie smoke bez wywołań zewnętrznych dostawców, aktualizuje d
 
 #### Automated
 
-- [x] 2.1 Testy klientów dostawców przechodzą: `npx vitest run src/lib/ai/gemini.test.ts src/lib/ai/groq.test.ts`
-- [x] 2.2 Pełny zestaw testów przechodzi: `npm test`
-- [x] 2.3 Lint przechodzi: `npm run lint`
-- [x] 2.4 Typecheck przechodzi: `npx astro sync && npx astro check`
-- [x] 2.5 Build przechodzi z zastępczymi kluczami: `$env:GEMINI_API_KEY="ci-placeholder"; $env:GROQ_API_KEY="ci-placeholder"; npm run build`
+- [x] 2.1 Testy klientów dostawców przechodzą: `npx vitest run src/lib/ai/gemini.test.ts src/lib/ai/groq.test.ts` — 162e431
+- [x] 2.2 Pełny zestaw testów przechodzi: `npm test` — 162e431
+- [x] 2.3 Lint przechodzi: `npm run lint` — 162e431
+- [x] 2.4 Typecheck przechodzi: `npx astro sync && npx astro check` — 162e431
+- [x] 2.5 Build przechodzi z zastępczymi kluczami: `$env:GEMINI_API_KEY="ci-placeholder"; $env:GROQ_API_KEY="ci-placeholder"; npm run build` — 162e431
 
 #### Manual
 
-- [x] 2.6 `npm run build` bez ustawionych `GEMINI_API_KEY`/`GROQ_API_KEY` kończy się błędem `EnvInvalidVariables` wskazującym brakujące klucze, a z niepustymi wartościami w `.env`/env build i `npm run dev` startują poprawnie; `SUPABASE_*` nadal mogą być puste i pokazują dotychczasowy banner.
+- [x] 2.6 `npm run build` bez ustawionych `GEMINI_API_KEY`/`GROQ_API_KEY` kończy się błędem `EnvInvalidVariables` wskazującym brakujące klucze, a z niepustymi wartościami w `.env`/env build i `npm run dev` startują poprawnie; `SUPABASE_*` nadal mogą być puste i pokazują dotychczasowy banner. — 162e431
 
 ### Phase 3: Warstwa serwerowa wyszukiwania i głosu
 
 #### Automated
 
-- [ ] 3.1 Testy modułów i tras przechodzą: `npx vitest run src/lib/ai src/lib/ai-ask-route.test.ts src/lib/ai-transcribe-route.test.ts src/middleware.test.ts`
-- [ ] 3.2 Pełny zestaw testów przechodzi: `npm test`
-- [ ] 3.3 Lint przechodzi: `npm run lint`
-- [ ] 3.4 Typecheck przechodzi: `npx astro sync && npx astro check`
-- [ ] 3.5 Build przechodzi z zastępczymi kluczami: `$env:GEMINI_API_KEY="ci-placeholder"; $env:GROQ_API_KEY="ci-placeholder"; npm run build`
+- [x] 3.1 Testy modułów i tras przechodzą: `npx vitest run src/lib/ai src/lib/ai-ask-route.test.ts src/lib/ai-transcribe-route.test.ts src/middleware.test.ts`
+- [x] 3.2 Pełny zestaw testów przechodzi: `npm test`
+- [x] 3.3 Lint przechodzi: `npm run lint`
+- [x] 3.4 Typecheck przechodzi: `npx astro sync && npx astro check`
+- [x] 3.5 Build przechodzi z zastępczymi kluczami: `$env:GEMINI_API_KEY="ci-placeholder"; $env:GROQ_API_KEY="ci-placeholder"; npm run build`
 
 ### Phase 4: Strona i panel pytania
 
