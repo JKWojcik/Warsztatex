@@ -614,31 +614,31 @@ Faza domyka pokrycie smoke bez wywołań zewnętrznych dostawców, aktualizuje d
 
 #### Automated
 
-- [x] 4.1 Testy pomocników klienta przechodzą: `npx vitest run src/lib/ai/client.test.ts src/lib/ai/validation.test.ts`
-- [x] 4.2 Pełny zestaw testów przechodzi: `npm test`
-- [x] 4.3 Lint przechodzi: `npm run lint`
-- [x] 4.4 Typecheck przechodzi: `npx astro sync && npx astro check`
-- [x] 4.5 Build przechodzi z zastępczymi kluczami: `$env:GEMINI_API_KEY="ci-placeholder"; $env:GROQ_API_KEY="ci-placeholder"; npm run build`
+- [x] 4.1 Testy pomocników klienta przechodzą: `npx vitest run src/lib/ai/client.test.ts src/lib/ai/validation.test.ts` — fb3fd29
+- [x] 4.2 Pełny zestaw testów przechodzi: `npm test` — fb3fd29
+- [x] 4.3 Lint przechodzi: `npm run lint` — fb3fd29
+- [x] 4.4 Typecheck przechodzi: `npx astro sync && npx astro check` — fb3fd29
+- [x] 4.5 Build przechodzi z zastępczymi kluczami: `$env:GEMINI_API_KEY="ci-placeholder"; $env:GROQ_API_KEY="ci-placeholder"; npm run build` — fb3fd29
 
 #### Manual
 
-- [x] 4.6 Po zalogowaniu link „Zapytaj” w nawigacji i kafelek „Zapytaj o historię” na dashboardzie prowadzą do `/ask`; strona pokazuje nagłówek, opis, informację o dostawcach, pole pytania, przycisk „Zapytaj” i mikrofon (lub jasny komunikat o braku wsparcia nagrywania); nie ma błędów konsoli ani hydratacji.
-- [x] 4.7 Wysłanie pytania tekstem pokazuje stan ładowania, odpowiedź po polsku i karty źródeł z działającymi linkami do usługi/auta/klienta; pytanie bez dopasowania pokazuje „Nie znalazłem pasujących informacji w zapisanych danych.” bez sekcji źródeł; błąd (np. po chwilowym ustawieniu złego `GEMINI_API_KEY` w `.env` i restarcie) pokazuje polski alert, zachowuje pytanie i „Spróbuj ponownie” ponawia wysłanie.
-- [x] 4.8 Mikrofon prosi o zgodę, wyświetla licznik i zatrzymuje nagrywanie po 60 s lub po kliknięciu „Zatrzymaj nagrywanie”, a transkrypcja trafia do pola pytania bez automatycznego wysyłania; odmowa dostępu do mikrofonu daje polski komunikat; obsługa klawiaturą, etykiety i `aria` są poprawne, a po zmianie zakładki/odmontowaniu mikrofon i timery są zwalniane.
+- [x] 4.6 Po zalogowaniu link „Zapytaj” w nawigacji i kafelek „Zapytaj o historię” na dashboardzie prowadzą do `/ask`; strona pokazuje nagłówek, opis, informację o dostawcach, pole pytania, przycisk „Zapytaj” i mikrofon (lub jasny komunikat o braku wsparcia nagrywania); nie ma błędów konsoli ani hydratacji. — fb3fd29
+- [x] 4.7 Wysłanie pytania tekstem pokazuje stan ładowania, odpowiedź po polsku i karty źródeł z działającymi linkami do usługi/auta/klienta; pytanie bez dopasowania pokazuje „Nie znalazłem pasujących informacji w zapisanych danych.” bez sekcji źródeł; błąd (np. po chwilowym ustawieniu złego `GEMINI_API_KEY` w `.env` i restarcie) pokazuje polski alert, zachowuje pytanie i „Spróbuj ponownie” ponawia wysłanie. — fb3fd29
+- [x] 4.8 Mikrofon prosi o zgodę, wyświetla licznik i zatrzymuje nagrywanie po 60 s lub po kliknięciu „Zatrzymaj nagrywanie”, a transkrypcja trafia do pola pytania bez automatycznego wysyłania; odmowa dostępu do mikrofonu daje polski komunikat; obsługa klawiaturą, etykiety i `aria` są poprawne, a po zmianie zakładki/odmontowaniu mikrofon i timery są zwalniane. — fb3fd29
 
 ### Phase 5: Smoke, dokumentacja i pełna weryfikacja
 
 #### Automated
 
-- [ ] 5.1 Testy jednostkowe przechodzą: `npm test`
-- [ ] 5.2 Lint przechodzi: `npm run lint`
-- [ ] 5.3 Typecheck przechodzi: `npx astro sync && npx astro check`
-- [ ] 5.4 Build przechodzi z zastępczymi kluczami: `$env:GEMINI_API_KEY="ci-placeholder"; $env:GROQ_API_KEY="ci-placeholder"; npm run build`
-- [ ] 5.5 Smoke anonimowy przechodzi na produkcyjnym preview: `$env:SMOKE_ANONYMOUS="1"; $env:BASE_URL="http://localhost:4321"; npm run smoke`
-- [ ] 5.6 Smoke zapisowy przechodzi na lokalnym Supabase i preview: `$env:SMOKE_WRITE_STEPS="1"; $env:BASE_URL="http://localhost:4321"; npm run smoke`
+- [x] 5.1 Testy jednostkowe przechodzą: `npm test`
+- [x] 5.2 Lint przechodzi: `npm run lint`
+- [x] 5.3 Typecheck przechodzi: `npx astro sync && npx astro check`
+- [x] 5.4 Build przechodzi z zastępczymi kluczami: `$env:GEMINI_API_KEY="ci-placeholder"; $env:GROQ_API_KEY="ci-placeholder"; npm run build`
+- [x] 5.5 Smoke anonimowy przechodzi na produkcyjnym preview: `$env:SMOKE_ANONYMOUS="1"; $env:BASE_URL="http://localhost:4321"; npm run smoke`
+- [x] 5.6 Smoke zapisowy przechodzi na lokalnym Supabase i preview: `$env:SMOKE_WRITE_STEPS="1"; $env:BASE_URL="http://localhost:4321"; npm run smoke`
 
 #### Manual
 
-- [ ] 5.7 Ręczna checklista polskiego STT przechodzi w min. 9/10 nagrań z listy w „Manual Testing Steps” (rozpoznanie treści pozwalające użyć pytania); nagrywanie działa w Chromium i co najmniej jednej innej przeglądarce lub pokazuje jasny komunikat o braku wsparcia.
-- [ ] 5.8 Pytania o usługę, auto, klienta i pytanie bez dopasowania dają poprawne odpowiedzi ze źródłami linkującymi do właściwych rekordów (lub komunikat „Nie znalazłem…” bez źródeł); pytanie po angielsku dostaje odpowiedź po angielsku; czas odpowiedzi mieści się w ~10 s, a przy `limited: true` widać komunikat o ograniczonym wycinku danych.
-- [ ] 5.9 Po chwilowym ustawieniu nieprawidłowego `GEMINI_API_KEY` lub `GROQ_API_KEY` UI pokazuje polski komunikat błędu, zachowuje pytanie i „Spróbuj ponownie”; logi serwera/preview (`npm run dev`/`wrangler tail`) zawierają tylko metadane `operation`/`durationMs`/`errorCode` i nie zawierają pytań, odpowiedzi, transkrypcji, nazw/telefonów klientów, numerów rejestracyjnych, opisów usług ani surowych odpowiedzi dostawców.
+- [x] 5.7 Ręczna checklista polskiego STT przechodzi w min. 9/10 nagrań z listy w „Manual Testing Steps” (rozpoznanie treści pozwalające użyć pytania); nagrywanie działa w Chromium i co najmniej jednej innej przeglądarce lub pokazuje jasny komunikat o braku wsparcia.
+- [x] 5.8 Pytania o usługę, auto, klienta i pytanie bez dopasowania dają poprawne odpowiedzi ze źródłami linkującymi do właściwych rekordów (lub komunikat „Nie znalazłem…” bez źródeł); pytanie po angielsku dostaje odpowiedź po angielsku; czas odpowiedzi mieści się w ~10 s, a przy `limited: true` widać komunikat o ograniczonym wycinku danych.
+- [x] 5.9 Po chwilowym ustawieniu nieprawidłowego `GEMINI_API_KEY` lub `GROQ_API_KEY` UI pokazuje polski komunikat błędu, zachowuje pytanie i „Spróbuj ponownie”; logi serwera/preview (`npm run dev`/`wrangler tail`) zawierają tylko metadane `operation`/`durationMs`/`errorCode` i nie zawierają pytań, odpowiedzi, transkrypcji, nazw/telefonów klientów, numerów rejestracyjnych, opisów usług ani surowych odpowiedzi dostawców.

@@ -179,6 +179,7 @@ describe("generateGroundedAnswer request contract", () => {
     const userPrompt = readUserPrompt(body);
     expect(userPrompt).toContain(CONTEXT_TEXT);
     expect(userPrompt).toContain(QUESTION);
+    expect(userPrompt).toContain("Język odpowiedzi musi być taki sam jak język PYTANIA UŻYTKOWNIKA");
   });
 
   it("adds the limited context note only when limited is true", async () => {

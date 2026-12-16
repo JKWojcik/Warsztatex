@@ -19,6 +19,10 @@ const duplicateRegistrationMessage = "Auto z tym numerem rejestracyjnym już ist
 const serviceDescription = `Wymiana oleju i filtra (smoke-${stamp})`;
 const serviceCreatedMessage = "Usługa została zapisana.";
 const serviceFilterInvalidMessage = "Nieprawidłowy filtr listy usług. Sprawdź daty i spróbuj ponownie.";
+const aiQuestionInvalidMessage = "Wpisz pytanie (do 500 znaków).";
+const aiRequestInvalidMessage = "Nieprawidłowe żądanie.";
+const aiAudioInvalidMessage = "Nieprawidłowe nagranie. Nagraj pytanie ponownie.";
+const AI_QUESTION_MAX_LENGTH = 500;
 const updatedClientName = `Smoke Klient Nowy ${stamp}`;
 const updatedPhone = `+48 600 ${String(stamp).slice(-6)}`;
 const updatedVehicleMake = "Honda";
@@ -61,7 +65,7 @@ function storeCookies(response) {
   }
 }
 
-async function request(path, { method = "GET", form } = {}) {
+async function request(path, { method = "GET", form, json } = {}) {
   const response = await fetch(BASE_URL + path, {
     method,
     redirect: "manual",
@@ -69,8 +73,9 @@ async function request(path, { method = "GET", form } = {}) {
       Cookie: cookieHeader(),
       Origin: BASE_URL,
       ...(form ? { "Content-Type": "application/x-www-form-urlencoded" } : {}),
+      ...(json !== undefined ? { "Content-Type": "application/json" } : {}),
     },
-    body: form ? new URLSearchParams(form).toString() : undefined,
+    body: json !== undefined ? JSON.stringify(json) : form ? new URLSearchParams(form).toString() : undefined,
   });
   storeCookies(response);
   return {
@@ -187,6 +192,11 @@ const anonymousSteps = [
     { status: 302, location: "/auth/signin", headers: OBSERVABILITY_HEADERS },
   ],
   [
+    "ask page redirects anonymous user",
+    () => request("/ask"),
+    { status: 302, location: "/auth/signin", headers: OBSERVABILITY_HEADERS },
+  ],
+  [
     "client API redirects anonymous users to signin",
     () => request("/api/clients", { method: "POST", form: { full_name: "Anonymous", phone: "1" } }),
     { status: 302, location: "/auth/signin" },
@@ -208,6 +218,16 @@ const anonymousSteps = [
   [
     "service API redirects anonymous users to signin",
     () => postService("00000000-0000-4000-8000-000000000000", todayIso, "Przegląd anonimowy"),
+    { status: 302, location: "/auth/signin" },
+  ],
+  [
+    "ask API redirects anonymous users to signin",
+    () => request("/api/ai/ask", { method: "POST", json: { question: "Kto ma auto?" } }),
+    { status: 302, location: "/auth/signin" },
+  ],
+  [
+    "transcribe API redirects anonymous users to signin",
+    () => request("/api/ai/transcribe", { method: "POST", form: {} }),
     { status: 302, location: "/auth/signin" },
   ],
   [
@@ -308,6 +328,35 @@ const steps = anonymousMode
         "vehicle form renders with observability headers",
         () => request("/vehicles/new"),
         { status: 200, headers: OBSERVABILITY_HEADERS },
+      ],
+      [
+        "ask page renders for signed-in user",
+        () => request("/ask"),
+        { status: 200, headers: OBSERVABILITY_HEADERS, bodyIncludes: ["Zapytaj o historię", "data-ask-panel"] },
+      ],
+      [
+        "ask API rejects a blank question",
+        () => request("/api/ai/ask", { method: "POST", json: { question: "   " } }),
+        { status: 400, bodyIncludes: aiQuestionInvalidMessage },
+      ],
+      [
+        "ask API rejects an overlong question",
+        () =>
+          request("/api/ai/ask", {
+            method: "POST",
+            json: { question: "x".repeat(AI_QUESTION_MAX_LENGTH + 1) },
+          }),
+        { status: 400, bodyIncludes: aiQuestionInvalidMessage },
+      ],
+      [
+        "ask API rejects a non-JSON request",
+        () => request("/api/ai/ask", { method: "POST", form: { question: "x" } }),
+        { status: 400, bodyIncludes: aiRequestInvalidMessage },
+      ],
+      [
+        "transcribe API rejects a missing recording",
+        () => request("/api/ai/transcribe", { method: "POST", form: {} }),
+        { status: 400, bodyIncludes: aiAudioInvalidMessage },
       ],
       ...(allowWrites
         ? [
@@ -911,6 +960,7 @@ const steps = anonymousMode
         { status: 302, location: "/" },
       ],
       ["dashboard redirects after signout", () => request("/dashboard"), { status: 302, location: "/auth/signin" }],
+      ["ask page redirects after signout", () => request("/ask"), { status: 302, location: "/auth/signin" }],
       [
         "client API redirects anonymous users to signin",
         () => request("/api/clients", { method: "POST", form: { full_name: clientName, phone: clientPhone } }),
