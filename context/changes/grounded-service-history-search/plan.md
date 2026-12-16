@@ -630,15 +630,15 @@ Faza domyka pokrycie smoke bez wywołań zewnętrznych dostawców, aktualizuje d
 
 #### Automated
 
-- [x] 5.1 Testy jednostkowe przechodzą: `npm test`
-- [x] 5.2 Lint przechodzi: `npm run lint`
-- [x] 5.3 Typecheck przechodzi: `npx astro sync && npx astro check`
-- [x] 5.4 Build przechodzi z zastępczymi kluczami: `$env:GEMINI_API_KEY="ci-placeholder"; $env:GROQ_API_KEY="ci-placeholder"; npm run build`
-- [x] 5.5 Smoke anonimowy przechodzi na produkcyjnym preview: `$env:SMOKE_ANONYMOUS="1"; $env:BASE_URL="http://localhost:4321"; npm run smoke`
-- [x] 5.6 Smoke zapisowy przechodzi na lokalnym Supabase i preview: `$env:SMOKE_WRITE_STEPS="1"; $env:BASE_URL="http://localhost:4321"; npm run smoke`
+- [x] 5.1 Testy jednostkowe przechodzą: `npm test` — a791346
+- [x] 5.2 Lint przechodzi: `npm run lint` — a791346
+- [x] 5.3 Typecheck przechodzi: `npx astro sync && npx astro check` — a791346
+- [x] 5.4 Build przechodzi z zastępczymi kluczami: `$env:GEMINI_API_KEY="ci-placeholder"; $env:GROQ_API_KEY="ci-placeholder"; npm run build` — a791346
+- [x] 5.5 Smoke anonimowy przechodzi na produkcyjnym preview: `$env:SMOKE_ANONYMOUS="1"; $env:BASE_URL="http://localhost:4321"; npm run smoke` — a791346
+- [x] 5.6 Smoke zapisowy przechodzi na lokalnym Supabase i preview: `$env:SMOKE_WRITE_STEPS="1"; $env:BASE_URL="http://localhost:4321"; npm run smoke` — a791346
 
 #### Manual
 
-- [x] 5.7 Ręczna checklista polskiego STT przechodzi w min. 9/10 nagrań z listy w „Manual Testing Steps” (rozpoznanie treści pozwalające użyć pytania); nagrywanie działa w Chromium i co najmniej jednej innej przeglądarce lub pokazuje jasny komunikat o braku wsparcia.
-- [x] 5.8 Pytania o usługę, auto, klienta i pytanie bez dopasowania dają poprawne odpowiedzi ze źródłami linkującymi do właściwych rekordów (lub komunikat „Nie znalazłem…” bez źródeł); pytanie po angielsku dostaje odpowiedź po angielsku; czas odpowiedzi mieści się w ~10 s, a przy `limited: true` widać komunikat o ograniczonym wycinku danych.
-- [x] 5.9 Po chwilowym ustawieniu nieprawidłowego `GEMINI_API_KEY` lub `GROQ_API_KEY` UI pokazuje polski komunikat błędu, zachowuje pytanie i „Spróbuj ponownie”; logi serwera/preview (`npm run dev`/`wrangler tail`) zawierają tylko metadane `operation`/`durationMs`/`errorCode` i nie zawierają pytań, odpowiedzi, transkrypcji, nazw/telefonów klientów, numerów rejestracyjnych, opisów usług ani surowych odpowiedzi dostawców.
+- [x] 5.7 Ręczna checklista polskiego STT przechodzi w min. 9/10 nagrań z listy w „Manual Testing Steps” (rozpoznanie treści pozwalające użyć pytania); nagrywanie działa w Chromium i co najmniej jednej innej przeglądarce lub pokazuje jasny komunikat o braku wsparcia. — a791346
+- [x] 5.8 Pytania o usługę, auto, klienta i pytanie bez dopasowania dają poprawne odpowiedzi ze źródłami linkującymi do właściwych rekordów (lub komunikat „Nie znalazłem…” bez źródeł); pytanie po angielsku dostaje odpowiedź po angielsku; czas odpowiedzi mieści się w ~10 s, a przy `limited: true` widać komunikat o ograniczonym wycinku danych. — a791346
+- [x] 5.9 Po chwilowym ustawieniu nieprawidłowego `GEMINI_API_KEY` lub `GROQ_API_KEY` UI pokazuje polski komunikat błędu, zachowuje pytanie i „Spróbuj ponownie”; logi serwera/preview (`npm run dev`/`wrangler tail`) zawierają tylko metadane `operation`/`durationMs`/`errorCode` i nie zawierają pytań, odpowiedzi, transkrypcji, nazw/telefonów klientów, numerów rejestracyjnych, opisów usług ani surowych odpowiedzi dostawców. — a791346
