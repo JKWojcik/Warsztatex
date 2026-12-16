@@ -455,17 +455,17 @@ Brak migracji i zmian schematu. Polityki `delete` (`clients_delete_own`, `vehicl
 
 #### Automated
 
-- [x] 5.1 Baza i pgTAP przechodzą na czystym stanie: `npm run db:reset && npm run db:test`
-- [x] 5.2 Testy jednostkowe przechodzą: `npm test`
-- [x] 5.3 Lint przechodzi: `npm run lint`
-- [x] 5.4 Typecheck przechodzi: `npx astro sync && npx astro check`
-- [x] 5.5 Build przechodzi: `npm run build`
-- [x] 5.6 Smoke z usuwaniem przechodzi: uruchom `npm run preview`, następnie `SMOKE_WRITE_STEPS=1 BASE_URL=http://localhost:4321 npm run smoke`
-- [x] 5.7 Smoke anonimowy przechodzi: `SMOKE_ANONYMOUS=1 BASE_URL=http://localhost:4321 npm run smoke`
-- [x] 5.8 Typy pozostają bez zmian (brak migracji): `npm run db:types`, następnie `git diff --exit-code -- src/lib/database.types.ts`
+- [x] 5.1 Baza i pgTAP przechodzą na czystym stanie: `npm run db:reset && npm run db:test` — 12225b2
+- [x] 5.2 Testy jednostkowe przechodzą: `npm test` — 12225b2
+- [x] 5.3 Lint przechodzi: `npm run lint` — 12225b2
+- [x] 5.4 Typecheck przechodzi: `npx astro sync && npx astro check` — 12225b2
+- [x] 5.5 Build przechodzi: `npm run build` — 12225b2
+- [x] 5.6 Smoke z usuwaniem przechodzi: uruchom `npm run preview`, następnie `SMOKE_WRITE_STEPS=1 BASE_URL=http://localhost:4321 npm run smoke` — 12225b2
+- [x] 5.7 Smoke anonimowy przechodzi: `SMOKE_ANONYMOUS=1 BASE_URL=http://localhost:4321 npm run smoke` — 12225b2
+- [x] 5.8 Typy pozostają bez zmian (brak migracji): `npm run db:types`, następnie `git diff --exit-code -- src/lib/database.types.ts` — 12225b2
 
 #### Manual
 
-- [x] 5.9 Dwa konta: próba usunięcia klienta/auta/usługi drugiego konta przez GET i POST daje 404 i nie usuwa danych; logi zawierają tylko nazwy operacji i kody błędów, bez nazwisk, telefonów, marek, modeli, numerów ani opisów.
-- [x] 5.10 README i AGENTS.md poprawnie opisują usuwanie, nowe trasy, kaskady, komunikaty i różnicę względem create/edycji.
-- [x] 5.11 Pełny przepływ na preview: potwierdzenia i usuwanie trzech encji, polskie komunikaty, kaskady klient → auto → usługa, nagłówki `X-Request-Id`/`Server-Timing`, brak regresji list, filtrów, sortowania i edycji.
+- [x] 5.9 Dwa konta: próba usunięcia klienta/auta/usługi drugiego konta przez GET i POST daje 404 i nie usuwa danych; logi zawierają tylko nazwy operacji i kody błędów, bez nazwisk, telefonów, marek, modeli, numerów ani opisów. — 12225b2
+- [x] 5.10 README i AGENTS.md poprawnie opisują usuwanie, nowe trasy, kaskady, komunikaty i różnicę względem create/edycji. — 12225b2
+- [x] 5.11 Pełny przepływ na preview: potwierdzenia i usuwanie trzech encji, polskie komunikaty, kaskady klient → auto → usługa, nagłówki `X-Request-Id`/`Server-Timing`, brak regresji list, filtrów, sortowania i edycji. — 12225b2
