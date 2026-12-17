@@ -350,25 +350,25 @@ Brak migracji bazy, zmian RLS lub `database.types.ts`. Nowe testy i skrypt nie z
 
 #### Automated
 
-- [x] 2.1 Integracyjne testy awarii Ask i Transcribe przechodzą: `npx vitest run src/lib/ai-ask-route.integration.test.ts src/lib/ai-transcribe-route.integration.test.ts`
-- [x] 2.2 Testy czystego helpera AskPanel i walidacji klienta przechodzą: `npx vitest run src/lib/ai/ask-panel-state.test.ts src/lib/ai/client.test.ts src/lib/ai/validation.test.ts`
-- [x] 2.3 Lint i typecheck przechodzą: `npm run lint && npx astro check`
+- [x] 2.1 Integracyjne testy awarii Ask i Transcribe przechodzą: `npx vitest run src/lib/ai-ask-route.integration.test.ts src/lib/ai-transcribe-route.integration.test.ts` — eb636dc
+- [x] 2.2 Testy czystego helpera AskPanel i walidacji klienta przechodzą: `npx vitest run src/lib/ai/ask-panel-state.test.ts src/lib/ai/client.test.ts src/lib/ai/validation.test.ts` — eb636dc
+- [x] 2.3 Lint i typecheck przechodzą: `npm run lint && npx astro check` — eb636dc
 
 #### Manual
 
-- [x] 2.4 Ręcznie sprawdź w UI, że błąd pytania zachowuje wpisany tekst, pokazuje polski alert i „Spróbuj ponownie”, a ponowienie wysyła to samo pytanie bez automatycznego retry.
+- [x] 2.4 Ręcznie sprawdź w UI, że błąd pytania zachowuje wpisany tekst, pokazuje polski alert i „Spróbuj ponownie”, a ponowienie wysyła to samo pytanie bez automatycznego retry. — eb636dc
 
 ### Phase 3: PII, logi i statyczne guardraile źródeł
 
 #### Automated
 
-- [ ] 3.1 Testy loggera i tras rekordów przechodzą: `npx vitest run src/lib/observability.test.ts src/lib/record-routes.test.ts src/lib/service-routes.test.ts src/lib/client-search-route.test.ts src/lib/records.test.ts`
-- [ ] 3.2 Testy logów AI i statycznych guardrailów przechodzą: `npx vitest run src/lib/logging-static.test.ts src/lib/ai/guardrails.test.ts src/lib/ai-ask-route.test.ts src/lib/ai-transcribe-route.test.ts src/lib/ai-ask-route.integration.test.ts`
-- [ ] 3.3 Lint i typecheck przechodzą: `npm run lint && npx astro check`
+- [x] 3.1 Testy loggera i tras rekordów przechodzą: `npx vitest run src/lib/observability.test.ts src/lib/record-routes.test.ts src/lib/service-routes.test.ts src/lib/client-search-route.test.ts src/lib/records.test.ts`
+- [x] 3.2 Testy logów AI i statycznych guardrailów przechodzą: `npx vitest run src/lib/logging-static.test.ts src/lib/ai/guardrails.test.ts src/lib/ai-ask-route.test.ts src/lib/ai-transcribe-route.test.ts src/lib/ai-ask-route.integration.test.ts`
+- [x] 3.3 Lint i typecheck przechodzą: `npm run lint && npx astro check`
 
 #### Manual
 
-- [ ] 3.4 Przejrzyj wyniki testów PII i potwierdź, że ograniczenia loggera oraz wyłączenie auth/middleware `serializeError` z zakresu są jawnie opisane.
+- [x] 3.4 Przejrzyj wyniki testów PII i potwierdź, że ograniczenia loggera oraz wyłączenie auth/middleware `serializeError` z zakresu są jawnie opisane.
 
 ### Phase 4: Skan bundla klienta, CI i weryfikacja końcowa
 

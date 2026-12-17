@@ -9,7 +9,14 @@ import {
   serializeError,
   withOperation,
   type Logger,
+  type LogValue,
 } from "@/lib/observability";
+
+const FULL_NAME = "Anna Kowalska";
+const PHONE = "+48 500 100 100";
+const REGISTRATION = "WX 1234A";
+const DESCRIPTION = "Wymiana oleju silnikowego i filtra.";
+const EMAIL = "owner@example.com";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -132,6 +139,83 @@ describe("createLogger", () => {
     });
     expect(entry.ts).not.toBe("spoofed-ts");
   });
+
+  it("logs PII in safe field names untouched apart from email redaction", () => {
+    const logger = createLogger({ requestId: "req-pii-safe-names" });
+    const pii = `${FULL_NAME} ${PHONE} ${REGISTRATION} ${DESCRIPTION}`;
+
+    logger.error("records.failed", {
+      errorMessage: pii,
+      message: pii,
+      details: pii,
+      errorDetails: pii,
+      hint: pii,
+    });
+
+    const entry = lastEntry(errorSpy);
+    expect(entry.errorMessage).toBe(pii);
+    expect(entry.message).toBe(pii);
+    expect(entry.details).toBe(pii);
+    expect(entry.errorDetails).toBe(pii);
+    expect(entry.hint).toBe(pii);
+
+    logger.error("records.failed", { errorMessage: `${pii} ${EMAIL}` });
+
+    expect(lastEntry(errorSpy).errorMessage).toBe(`${pii} [redacted-email]`);
+  });
+
+  it("does not sanitize nested objects recursively", () => {
+    const logger = createLogger({ requestId: "req-nested" });
+    const nested = {
+      email: EMAIL,
+      password: "secret",
+      full_name: FULL_NAME,
+      phone: PHONE,
+      details: { registration: REGISTRATION },
+    };
+
+    logger.warn("records.failed", { context: nested as unknown as LogValue });
+
+    expect(lastEntry(warnSpy).context).toEqual(nested);
+  });
+
+  it("does not redact the event name", () => {
+    const logger = createLogger({ requestId: "req-event" });
+    const event = `records.event.${EMAIL}.${FULL_NAME}`;
+
+    logger.info(event);
+
+    expect(lastEntry(infoSpy).event).toBe(event);
+  });
+
+  it("emits only envelope and provided fields", () => {
+    const fullLogger = createLogger({ requestId: "req-keys", cfRay: "ray-1", userId: "user-1" });
+
+    fullLogger.info("safe.event", { operation: "records.home.data", skipped: undefined });
+
+    expect(Object.keys(lastEntry(infoSpy)).sort()).toEqual([
+      "cfRay",
+      "event",
+      "level",
+      "operation",
+      "requestId",
+      "ts",
+      "userId",
+    ]);
+
+    const minimalLogger = createLogger({ requestId: "req-min" });
+
+    minimalLogger.info("safe.event", { operation: "records.client.create", errorCode: "23505" });
+
+    expect(Object.keys(lastEntry(infoSpy)).sort()).toEqual([
+      "errorCode",
+      "event",
+      "level",
+      "operation",
+      "requestId",
+      "ts",
+    ]);
+  });
 });
 
 describe("sanitizeFields", () => {
@@ -186,6 +270,35 @@ describe("sanitizeFields", () => {
     expect(String(sanitized.message)).toHaveLength(512);
     expect(String(sanitized.exact)).toHaveLength(512);
   });
+
+  it("leaves PII in safe field names untouched and redacts only emails", () => {
+    const pii = `${FULL_NAME} ${PHONE} ${REGISTRATION} ${DESCRIPTION}`;
+    const fields = {
+      errorMessage: pii,
+      message: pii,
+      details: pii,
+      errorDetails: pii,
+      hint: pii,
+    };
+
+    expect(sanitizeFields(fields)).toEqual(fields);
+    expect(sanitizeFields({ errorMessage: `${pii} ${EMAIL}` })).toEqual({
+      errorMessage: `${pii} [redacted-email]`,
+    });
+  });
+
+  it("does not sanitize nested objects or arrays", () => {
+    const nested = {
+      email: EMAIL,
+      password: "secret",
+      full_name: FULL_NAME,
+      tags: [EMAIL, PHONE],
+    };
+    const sanitized = sanitizeFields({ context: nested as unknown as LogValue });
+
+    expect(sanitized.context).toBe(nested);
+    expect(sanitized).toEqual({ context: nested });
+  });
 });
 
 describe("serializeError", () => {
@@ -218,6 +331,28 @@ describe("serializeError", () => {
 
   it("serializes values that are not errors", () => {
     expect(serializeError("boom")).toEqual({ errorName: "string", errorMessage: "boom" });
+  });
+
+  it("keeps raw PII in errorMessage and drops stack, details and hint", () => {
+    const message = `${FULL_NAME} ${PHONE} ${REGISTRATION} ${DESCRIPTION}`;
+    const error = Object.assign(new Error(message), {
+      stack: `Error: ${message}\n    at secret`,
+      details: `details ${REGISTRATION}`,
+      hint: `hint ${PHONE}`,
+      code: "P0001",
+      status: 400,
+    });
+
+    expect(serializeError(error)).toEqual({
+      errorName: "Error",
+      errorMessage: message,
+      errorCode: "P0001",
+      errorStatus: 400,
+    });
+    expect(serializeError({ message, details: DESCRIPTION, hint: REGISTRATION })).toEqual({
+      errorName: "Error",
+      errorMessage: message,
+    });
   });
 });
 
@@ -390,5 +525,42 @@ describe("withOperation", () => {
       errorMessage: "boom",
     });
     expect(lastEntry(errorSpy)).not.toHaveProperty("stack");
+  });
+
+  it("logs operation.failed with the raw PII errorMessage from the exception", async () => {
+    const logger = createLogger({ requestId: "req-op-pii" });
+    const message = `${FULL_NAME} ${PHONE}`;
+    const failure = Object.assign(new Error(message), {
+      stack: `Error: ${message}\n    at secret`,
+      details: REGISTRATION,
+      hint: DESCRIPTION,
+    });
+
+    await expect(
+      withOperation(logger, { name: "records.client.create", now: createClock(1_000, 1_005) }, () =>
+        Promise.reject(failure),
+      ),
+    ).rejects.toBe(failure);
+
+    const entry = lastEntry(errorSpy);
+    expect(entry).toMatchObject({
+      level: "error",
+      event: "operation.failed",
+      requestId: "req-op-pii",
+      operation: "records.client.create",
+      durationMs: 5,
+      errorName: "Error",
+      errorMessage: message,
+    });
+    expect(Object.keys(entry).sort()).toEqual([
+      "durationMs",
+      "errorMessage",
+      "errorName",
+      "event",
+      "level",
+      "operation",
+      "requestId",
+      "ts",
+    ]);
   });
 });

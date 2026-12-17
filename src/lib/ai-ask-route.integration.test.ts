@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AI_CONTEXT_MAX_CHARS, AI_LLM_TIMEOUT_MS, AI_OPERATION_BUDGET_MS } from "@/lib/ai/config";
 import {
   AI_ANSWER_FAILED_MESSAGE,
+  AI_DATA_FAILED_MESSAGE,
   AI_NO_DATA_MESSAGE,
   AI_NO_MATCH_MESSAGE,
   AI_RATE_LIMITED_MESSAGE,
@@ -530,5 +531,67 @@ describe("POST /api/ai/ask grounding integration", () => {
     });
     expect(fetchCalls).toHaveLength(1);
     capture.expectEvents(["operation.completed"]);
+  });
+
+  it("maps a PostgREST loader error with PII markers to 500 with only the error code logged", async () => {
+    const errorCode = "XX000";
+    const rawMessageMarker = "RAW-POSTGREST-MESSAGE-MARKER";
+    const rawDetailsMarker = "RAW-POSTGREST-DETAILS-MARKER";
+    const rawHintMarker = "RAW-POSTGREST-HINT-MARKER";
+    const markers = [
+      rawMessageMarker,
+      rawDetailsMarker,
+      rawHintMarker,
+      CLIENT.full_name,
+      CLIENT.phone,
+      VEHICLE.registration_number,
+      EMAIL,
+      SERVICE_DESCRIPTION,
+    ];
+    const stub = createSupabaseQueryStub(() => ({
+      data: null,
+      error: {
+        code: errorCode,
+        message: `${rawMessageMarker} ${CLIENT.full_name} ${CLIENT.phone}`,
+        details: `${rawDetailsMarker} ${VEHICLE.registration_number} ${EMAIL}`,
+        hint: `${rawHintMarker} ${SERVICE_DESCRIPTION}`,
+      },
+    }));
+    vi.mocked(createClient).mockReturnValue(stub.client);
+    const fetchCalls = installGeminiFetch(modelAnswer(ANSWER, [{ type: "service", id: SERVICE_ID }]));
+
+    const response = await askQuestion(createContext(askRequest(QUESTION)));
+
+    expect(response.status).toBe(500);
+    expect(response.headers.get("Content-Type")).toBe("application/json; charset=utf-8");
+    expect(response.headers.get("Cache-Control")).toBe("no-store");
+    const body: unknown = await response.json();
+    expect(body).toEqual({ error: AI_DATA_FAILED_MESSAGE });
+    const serializedBody = JSON.stringify(body);
+
+    for (const marker of markers) {
+      expect(serializedBody).not.toContain(marker);
+    }
+
+    expect(fetchCalls).toHaveLength(0);
+    expect(stub.queries.map((query) => query.table)).toEqual(["clients"]);
+    capture.expectEvents(["ai.search_failed", "operation.completed"]);
+    const failed = capture.single("ai.search_failed");
+    expect(failed.level).toBe("error");
+    capture.expectExactFields(failed, { operation: "ai.search", provider: "supabase", errorCode });
+    expect(capture.entries().filter((entry) => entry.level === "error")).toHaveLength(1);
+    expect(capture.entriesFor("operation.failed")).toEqual([]);
+    expect(capture.single("operation.completed").level).toBe("info");
+    capture.expectNoForbiddenKeys([
+      "errorMessage",
+      "errorDetails",
+      "errorName",
+      "errorStatus",
+      "message",
+      "details",
+      "hint",
+      "stack",
+    ]);
+    capture.expectNoMarkers(markers);
   });
 });

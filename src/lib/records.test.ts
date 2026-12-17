@@ -615,6 +615,7 @@ describe("readRecordErrorCode", () => {
     expect(readRecordErrorCode(new Error("database unavailable"))).toBeNull();
     expect(readRecordErrorCode({ code: 23505 })).toBeNull();
     expect(readRecordErrorCode({ code: "" })).toBeNull();
+    expect(readRecordErrorCode({ message: FULL_NAME, details: PHONE, hint: SERVICE_DESCRIPTION })).toBeNull();
   });
 });
 
@@ -642,11 +643,28 @@ describe("mapRecordError", () => {
     expect(mapRecordError("23505", "vehicle")).toBe(RECORD_SAVE_FAILED_MESSAGE);
   });
 
-  it("reads only the error code and ignores message and details", () => {
-    expect(mapRecordError({ code: "23505", message: "23503", details: REGISTRATION_NUMBER }, "vehicle")).toBe(
-      DUPLICATE_REGISTRATION_MESSAGE,
-    );
-    expect(mapRecordError({ message: "23505" }, "vehicle")).toBe(RECORD_SAVE_FAILED_MESSAGE);
+  it("reads only the error code and ignores message, details and hint with PII", () => {
+    expect(
+      mapRecordError(
+        {
+          code: "23505",
+          message: `23503 ${FULL_NAME} ${PHONE}`,
+          details: `${REGISTRATION_NUMBER} ${SERVICE_DESCRIPTION}`,
+          hint: `${FULL_NAME} ${SERVICE_DESCRIPTION}`,
+        },
+        "vehicle",
+      ),
+    ).toBe(DUPLICATE_REGISTRATION_MESSAGE);
+    expect(
+      mapRecordError(
+        {
+          message: `23505 ${FULL_NAME}`,
+          details: REGISTRATION_NUMBER,
+          hint: SERVICE_DESCRIPTION,
+        },
+        "vehicle",
+      ),
+    ).toBe(RECORD_SAVE_FAILED_MESSAGE);
   });
 
   it.each(["23503", "42501"])("maps the %s code to the missing-vehicle message for services", (code) => {

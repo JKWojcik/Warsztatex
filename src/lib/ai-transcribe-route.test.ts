@@ -1,5 +1,5 @@
 import type { APIContext } from "astro";
-import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   AI_AUDIO_MAX_BYTES,
   AI_QUESTION_MAX_LENGTH,
@@ -18,6 +18,7 @@ import {
 } from "@/lib/ai/messages";
 import { createLogger } from "@/lib/observability";
 import { POST as transcribe } from "@/pages/api/ai/transcribe";
+import { installLogCapture, type LogCapture } from "@/test/log-capture";
 
 vi.mock("@/lib/ai/env", () => ({
   aiEnv: {
@@ -31,8 +32,6 @@ vi.mock("@/lib/ai/env", () => ({
 vi.mock("@/lib/ai/groq", () => ({
   transcribeAudio: vi.fn(),
 }));
-
-type ConsoleSpy = MockInstance<typeof console.info>;
 
 const USER_ID = "11111111-1111-4111-8111-111111111111";
 const EMAIL = "owner@example.com";
@@ -48,6 +47,27 @@ const PHONE = "+48 500 100 100";
 const REGISTRATION = "WX 1234A";
 const SERVICE_DESCRIPTION = "Wymiana oleju silnikowego i filtra.";
 const PROVIDER_SECRET = "raw provider error with audio and transcript";
+const FORBIDDEN_LOG_KEYS = [
+  "errorMessage",
+  "errorDetails",
+  "errorName",
+  "errorStatus",
+  "message",
+  "details",
+  "hint",
+  "stack",
+];
+const AI_MARKERS = [
+  QUESTION,
+  ANSWER,
+  TRANSCRIPT,
+  FULL_NAME,
+  PHONE,
+  REGISTRATION,
+  SERVICE_DESCRIPTION,
+  PROVIDER_SECRET,
+  GROQ_API_KEY,
+];
 
 interface TestUser {
   id: string;
@@ -108,70 +128,44 @@ function expectJsonHeaders(response: Response): void {
   expect(response.headers.get("Cache-Control")).toBe("no-store");
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
+function expectCleanLogs(capture: LogCapture): void {
+  capture.expectNoForbiddenKeys(FORBIDDEN_LOG_KEYS);
+  capture.expectNoMarkers(AI_MARKERS);
 }
 
-function parseLogLine(line: unknown): Record<string, unknown> {
-  if (typeof line !== "string") {
-    throw new Error("Expected a string log line");
-  }
-
-  const parsed: unknown = JSON.parse(line);
-
-  if (!isRecord(parsed)) {
-    throw new Error("Expected a JSON object log entry");
-  }
-
-  return parsed;
+function expectCompleted(capture: LogCapture): void {
+  const entry = capture.single("operation.completed");
+  expect(entry.level).toBe("info");
+  expect(Object.keys(entry.fields).sort()).toEqual(["durationMs", "operation"]);
+  expect(entry.fields.operation).toBe("ai.transcribe");
+  expect(typeof entry.fields.durationMs).toBe("number");
 }
 
-function logLines(spy: ConsoleSpy): string[] {
-  return spy.mock.calls.map((call) => {
-    const line: unknown = call[0];
-    return String(line);
-  });
+function expectTranscribeEvent(
+  capture: LogCapture,
+  event: string,
+  level: "warn" | "error",
+  fields: Record<string, unknown>,
+): void {
+  const entry = capture.single(event);
+  expect(entry.level).toBe(level);
+  capture.expectExactFields(entry, fields);
 }
 
-function findEntry(spy: ConsoleSpy, event: string): Record<string, unknown> {
-  const entry = logLines(spy)
-    .map((line) => parseLogLine(line))
-    .find((candidate) => candidate.event === event);
-
-  if (!entry) {
-    throw new Error(`Expected log event ${event}`);
-  }
-
-  return entry;
-}
-
-function expectNoAiPii(spies: ConsoleSpy[]): void {
-  const output = spies.flatMap((spy) => logLines(spy)).join("\n");
-
-  expect(output).not.toContain(QUESTION);
-  expect(output).not.toContain(ANSWER);
-  expect(output).not.toContain(TRANSCRIPT);
-  expect(output).not.toContain(FULL_NAME);
-  expect(output).not.toContain(PHONE);
-  expect(output).not.toContain(REGISTRATION);
-  expect(output).not.toContain(SERVICE_DESCRIPTION);
-  expect(output).not.toContain(PROVIDER_SECRET);
-  expect(output).not.toContain(GROQ_API_KEY);
+function expectNoErrorLogs(capture: LogCapture): void {
+  expect(capture.entries().filter((entry) => entry.method === "error")).toEqual([]);
 }
 
 describe("POST /api/ai/transcribe", () => {
-  let infoSpy: ConsoleSpy;
-  let warnSpy: ConsoleSpy;
-  let errorSpy: ConsoleSpy;
+  let capture: LogCapture;
 
   beforeEach(() => {
     vi.mocked(transcribeAudio).mockReset();
-    infoSpy = vi.spyOn(console, "info").mockImplementation(() => undefined);
-    warnSpy = vi.spyOn(console, "warn").mockImplementation(() => undefined);
-    errorSpy = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    capture = installLogCapture();
   });
 
   afterEach(() => {
+    capture.restore();
     vi.restoreAllMocks();
   });
 
@@ -182,7 +176,7 @@ describe("POST /api/ai/transcribe", () => {
     expectJsonHeaders(response);
     await expect(response.json()).resolves.toEqual({ error: AI_NOT_LOGGED_MESSAGE });
     expect(transcribeAudio).not.toHaveBeenCalled();
-    expectNoAiPii([infoSpy, warnSpy, errorSpy]);
+    capture.expectEmpty();
   });
 
   it("rejects a non-multipart body", async () => {
@@ -197,7 +191,7 @@ describe("POST /api/ai/transcribe", () => {
     expectJsonHeaders(response);
     await expect(response.json()).resolves.toEqual({ error: AI_AUDIO_INVALID_MESSAGE });
     expect(transcribeAudio).not.toHaveBeenCalled();
-    expectNoAiPii([infoSpy, warnSpy, errorSpy]);
+    capture.expectEmpty();
   });
 
   it("rejects a request without an audio file", async () => {
@@ -207,7 +201,7 @@ describe("POST /api/ai/transcribe", () => {
     expectJsonHeaders(response);
     await expect(response.json()).resolves.toEqual({ error: AI_AUDIO_INVALID_MESSAGE });
     expect(transcribeAudio).not.toHaveBeenCalled();
-    expectNoAiPii([infoSpy, warnSpy, errorSpy]);
+    capture.expectEmpty();
   });
 
   it("rejects an audio file under the wrong field name", async () => {
@@ -216,7 +210,7 @@ describe("POST /api/ai/transcribe", () => {
     expect(response.status).toBe(400);
     await expect(response.json()).resolves.toEqual({ error: AI_AUDIO_INVALID_MESSAGE });
     expect(transcribeAudio).not.toHaveBeenCalled();
-    expectNoAiPii([infoSpy, warnSpy, errorSpy]);
+    capture.expectEmpty();
   });
 
   it.each([
@@ -235,7 +229,7 @@ describe("POST /api/ai/transcribe", () => {
     expectJsonHeaders(response);
     await expect(response.json()).resolves.toEqual({ error: AI_AUDIO_INVALID_MESSAGE });
     expect(transcribeAudio).not.toHaveBeenCalled();
-    expectNoAiPii([infoSpy, warnSpy, errorSpy]);
+    capture.expectEmpty();
   });
 
   it("rejects an upload over the size limit with 413", async () => {
@@ -246,7 +240,7 @@ describe("POST /api/ai/transcribe", () => {
     expectJsonHeaders(response);
     await expect(response.json()).resolves.toEqual({ error: AI_AUDIO_TOO_LARGE_MESSAGE });
     expect(transcribeAudio).not.toHaveBeenCalled();
-    expectNoAiPii([infoSpy, warnSpy, errorSpy]);
+    capture.expectEmpty();
   });
 
   it("returns the transcribed text", async () => {
@@ -266,10 +260,9 @@ describe("POST /api/ai/transcribe", () => {
       timeoutMs: AI_STT_TIMEOUT_MS,
     });
     expect(call.audio).toBeInstanceOf(Blob);
-    const completed = findEntry(infoSpy, "operation.completed");
-    expect(completed).toMatchObject({ operation: "ai.transcribe" });
-    expect(typeof completed.durationMs).toBe("number");
-    expectNoAiPii([infoSpy, warnSpy, errorSpy]);
+    capture.expectEvents(["operation.completed"]);
+    expectCompleted(capture);
+    expectCleanLogs(capture);
   });
 
   it("rejects a transcript over the question length limit with 400", async () => {
@@ -280,8 +273,9 @@ describe("POST /api/ai/transcribe", () => {
     expect(response.status).toBe(400);
     expectJsonHeaders(response);
     await expect(response.json()).resolves.toEqual({ error: AI_TRANSCRIBE_TOO_LONG_MESSAGE });
-    expect(findEntry(infoSpy, "operation.completed")).toMatchObject({ operation: "ai.transcribe" });
-    expectNoAiPii([infoSpy, warnSpy, errorSpy]);
+    capture.expectEvents(["operation.completed"]);
+    expectCompleted(capture);
+    expectCleanLogs(capture);
   });
 
   it("maps rate_limited to a 429 response", async () => {
@@ -292,14 +286,15 @@ describe("POST /api/ai/transcribe", () => {
     expect(response.status).toBe(429);
     expectJsonHeaders(response);
     await expect(response.json()).resolves.toEqual({ error: AI_TRANSCRIBE_RATE_LIMITED_MESSAGE });
-    expect(findEntry(warnSpy, "ai.transcribe_rate_limited")).toMatchObject({
+    capture.expectEvents(["ai.transcribe_rate_limited", "operation.completed"]);
+    expectTranscribeEvent(capture, "ai.transcribe_rate_limited", "warn", {
       operation: "ai.transcribe",
       provider: "groq",
       errorCode: "rate_limited",
     });
-    expect(findEntry(infoSpy, "operation.completed")).toMatchObject({ operation: "ai.transcribe" });
-    expect(logLines(errorSpy)).toHaveLength(0);
-    expectNoAiPii([infoSpy, warnSpy, errorSpy]);
+    expectCompleted(capture);
+    expectNoErrorLogs(capture);
+    expectCleanLogs(capture);
   });
 
   it("maps timeout to a 504 response", async () => {
@@ -310,14 +305,15 @@ describe("POST /api/ai/transcribe", () => {
     expect(response.status).toBe(504);
     expectJsonHeaders(response);
     await expect(response.json()).resolves.toEqual({ error: AI_TRANSCRIBE_TIMEOUT_MESSAGE });
-    expect(findEntry(warnSpy, "ai.transcribe_timeout")).toMatchObject({
+    capture.expectEvents(["ai.transcribe_timeout", "operation.completed"]);
+    expectTranscribeEvent(capture, "ai.transcribe_timeout", "warn", {
       operation: "ai.transcribe",
       provider: "groq",
       errorCode: "timeout",
     });
-    expect(findEntry(infoSpy, "operation.completed")).toMatchObject({ operation: "ai.transcribe" });
-    expect(logLines(errorSpy)).toHaveLength(0);
-    expectNoAiPii([infoSpy, warnSpy, errorSpy]);
+    expectCompleted(capture);
+    expectNoErrorLogs(capture);
+    expectCleanLogs(capture);
   });
 
   it.each(["unavailable", "invalid_response"] as const)("maps %s to a 502 response", async (code) => {
@@ -328,13 +324,14 @@ describe("POST /api/ai/transcribe", () => {
     expect(response.status).toBe(502);
     expectJsonHeaders(response);
     await expect(response.json()).resolves.toEqual({ error: AI_TRANSCRIBE_FAILED_MESSAGE });
-    expect(findEntry(errorSpy, "ai.transcribe_failed")).toMatchObject({
+    capture.expectEvents(["ai.transcribe_failed", "operation.completed"]);
+    expectTranscribeEvent(capture, "ai.transcribe_failed", "error", {
       operation: "ai.transcribe",
       provider: "groq",
       errorCode: code,
     });
-    expect(findEntry(infoSpy, "operation.completed")).toMatchObject({ operation: "ai.transcribe" });
-    expectNoAiPii([infoSpy, warnSpy, errorSpy]);
+    expectCompleted(capture);
+    expectCleanLogs(capture);
   });
 
   it("rejects an oversized multipart body with 413 before calling Groq", async () => {
@@ -350,6 +347,7 @@ describe("POST /api/ai/transcribe", () => {
     expectJsonHeaders(response);
     await expect(response.json()).resolves.toEqual({ error: AI_AUDIO_TOO_LARGE_MESSAGE });
     expect(transcribeAudio).not.toHaveBeenCalled();
+    capture.expectEmpty();
   });
 
   it("logs unexpected transcription exceptions as internal without leaking them", async () => {
@@ -360,12 +358,13 @@ describe("POST /api/ai/transcribe", () => {
     expect(response.status).toBe(500);
     expectJsonHeaders(response);
     await expect(response.json()).resolves.toEqual({ error: AI_TRANSCRIBE_FAILED_MESSAGE });
-    expect(findEntry(errorSpy, "ai.transcribe_failed")).toMatchObject({
+    capture.expectEvents(["ai.transcribe_failed", "operation.completed"]);
+    expectTranscribeEvent(capture, "ai.transcribe_failed", "error", {
       operation: "ai.transcribe",
       provider: "internal",
       errorCode: "internal",
     });
-    expect(findEntry(infoSpy, "operation.completed")).toMatchObject({ operation: "ai.transcribe" });
-    expectNoAiPii([infoSpy, warnSpy, errorSpy]);
+    expectCompleted(capture);
+    expectCleanLogs(capture);
   });
 });

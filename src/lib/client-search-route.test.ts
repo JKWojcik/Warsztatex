@@ -1,26 +1,44 @@
 import type { APIContext } from "astro";
-import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createLogger } from "@/lib/observability";
 import { CLIENT_SEARCH_LIMIT } from "@/lib/records";
 import { createClient } from "@/lib/supabase";
 import { GET as searchClients } from "@/pages/api/clients/search";
+import { installLogCapture, type LogCapture } from "@/test/log-capture";
 
 vi.mock("@/lib/supabase", () => ({
   createClient: vi.fn(),
 }));
 
 type SupabaseClientStub = NonNullable<ReturnType<typeof createClient>>;
-type ConsoleSpy = MockInstance<typeof console.info>;
 
 const USER_ID = "11111111-1111-4111-8111-111111111111";
 const EMAIL = "owner@example.com";
 const REQUEST_ID = "req-client-search";
 const FULL_NAME = "Anna Kowalska";
 const PHONE = "+48 500 100 100";
+const RAW_MESSAGE_MARKER = "RAW-SEARCH-MESSAGE-MARKER";
+const RAW_DETAILS_MARKER = "RAW-SEARCH-DETAILS-MARKER";
+const RAW_HINT_MARKER = "RAW-SEARCH-HINT-MARKER";
+const PII_MARKERS = [USER_ID, EMAIL, FULL_NAME, PHONE, RAW_MESSAGE_MARKER, RAW_DETAILS_MARKER, RAW_HINT_MARKER];
+const FORBIDDEN_LOG_KEYS = [
+  "errorMessage",
+  "errorDetails",
+  "errorName",
+  "errorStatus",
+  "message",
+  "details",
+  "hint",
+  "stack",
+  "email",
+  "full_name",
+  "phone",
+  "user_id",
+];
 
 interface SearchOutcome {
   data: { id: string; full_name: string; phone: string }[] | null;
-  error: { code: string; message: string; details?: string } | null;
+  error: { code: string; message: string; details?: string; hint?: string } | null;
 }
 
 interface SearchCapture {
@@ -88,33 +106,29 @@ function createContext(
   } as unknown as APIContext;
 }
 
-function parseLastEntry(spy: ConsoleSpy): Record<string, unknown> {
-  const line: unknown = spy.mock.calls.at(-1)?.[0];
+function expectCleanLogs(logCapture: LogCapture): void {
+  logCapture.expectNoForbiddenKeys(FORBIDDEN_LOG_KEYS);
+  logCapture.expectNoMarkers(PII_MARKERS);
+}
 
-  if (typeof line !== "string") {
-    throw new Error("Expected a string log line");
-  }
-
-  const parsed: unknown = JSON.parse(line);
-
-  if (typeof parsed !== "object" || parsed === null) {
-    throw new Error("Expected a JSON object log entry");
-  }
-
-  return parsed as Record<string, unknown>;
+function expectCompleted(logCapture: LogCapture): void {
+  const entry = logCapture.single("operation.completed");
+  expect(entry.level).toBe("info");
+  expect(Object.keys(entry.fields).sort()).toEqual(["durationMs", "operation"]);
+  expect(entry.fields.operation).toBe("records.clients.search");
+  expect(typeof entry.fields.durationMs).toBe("number");
 }
 
 describe("GET /api/clients/search", () => {
-  let infoSpy: ConsoleSpy;
-  let errorSpy: ConsoleSpy;
+  let capture: LogCapture;
 
   beforeEach(() => {
     vi.mocked(createClient).mockReset();
-    infoSpy = vi.spyOn(console, "info").mockImplementation(() => undefined);
-    errorSpy = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    capture = installLogCapture();
   });
 
   afterEach(() => {
+    capture.restore();
     vi.restoreAllMocks();
   });
 
@@ -124,6 +138,7 @@ describe("GET /api/clients/search", () => {
     expect(response.status).toBe(401);
     await expect(response.json()).resolves.toEqual({ error: "Wymagane zalogowanie." });
     expect(createClient).not.toHaveBeenCalled();
+    capture.expectEmpty();
   });
 
   it("returns 503 when Supabase is not configured", async () => {
@@ -134,6 +149,7 @@ describe("GET /api/clients/search", () => {
     expect(response.status).toBe(503);
     const body: unknown = await response.json();
     expect(body).toEqual({ error: "Nie udało się pobrać klientów." });
+    capture.expectEmpty();
   });
 
   it("rejects an invalid search query", async () => {
@@ -145,13 +161,14 @@ describe("GET /api/clients/search", () => {
     const body: unknown = await response.json();
     const parsed = body as { error?: unknown };
     expect(typeof parsed.error).toBe("string");
-    expect(parsed.error).toContain("Nieprawidłowy filtr");
+    expect(parsed.error).toBe("Nieprawidłowy filtr listy. Popraw frazę i spróbuj ponownie.");
+    capture.expectEmpty();
   });
 
   it("returns matching clients with a bounded query", async () => {
-    const capture = createSearchCapture();
+    const searchCapture = createSearchCapture();
     vi.mocked(createClient).mockReturnValue(
-      stubSearch({ data: [{ id: "client-1", full_name: FULL_NAME, phone: PHONE }], error: null }, capture),
+      stubSearch({ data: [{ id: "client-1", full_name: FULL_NAME, phone: PHONE }], error: null }, searchCapture),
     );
 
     const response = await searchClients(createContext("http://localhost/api/clients/search?q=Anna"));
@@ -160,45 +177,60 @@ describe("GET /api/clients/search", () => {
     expect(response.status).toBe(200);
     expect(response.headers.get("Cache-Control")).toBe("no-store");
     expect(payload).toEqual({ clients: [{ id: "client-1", full_name: FULL_NAME, phone: PHONE }] });
-    expect(capture.table).toBe("clients");
-    expect(capture.columns).toBe("id, full_name, phone");
-    expect(capture.orFilter).toBe("full_name.ilike.%Anna%,phone.ilike.%Anna%");
-    expect(capture.orderColumn).toBe("full_name_sort");
-    expect(capture.limit).toBe(CLIENT_SEARCH_LIMIT);
+    expect(searchCapture.table).toBe("clients");
+    expect(searchCapture.columns).toBe("id, full_name, phone");
+    expect(searchCapture.orFilter).toBe("full_name.ilike.%Anna%,phone.ilike.%Anna%");
+    expect(searchCapture.orderColumn).toBe("full_name_sort");
+    expect(searchCapture.limit).toBe(CLIENT_SEARCH_LIMIT);
+    capture.expectEvents(["operation.completed"]);
+    expectCompleted(capture);
+    expectCleanLogs(capture);
   });
 
   it("returns the first clients when no query is provided", async () => {
-    const capture = createSearchCapture();
-    vi.mocked(createClient).mockReturnValue(stubSearch({ data: [], error: null }, capture));
+    const searchCapture = createSearchCapture();
+    vi.mocked(createClient).mockReturnValue(stubSearch({ data: [], error: null }, searchCapture));
 
     const response = await searchClients(createContext("http://localhost/api/clients/search"));
 
     expect(response.status).toBe(200);
-    expect(capture.orFilter).toBeNull();
-    expect(capture.limit).toBe(CLIENT_SEARCH_LIMIT);
+    expect(searchCapture.orFilter).toBeNull();
+    expect(searchCapture.limit).toBe(CLIENT_SEARCH_LIMIT);
+    capture.expectEvents(["operation.completed"]);
+    expectCompleted(capture);
+    expectCleanLogs(capture);
   });
 
   it("maps a database failure to a 500 without logging PII", async () => {
-    vi.mocked(createClient).mockReturnValue(
-      stubSearch(
-        {
-          data: null,
-          error: { code: "XX000", message: "database error", details: FULL_NAME },
-        },
-        createSearchCapture(),
-      ),
-    );
+    const error = {
+      code: "XX000",
+      message: `${RAW_MESSAGE_MARKER} database error ${FULL_NAME} ${EMAIL}`,
+      details: `${RAW_DETAILS_MARKER} ${PHONE} ${FULL_NAME}`,
+      hint: `${RAW_HINT_MARKER} ${PHONE}`,
+    };
+    vi.mocked(createClient).mockReturnValue(stubSearch({ data: null, error }, createSearchCapture()));
 
     const response = await searchClients(createContext("http://localhost/api/clients/search?q=Anna"));
 
     expect(response.status).toBe(500);
-    await expect(response.json()).resolves.toEqual({ error: "Nie udało się pobrać klientów." });
-    expect(parseLastEntry(errorSpy)).toMatchObject({
-      event: "records.clients_search_failed",
+    const body: unknown = await response.json();
+    expect(body).toEqual({ error: "Nie udało się pobrać klientów." });
+    const serializedBody = JSON.stringify(body);
+
+    for (const marker of PII_MARKERS) {
+      expect(serializedBody).not.toContain(marker);
+    }
+
+    capture.expectEvents(["records.clients_search_failed", "operation.completed"]);
+    const failure = capture.single("records.clients_search_failed");
+    expect(failure.level).toBe("error");
+    capture.expectExactFields(failure, {
       operation: "records.clients.search",
       errorCode: "XX000",
     });
-    expect(JSON.stringify(errorSpy.mock.calls)).not.toContain(FULL_NAME);
-    expect(JSON.stringify(infoSpy.mock.calls)).not.toContain(FULL_NAME);
+    expectCompleted(capture);
+    expect(capture.entries().filter((entry) => entry.level === "error")).toHaveLength(1);
+    expect(capture.entriesFor("operation.failed")).toEqual([]);
+    expectCleanLogs(capture);
   });
 });

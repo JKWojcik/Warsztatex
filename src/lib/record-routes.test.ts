@@ -1,5 +1,5 @@
 import type { APIContext } from "astro";
-import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createLogger, type Logger } from "@/lib/observability";
 import {
   CLIENT_NOT_FOUND_MESSAGE,
@@ -11,6 +11,7 @@ import {
 import { createClient } from "@/lib/supabase";
 import { POST as createClientRecord } from "@/pages/api/clients";
 import { POST as createVehicleRecord } from "@/pages/api/vehicles";
+import { installLogCapture, type LogCapture } from "@/test/log-capture";
 
 vi.mock("@/lib/supabase", () => ({
   createClient: vi.fn(),
@@ -25,9 +26,43 @@ const PHONE = "+48 500 100 100";
 const MAKE = "Toyota";
 const MODEL = "Corolla";
 const REGISTRATION = "WX 1234A";
+const DESCRIPTION = "Wymiana oleju silnikowego i filtra.";
 const REQUEST_ID = "req-record-routes";
-
-type ConsoleSpy = MockInstance<typeof console.info>;
+const RAW_MESSAGE_MARKER = "RAW-POSTGREST-MESSAGE-MARKER";
+const RAW_DETAILS_MARKER = "RAW-POSTGREST-DETAILS-MARKER";
+const RAW_HINT_MARKER = "RAW-POSTGREST-HINT-MARKER";
+const PII_MARKERS = [
+  EMAIL,
+  USER_ID,
+  FULL_NAME,
+  PHONE,
+  MAKE,
+  MODEL,
+  REGISTRATION,
+  "WX1234A",
+  DESCRIPTION,
+  RAW_MESSAGE_MARKER,
+  RAW_DETAILS_MARKER,
+  RAW_HINT_MARKER,
+];
+const FORBIDDEN_LOG_KEYS = [
+  "errorMessage",
+  "errorDetails",
+  "errorName",
+  "errorStatus",
+  "message",
+  "details",
+  "hint",
+  "stack",
+  "email",
+  "full_name",
+  "phone",
+  "make",
+  "model",
+  "registration_number",
+  "description",
+  "user_id",
+];
 
 type SupabaseClientStub = NonNullable<ReturnType<typeof createClient>>;
 
@@ -38,7 +73,7 @@ interface TestUser {
 
 interface InsertOutcome {
   data: Record<string, string> | null;
-  error: { code: string; message: string; details?: string } | null;
+  error: { code: string; message: string; details?: string; hint?: string } | null;
 }
 
 interface InsertCapture {
@@ -109,77 +144,61 @@ function createContext({
   } as unknown as APIContext;
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
+function errorFixture(code: string): { code: string; message: string; details: string; hint: string } {
+  return {
+    code,
+    message: `${RAW_MESSAGE_MARKER} database error ${FULL_NAME} ${EMAIL}`,
+    details: `${RAW_DETAILS_MARKER} ${PHONE} ${REGISTRATION} ${DESCRIPTION}`,
+    hint: `${RAW_HINT_MARKER} ${MAKE} ${MODEL}`,
+  };
 }
 
-function parseLogLine(line: unknown): Record<string, unknown> {
-  if (typeof line !== "string") {
-    throw new Error("Expected a string log line");
+function expectCleanLogs(capture: LogCapture): void {
+  capture.expectNoForbiddenKeys(FORBIDDEN_LOG_KEYS);
+  capture.expectNoMarkers(PII_MARKERS);
+}
+
+function expectCompleted(capture: LogCapture, operation: string): void {
+  const entry = capture.single("operation.completed");
+  expect(entry.level).toBe("info");
+  expect(Object.keys(entry.fields).sort()).toEqual(["durationMs", "operation"]);
+  expect(entry.fields.operation).toBe(operation);
+  expect(typeof entry.fields.durationMs).toBe("number");
+}
+
+function expectRecordEvent(
+  capture: LogCapture,
+  event: string,
+  level: "warn" | "error",
+  fields: Record<string, unknown>,
+): void {
+  const entry = capture.single(event);
+  expect(entry.level).toBe(level);
+  capture.expectExactFields(entry, fields);
+}
+
+function expectNoErrorLogs(capture: LogCapture): void {
+  expect(capture.entries().filter((entry) => entry.method === "error")).toEqual([]);
+}
+
+function expectSafeLocation(location: string | null): void {
+  const decoded = decodeURIComponent(location ?? "");
+
+  for (const marker of PII_MARKERS) {
+    expect(decoded).not.toContain(marker);
   }
-
-  const parsed: unknown = JSON.parse(line);
-
-  if (!isRecord(parsed)) {
-    throw new Error("Expected a JSON object log entry");
-  }
-
-  return parsed;
-}
-
-function logLines(spy: ConsoleSpy): string[] {
-  return spy.mock.calls.map((call) => {
-    const line: unknown = call[0];
-    return String(line);
-  });
-}
-
-function findEntry(spy: ConsoleSpy, event: string): Record<string, unknown> {
-  const entry = logLines(spy)
-    .map((line) => parseLogLine(line))
-    .find((candidate) => candidate.event === event);
-
-  if (!entry) {
-    throw new Error(`Expected log event ${event}`);
-  }
-
-  return entry;
-}
-
-function expectNoRecordPii(spies: ConsoleSpy[]): void {
-  const output = spies.flatMap((spy) => logLines(spy)).join("\n");
-
-  expect(output).not.toContain(EMAIL);
-  expect(output).not.toContain(FULL_NAME);
-  expect(output).not.toContain(PHONE);
-  expect(output).not.toContain(MAKE);
-  expect(output).not.toContain(MODEL);
-  expect(output).not.toContain(REGISTRATION);
-  expect(output).not.toContain("WX1234A");
-  expect(output).not.toContain('"full_name"');
-  expect(output).not.toContain('"phone"');
-  expect(output).not.toContain('"make"');
-  expect(output).not.toContain('"model"');
-  expect(output).not.toContain('"registration_number"');
-  expect(output).not.toContain('"user_id"');
-  expect(output).not.toContain('"message"');
-  expect(output).not.toContain('"details"');
-  expect(output).not.toContain('"hint"');
 }
 
 describe("record API routes", () => {
-  let infoSpy: ConsoleSpy;
-  let warnSpy: ConsoleSpy;
-  let errorSpy: ConsoleSpy;
+  let capture: LogCapture;
 
   beforeEach(() => {
     vi.mocked(createClient).mockReset();
-    infoSpy = vi.spyOn(console, "info").mockImplementation(() => undefined);
-    warnSpy = vi.spyOn(console, "warn").mockImplementation(() => undefined);
-    errorSpy = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    capture = installLogCapture();
   });
 
   afterEach(() => {
+    capture.restore();
     vi.restoreAllMocks();
   });
 
@@ -193,7 +212,9 @@ describe("record API routes", () => {
       expect(response.status).toBe(302);
       expect(response.headers.get("Location")).toBe("/auth/signin");
       expect(vi.mocked(createClient)).not.toHaveBeenCalled();
-      expectNoRecordPii([infoSpy, warnSpy, errorSpy]);
+      capture.expectEvents(["operation.completed"]);
+      expectCompleted(capture, "records.client.create");
+      expectCleanLogs(capture);
     });
 
     it("redirects with the Polish validation error for a non-form body", async () => {
@@ -204,15 +225,16 @@ describe("record API routes", () => {
       });
       const logger = createLogger({ requestId: REQUEST_ID });
       const response = await createClientRecord(createContext({ logger, request, user: authenticatedUser() }));
+      const location = response.headers.get("Location");
 
       expect(response.status).toBe(302);
-      expect(response.headers.get("Location")).toBe(
-        `/clients/new?error=${encodeURIComponent(RECORD_INVALID_FORM_MESSAGE)}`,
-      );
-      expect(findEntry(warnSpy, "records.invalid_form")).toMatchObject({ operation: "records.client.create" });
-      expect(findEntry(infoSpy, "operation.completed")).toMatchObject({ operation: "records.client.create" });
+      expect(location).toBe(`/clients/new?error=${encodeURIComponent(RECORD_INVALID_FORM_MESSAGE)}`);
+      expectSafeLocation(location);
+      capture.expectEvents(["records.invalid_form", "operation.completed"]);
+      expectRecordEvent(capture, "records.invalid_form", "warn", { operation: "records.client.create" });
+      expectCompleted(capture, "records.client.create");
       expect(vi.mocked(createClient)).not.toHaveBeenCalled();
-      expectNoRecordPii([infoSpy, warnSpy, errorSpy]);
+      expectCleanLogs(capture);
     });
 
     it("redirects with the Polish validation error for an invalid form", async () => {
@@ -220,14 +242,16 @@ describe("record API routes", () => {
       const response = await createClientRecord(
         createContext({ form: { full_name: "   ", phone: PHONE }, logger, user: authenticatedUser() }),
       );
+      const location = response.headers.get("Location");
 
       expect(response.status).toBe(302);
-      expect(response.headers.get("Location")).toBe(
-        `/clients/new?error=${encodeURIComponent(RECORD_INVALID_FORM_MESSAGE)}`,
-      );
-      expect(findEntry(warnSpy, "records.invalid_form")).toMatchObject({ operation: "records.client.create" });
+      expect(location).toBe(`/clients/new?error=${encodeURIComponent(RECORD_INVALID_FORM_MESSAGE)}`);
+      expectSafeLocation(location);
+      capture.expectEvents(["records.invalid_form", "operation.completed"]);
+      expectRecordEvent(capture, "records.invalid_form", "warn", { operation: "records.client.create" });
+      expectCompleted(capture, "records.client.create");
       expect(vi.mocked(createClient)).not.toHaveBeenCalled();
-      expectNoRecordPii([infoSpy, warnSpy, errorSpy]);
+      expectCleanLogs(capture);
     });
 
     it("keeps return=vehicle on validation errors", async () => {
@@ -239,14 +263,16 @@ describe("record API routes", () => {
           user: authenticatedUser(),
         }),
       );
+      const location = response.headers.get("Location");
 
       expect(response.status).toBe(302);
-      expect(response.headers.get("Location")).toBe(
-        `/clients/new?return=vehicle&error=${encodeURIComponent(RECORD_INVALID_FORM_MESSAGE)}`,
-      );
-      expect(findEntry(warnSpy, "records.invalid_form")).toMatchObject({ operation: "records.client.create" });
+      expect(location).toBe(`/clients/new?return=vehicle&error=${encodeURIComponent(RECORD_INVALID_FORM_MESSAGE)}`);
+      expectSafeLocation(location);
+      capture.expectEvents(["records.invalid_form", "operation.completed"]);
+      expectRecordEvent(capture, "records.invalid_form", "warn", { operation: "records.client.create" });
+      expectCompleted(capture, "records.client.create");
       expect(vi.mocked(createClient)).not.toHaveBeenCalled();
-      expectNoRecordPii([infoSpy, warnSpy, errorSpy]);
+      expectCleanLogs(capture);
     });
 
     it("redirects with the Polish not-configured message when Supabase is missing", async () => {
@@ -256,19 +282,22 @@ describe("record API routes", () => {
       const response = await createClientRecord(
         createContext({ form: { full_name: FULL_NAME, phone: PHONE }, logger, user: authenticatedUser() }),
       );
+      const location = response.headers.get("Location");
 
       expect(response.status).toBe(302);
-      expect(response.headers.get("Location")).toBe(
-        `/clients/new?error=${encodeURIComponent(RECORDS_NOT_CONFIGURED_MESSAGE)}`,
-      );
-      expect(findEntry(warnSpy, "records.unavailable")).toMatchObject({ operation: "records.client.create" });
-      expect(findEntry(infoSpy, "operation.completed")).toMatchObject({ operation: "records.client.create" });
-      expectNoRecordPii([infoSpy, warnSpy, errorSpy]);
+      expect(location).toBe(`/clients/new?error=${encodeURIComponent(RECORDS_NOT_CONFIGURED_MESSAGE)}`);
+      expectSafeLocation(location);
+      capture.expectEvents(["records.unavailable", "operation.completed"]);
+      expectRecordEvent(capture, "records.unavailable", "warn", { operation: "records.client.create" });
+      expectCompleted(capture, "records.client.create");
+      expectCleanLogs(capture);
     });
 
     it("inserts the client without user_id and redirects to its page", async () => {
-      const capture = createInsertCapture();
-      vi.mocked(createClient).mockReturnValue(stubInsertClient({ data: { id: CLIENT_ID }, error: null }, capture));
+      const insertCapture = createInsertCapture();
+      vi.mocked(createClient).mockReturnValue(
+        stubInsertClient({ data: { id: CLIENT_ID }, error: null }, insertCapture),
+      );
 
       const logger = createLogger({ requestId: REQUEST_ID });
       const response = await createClientRecord(
@@ -277,19 +306,20 @@ describe("record API routes", () => {
 
       expect(response.status).toBe(302);
       expect(response.headers.get("Location")).toBe(`/clients/${CLIENT_ID}?info=created`);
-      expect(capture.table).toBe("clients");
-      expect(capture.values).toEqual({ full_name: FULL_NAME, phone: PHONE });
-      expect(capture.values).not.toHaveProperty("user_id");
-      expect(capture.columns).toBe("id");
-      expect(findEntry(infoSpy, "operation.completed")).toMatchObject({ operation: "records.client.create" });
-      expect(logLines(warnSpy)).toHaveLength(0);
-      expect(logLines(errorSpy)).toHaveLength(0);
-      expectNoRecordPii([infoSpy, warnSpy, errorSpy]);
+      expect(insertCapture.table).toBe("clients");
+      expect(insertCapture.values).toEqual({ full_name: FULL_NAME, phone: PHONE });
+      expect(insertCapture.values).not.toHaveProperty("user_id");
+      expect(insertCapture.columns).toBe("id");
+      capture.expectEvents(["operation.completed"]);
+      expectCompleted(capture, "records.client.create");
+      expectCleanLogs(capture);
     });
 
     it("redirects to the vehicle form with the new client when return=vehicle", async () => {
-      const capture = createInsertCapture();
-      vi.mocked(createClient).mockReturnValue(stubInsertClient({ data: { id: CLIENT_ID }, error: null }, capture));
+      const insertCapture = createInsertCapture();
+      vi.mocked(createClient).mockReturnValue(
+        stubInsertClient({ data: { id: CLIENT_ID }, error: null }, insertCapture),
+      );
 
       const logger = createLogger({ requestId: REQUEST_ID });
       const response = await createClientRecord(
@@ -302,33 +332,36 @@ describe("record API routes", () => {
 
       expect(response.status).toBe(302);
       expect(response.headers.get("Location")).toBe(`/vehicles/new?client=${CLIENT_ID}&info=client-created`);
-      expect(capture.table).toBe("clients");
-      expect(capture.values).toEqual({ full_name: FULL_NAME, phone: PHONE });
-      expect(findEntry(infoSpy, "operation.completed")).toMatchObject({ operation: "records.client.create" });
-      expectNoRecordPii([infoSpy, warnSpy, errorSpy]);
+      expect(insertCapture.table).toBe("clients");
+      expect(insertCapture.values).toEqual({ full_name: FULL_NAME, phone: PHONE });
+      capture.expectEvents(["operation.completed"]);
+      expectCompleted(capture, "records.client.create");
+      expectCleanLogs(capture);
     });
 
     it("logs only the error code and redirects with the Polish save error", async () => {
-      const capture = createInsertCapture();
+      const insertCapture = createInsertCapture();
       vi.mocked(createClient).mockReturnValue(
-        stubInsertClient({ data: null, error: { code: "XX000", message: "database unavailable" } }, capture),
+        stubInsertClient({ data: null, error: errorFixture("XX000") }, insertCapture),
       );
 
       const logger = createLogger({ requestId: REQUEST_ID });
       const response = await createClientRecord(
         createContext({ form: { full_name: FULL_NAME, phone: PHONE }, logger, user: authenticatedUser() }),
       );
+      const location = response.headers.get("Location");
 
       expect(response.status).toBe(302);
-      expect(response.headers.get("Location")).toBe(
-        `/clients/new?error=${encodeURIComponent(RECORD_SAVE_FAILED_MESSAGE)}`,
-      );
-      const failure = findEntry(errorSpy, "records.client_failed");
-      expect(failure).toMatchObject({ operation: "records.client.create", errorCode: "XX000" });
-      expect(failure).not.toHaveProperty("errorMessage");
-      expect(failure).not.toHaveProperty("errorDetails");
-      expect(findEntry(infoSpy, "operation.completed")).toMatchObject({ operation: "records.client.create" });
-      expectNoRecordPii([infoSpy, warnSpy, errorSpy]);
+      expect(location).toBe(`/clients/new?error=${encodeURIComponent(RECORD_SAVE_FAILED_MESSAGE)}`);
+      expectSafeLocation(location);
+      capture.expectEvents(["records.client_failed", "operation.completed"]);
+      expectRecordEvent(capture, "records.client_failed", "error", {
+        operation: "records.client.create",
+        errorCode: "XX000",
+      });
+      expectCompleted(capture, "records.client.create");
+      expect(capture.entriesFor("operation.failed")).toEqual([]);
+      expectCleanLogs(capture);
     });
   });
 
@@ -345,7 +378,9 @@ describe("record API routes", () => {
       expect(response.status).toBe(302);
       expect(response.headers.get("Location")).toBe("/auth/signin");
       expect(vi.mocked(createClient)).not.toHaveBeenCalled();
-      expectNoRecordPii([infoSpy, warnSpy, errorSpy]);
+      capture.expectEvents(["operation.completed"]);
+      expectCompleted(capture, "records.vehicle.create");
+      expectCleanLogs(capture);
     });
 
     it("redirects with the Polish validation error for a non-form body", async () => {
@@ -356,14 +391,16 @@ describe("record API routes", () => {
       });
       const logger = createLogger({ requestId: REQUEST_ID });
       const response = await createVehicleRecord(createContext({ logger, request, user: authenticatedUser() }));
+      const location = response.headers.get("Location");
 
       expect(response.status).toBe(302);
-      expect(response.headers.get("Location")).toBe(
-        `/vehicles/new?error=${encodeURIComponent(RECORD_INVALID_FORM_MESSAGE)}`,
-      );
-      expect(findEntry(warnSpy, "records.invalid_form")).toMatchObject({ operation: "records.vehicle.create" });
+      expect(location).toBe(`/vehicles/new?error=${encodeURIComponent(RECORD_INVALID_FORM_MESSAGE)}`);
+      expectSafeLocation(location);
+      capture.expectEvents(["records.invalid_form", "operation.completed"]);
+      expectRecordEvent(capture, "records.invalid_form", "warn", { operation: "records.vehicle.create" });
+      expectCompleted(capture, "records.vehicle.create");
       expect(vi.mocked(createClient)).not.toHaveBeenCalled();
-      expectNoRecordPii([infoSpy, warnSpy, errorSpy]);
+      expectCleanLogs(capture);
     });
 
     it.each([
@@ -378,12 +415,16 @@ describe("record API routes", () => {
     ])("redirects with the Polish validation error for an invalid form", async ({ form, expectedLocation }) => {
       const logger = createLogger({ requestId: REQUEST_ID });
       const response = await createVehicleRecord(createContext({ form, logger, user: authenticatedUser() }));
+      const location = response.headers.get("Location");
 
       expect(response.status).toBe(302);
-      expect(response.headers.get("Location")).toBe(expectedLocation);
-      expect(findEntry(warnSpy, "records.invalid_form")).toMatchObject({ operation: "records.vehicle.create" });
+      expect(location).toBe(expectedLocation);
+      expectSafeLocation(location);
+      capture.expectEvents(["records.invalid_form", "operation.completed"]);
+      expectRecordEvent(capture, "records.invalid_form", "warn", { operation: "records.vehicle.create" });
+      expectCompleted(capture, "records.vehicle.create");
       expect(vi.mocked(createClient)).not.toHaveBeenCalled();
-      expectNoRecordPii([infoSpy, warnSpy, errorSpy]);
+      expectCleanLogs(capture);
     });
 
     it("redirects with the Polish not-configured message when Supabase is missing", async () => {
@@ -397,19 +438,24 @@ describe("record API routes", () => {
           user: authenticatedUser(),
         }),
       );
+      const location = response.headers.get("Location");
 
       expect(response.status).toBe(302);
-      expect(response.headers.get("Location")).toBe(
+      expect(location).toBe(
         `/vehicles/new?client=${CLIENT_ID}&error=${encodeURIComponent(RECORDS_NOT_CONFIGURED_MESSAGE)}`,
       );
-      expect(findEntry(warnSpy, "records.unavailable")).toMatchObject({ operation: "records.vehicle.create" });
-      expect(findEntry(infoSpy, "operation.completed")).toMatchObject({ operation: "records.vehicle.create" });
-      expectNoRecordPii([infoSpy, warnSpy, errorSpy]);
+      expectSafeLocation(location);
+      capture.expectEvents(["records.unavailable", "operation.completed"]);
+      expectRecordEvent(capture, "records.unavailable", "warn", { operation: "records.vehicle.create" });
+      expectCompleted(capture, "records.vehicle.create");
+      expectCleanLogs(capture);
     });
 
     it("inserts the vehicle without user_id and redirects to the vehicle page", async () => {
-      const capture = createInsertCapture();
-      vi.mocked(createClient).mockReturnValue(stubInsertClient({ data: { id: VEHICLE_ID }, error: null }, capture));
+      const insertCapture = createInsertCapture();
+      vi.mocked(createClient).mockReturnValue(
+        stubInsertClient({ data: { id: VEHICLE_ID }, error: null }, insertCapture),
+      );
 
       const logger = createLogger({ requestId: REQUEST_ID });
       const response = await createVehicleRecord(
@@ -422,26 +468,26 @@ describe("record API routes", () => {
 
       expect(response.status).toBe(302);
       expect(response.headers.get("Location")).toBe(`/vehicles/${VEHICLE_ID}?info=vehicle-created`);
-      expect(capture.table).toBe("vehicles");
-      expect(capture.values).toEqual({
+      expect(insertCapture.table).toBe("vehicles");
+      expect(insertCapture.values).toEqual({
         client_id: CLIENT_ID,
         make: MAKE,
         model: MODEL,
         registration_number: REGISTRATION,
       });
-      expect(capture.values).not.toHaveProperty("user_id");
-      expect(capture.columns).toBe("id");
-      expect(findEntry(infoSpy, "operation.completed")).toMatchObject({ operation: "records.vehicle.create" });
-      expect(logLines(warnSpy)).toHaveLength(0);
-      expect(logLines(errorSpy)).toHaveLength(0);
-      expectNoRecordPii([infoSpy, warnSpy, errorSpy]);
+      expect(insertCapture.values).not.toHaveProperty("user_id");
+      expect(insertCapture.columns).toBe("id");
+      capture.expectEvents(["operation.completed"]);
+      expectCompleted(capture, "records.vehicle.create");
+      expectCleanLogs(capture);
     });
 
     it("maps a duplicate registration number to the Polish duplicate message without leaking PII", async () => {
       const duplicateError = {
         code: "23505",
-        message: 'duplicate key value violates unique constraint "vehicles_user_registration_key"',
-        details: `Key (user_id, registration_number)=(${USER_ID}, WX1234A) already exists.`,
+        message: `${RAW_MESSAGE_MARKER} duplicate key value violates unique constraint "vehicles_user_registration_key"`,
+        details: `${RAW_DETAILS_MARKER} Key (user_id, registration_number)=(${USER_ID}, WX1234A) ${FULL_NAME} ${PHONE} already exists.`,
+        hint: `${RAW_HINT_MARKER} ${DESCRIPTION}`,
       };
       vi.mocked(createClient).mockReturnValue(
         stubInsertClient({ data: null, error: duplicateError }, createInsertCapture()),
@@ -455,23 +501,27 @@ describe("record API routes", () => {
           user: authenticatedUser(),
         }),
       );
+      const location = response.headers.get("Location");
 
       expect(response.status).toBe(302);
-      expect(response.headers.get("Location")).toBe(
+      expect(location).toBe(
         `/vehicles/new?client=${CLIENT_ID}&error=${encodeURIComponent(DUPLICATE_REGISTRATION_MESSAGE)}`,
       );
-      const failure = findEntry(warnSpy, "records.vehicle_failed");
-      expect(failure).toMatchObject({ operation: "records.vehicle.create", errorCode: "23505" });
-      expect(failure).not.toHaveProperty("errorMessage");
-      expect(failure).not.toHaveProperty("errorDetails");
-      expect(logLines(errorSpy).filter((line) => line.includes("records.vehicle_failed"))).toHaveLength(0);
-      expect(findEntry(infoSpy, "operation.completed")).toMatchObject({ operation: "records.vehicle.create" });
-      expectNoRecordPii([infoSpy, warnSpy, errorSpy]);
+      expectSafeLocation(location);
+      capture.expectEvents(["records.vehicle_failed", "operation.completed"]);
+      expectRecordEvent(capture, "records.vehicle_failed", "warn", {
+        operation: "records.vehicle.create",
+        errorCode: "23505",
+      });
+      expectCompleted(capture, "records.vehicle.create");
+      expectNoErrorLogs(capture);
+      expect(capture.entriesFor("operation.failed")).toEqual([]);
+      expectCleanLogs(capture);
     });
 
     it.each(["23503", "42501"])("maps the %s client error to the Polish missing-client message", async (code) => {
       vi.mocked(createClient).mockReturnValue(
-        stubInsertClient({ data: null, error: { code, message: `client error ${code}` } }, createInsertCapture()),
+        stubInsertClient({ data: null, error: errorFixture(code) }, createInsertCapture()),
       );
 
       const logger = createLogger({ requestId: REQUEST_ID });
@@ -482,17 +532,18 @@ describe("record API routes", () => {
           user: authenticatedUser(),
         }),
       );
+      const location = response.headers.get("Location");
 
       expect(response.status).toBe(302);
-      expect(response.headers.get("Location")).toBe(
-        `/vehicles/new?client=${CLIENT_ID}&error=${encodeURIComponent(CLIENT_NOT_FOUND_MESSAGE)}`,
-      );
-      expect(findEntry(errorSpy, "records.vehicle_failed")).toMatchObject({
+      expect(location).toBe(`/vehicles/new?client=${CLIENT_ID}&error=${encodeURIComponent(CLIENT_NOT_FOUND_MESSAGE)}`);
+      expectSafeLocation(location);
+      capture.expectEvents(["records.vehicle_failed", "operation.completed"]);
+      expectRecordEvent(capture, "records.vehicle_failed", "error", {
         operation: "records.vehicle.create",
         errorCode: code,
       });
-      expect(findEntry(infoSpy, "operation.completed")).toMatchObject({ operation: "records.vehicle.create" });
-      expectNoRecordPii([infoSpy, warnSpy, errorSpy]);
+      expectCompleted(capture, "records.vehicle.create");
+      expectCleanLogs(capture);
     });
   });
 });
