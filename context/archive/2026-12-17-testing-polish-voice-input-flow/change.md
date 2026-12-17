@@ -1,10 +1,10 @@
 ---
 change_id: testing-polish-voice-input-flow
 title: Polish voice-input flow and acceptance loop
-status: impl_reviewed
+status: archived
 created: 2026-12-17
-updated: 2026-12-18
-archived_at: null
+updated: 2026-12-17
+archived_at: 2026-12-17T23:55:02Z
 ---
 
 ## Notes
