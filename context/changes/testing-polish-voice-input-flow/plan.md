@@ -308,25 +308,25 @@ Tworzy artefakt ręcznej oceny polskiego STT w folderze zmiany i przeprowadza pe
 
 #### Automated
 
-- [x] 2.1 New VAD spec passes: `npx playwright test tests/e2e/voice-vad-autostop.spec.ts`
-- [x] 2.2 Full E2E suite passes without cross-test interference: `npx playwright test`
-- [x] 2.3 Linting and type checking pass: `npx astro sync && npm run lint && npx astro check`
+- [x] 2.1 New VAD spec passes: `npx playwright test tests/e2e/voice-vad-autostop.spec.ts` — b3fd7b5
+- [x] 2.2 Full E2E suite passes without cross-test interference: `npx playwright test` — b3fd7b5
+- [x] 2.3 Linting and type checking pass: `npx astro sync && npm run lint && npx astro check` — b3fd7b5
 
 #### Manual
 
-- [x] 2.4 Review confirms positive auto-stop after speech then 1.8 s silence, negative cases stay recording, and hint visibility is asserted only with active VAD
+- [x] 2.4 Review confirms positive auto-stop after speech then 1.8 s silence, negative cases stay recording, and hint visibility is asserted only with active VAD — b3fd7b5
 
 ### Phase 3: Limit 60 s i ścieżki wsparcia mikrofonu
 
 #### Automated
 
-- [ ] 3.1 New limit and support specs pass: `npx playwright test tests/e2e/voice-recording-limit.spec.ts tests/e2e/voice-mic-support.spec.ts`
-- [ ] 3.2 Full E2E suite passes without cross-test interference: `npx playwright test`
-- [ ] 3.3 Linting and type checking pass: `npx astro sync && npm run lint && npx astro check`
+- [x] 3.1 New limit and support specs pass: `npx playwright test tests/e2e/voice-recording-limit.spec.ts tests/e2e/voice-mic-support.spec.ts`
+- [x] 3.2 Full E2E suite passes without cross-test interference: `npx playwright test`
+- [x] 3.3 Linting and type checking pass: `npx astro sync && npm run lint && npx astro check`
 
 #### Manual
 
-- [ ] 3.4 Review confirms 60 s limit message and transcription, unsupported button/message, denied microphone alert, and missing-AudioContext fallback
+- [x] 3.4 Review confirms 60 s limit message and transcription, unsupported button/message, denied microphone alert, and missing-AudioContext fallback
 
 ### Phase 4: Ręczny artefakt ≥9/10 i domknięcie
 
