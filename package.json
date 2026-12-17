@@ -12,6 +12,7 @@
     "format": "prettier --write .",
     "test": "vitest run",
     "smoke": "node scripts/smoke.mjs",
+    "test:http": "node scripts/http-integration.mjs",
     "db:reset": "supabase db reset",
     "db:test": "supabase test db",
     "db:types": "node scripts/db-types.mjs"

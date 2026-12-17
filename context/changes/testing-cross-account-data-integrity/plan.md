@@ -375,21 +375,21 @@ Dowieść przez HTTP, że zmiana właściciela auta przenosi historię usług, e
 
 #### Automated
 
-- [x] 2.1 pgTAP przechodzi z nowymi asercjami (`npm run db:reset && npm run db:test` w WSL Docker)
-- [x] 2.2 Generowanie typów nie zmienia `src/lib/database.types.ts` (`npm run db:types`)
+- [x] 2.1 pgTAP przechodzi z nowymi asercjami (`npm run db:reset && npm run db:test` w WSL Docker) — d3c8ac6
+- [x] 2.2 Generowanie typów nie zmienia `src/lib/database.types.ts` (`npm run db:types`) — d3c8ac6
 
 ### Phase 3: Dwukontowy harness HTTP i ryzyko #1
 
 #### Automated
 
-- [ ] 3.1 Statyczne bramki przechodzą (`npx astro sync && npm run lint && npm test && npx astro check && npm run build`)
-- [ ] 3.2 Brak wymaganych zmiennych env zatrzymuje skrypt z jasnym błędem bez wypisania sekretów (`node scripts/http-integration.mjs`)
-- [ ] 3.3 Dwukontowy skrypt HTTP przechodzi na lokalnym Supabase i preview (`npm run test:http`), kroki ryzyka #1 są PASS
-- [ ] 3.4 Smoke z zapisami nadal przechodzi na tym samym preview (`SMOKE_WRITE_STEPS=1 npm run smoke`)
+- [x] 3.1 Statyczne bramki przechodzą (`npx astro sync && npm run lint && npm test && npx astro check && npm run build`)
+- [x] 3.2 Brak wymaganych zmiennych env zatrzymuje skrypt z jasnym błędem bez wypisania sekretów (`node scripts/http-integration.mjs`)
+- [x] 3.3 Dwukontowy skrypt HTTP przechodzi na lokalnym Supabase i preview (`npm run test:http`), kroki ryzyka #1 są PASS
+- [x] 3.4 Smoke z zapisami nadal przechodzi na tym samym preview (`SMOKE_WRITE_STEPS=1 npm run smoke`)
 
 #### Manual
 
-- [ ] 3.5 Job `smoke` w `.github/workflows/ci.yml` uruchamia smoke, a potem `test:http` w tym samym kroku przy działającym preview; `ci` i `deploy` pozostają bez zmian
+- [x] 3.5 Job `smoke` w `.github/workflows/ci.yml` uruchamia smoke, a potem `test:http` w tym samym kroku przy działającym preview; `ci` i `deploy` pozostają bez zmian
 
 ### Phase 4: Sygnalizacja błędów, allowlisty i trwałość zapisów (#5)
 
