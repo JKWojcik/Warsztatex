@@ -407,11 +407,11 @@ Dowieść przez HTTP, że zmiana właściciela auta przenosi historię usług, e
 
 #### Automated
 
-- [x] 5.1 Pełne bramki lokalne przechodzą (`npx astro sync && npm run lint && npm test && npx astro check && npm run build`)
-- [x] 5.2 pgTAP i smoke z zapisami przechodzą (`npm run db:test` oraz `SMOKE_WRITE_STEPS=1 npm run smoke`)
-- [x] 5.3 Skrypt HTTP przechodzi z krokami #6 (`npm run test:http`): zmiana właściciela z historią, dokładne pola, kaskady z nietkniętym kontem B
-- [x] 5.4 `context/foundation/test-plan.md` nie zawiera „TBD — see §3 Phase 1” w §6.2/§6.4/§6.5, a wiersz Phase 1 ma Status `complete`
+- [x] 5.1 Pełne bramki lokalne przechodzą (`npx astro sync && npm run lint && npm test && npx astro check && npm run build`) — a620cd0
+- [x] 5.2 pgTAP i smoke z zapisami przechodzą (`npm run db:test` oraz `SMOKE_WRITE_STEPS=1 npm run smoke`) — a620cd0
+- [x] 5.3 Skrypt HTTP przechodzi z krokami #6 (`npm run test:http`): zmiana właściciela z historią, dokładne pola, kaskady z nietkniętym kontem B — a620cd0
+- [x] 5.4 `context/foundation/test-plan.md` nie zawiera „TBD — see §3 Phase 1” w §6.2/§6.4/§6.5, a wiersz Phase 1 ma Status `complete` — a620cd0
 
 #### Manual
 
-- [x] 5.5 Końcowy przegląd outputu `npm run test:http` i `npm run smoke`: brak wycieku sekretów/cookies/PII, nazwy kroków czytelnie mapują się na ryzyka #1/#5/#6
+- [x] 5.5 Końcowy przegląd outputu `npm run test:http` i `npm run smoke`: brak wycieku sekretów/cookies/PII, nazwy kroków czytelnie mapują się na ryzyka #1/#5/#6 — a620cd0
