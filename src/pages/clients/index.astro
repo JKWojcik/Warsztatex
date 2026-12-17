@@ -15,6 +15,7 @@ import {
   parseListQuery,
   parsePage,
   readRecordErrorCode,
+  resolvePageReadStatus,
 } from "@/lib/records";
 import { createClient } from "@/lib/supabase";
 
@@ -113,6 +114,12 @@ const clients = filterBlocked
     });
 
 const loadFailed = clients === null;
+const readStatus = resolvePageReadStatus({ notFound: false, loadFailed });
+
+if (readStatus) {
+  Astro.response.status = readStatus;
+}
+
 const clientList = clients?.rows ?? [];
 const totalClients = clients?.total ?? 0;
 const totalPages = Math.max(1, Math.ceil(totalClients / LIST_PAGE_SIZE));

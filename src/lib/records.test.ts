@@ -47,6 +47,7 @@ import {
   readServiceFieldsInput,
   readServiceInput,
   readVehicleInput,
+  resolvePageReadStatus,
   vehicleSearchFilter,
 } from "@/lib/records";
 
@@ -718,5 +719,20 @@ describe("normalizeRecordInfoMessage", () => {
     expect(normalizeRecordInfoMessage(null)).toBeNull();
     expect(normalizeRecordInfoMessage(undefined)).toBeNull();
     expect(normalizeRecordInfoMessage("")).toBeNull();
+  });
+});
+
+describe("resolvePageReadStatus", () => {
+  it("returns 404 when the record is missing", () => {
+    expect(resolvePageReadStatus({ notFound: true, loadFailed: true })).toBe(404);
+    expect(resolvePageReadStatus({ notFound: true, loadFailed: false })).toBe(404);
+  });
+
+  it("returns 503 when the read failed", () => {
+    expect(resolvePageReadStatus({ notFound: false, loadFailed: true })).toBe(503);
+  });
+
+  it("returns undefined when no read failed", () => {
+    expect(resolvePageReadStatus({ notFound: false, loadFailed: false })).toBeUndefined();
   });
 });

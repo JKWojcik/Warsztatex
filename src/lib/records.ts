@@ -398,3 +398,21 @@ export function normalizeRecordInfoMessage(value: string | null | undefined): st
 
   return RECORD_INFO_MESSAGES.get(value) ?? null;
 }
+
+export function resolvePageReadStatus({
+  notFound,
+  loadFailed,
+}: {
+  notFound: boolean;
+  loadFailed: boolean;
+}): 404 | 503 | undefined {
+  if (notFound) {
+    return 404;
+  }
+
+  if (loadFailed) {
+    return 503;
+  }
+
+  return undefined;
+}

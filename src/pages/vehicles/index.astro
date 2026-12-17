@@ -13,6 +13,7 @@ import {
   parsePage,
   parseVehicleSort,
   readRecordErrorCode,
+  resolvePageReadStatus,
   vehicleSearchFilter,
 } from "@/lib/records";
 import { createClient } from "@/lib/supabase";
@@ -123,6 +124,12 @@ const vehicles = filterBlocked
     });
 
 const loadFailed = vehicles === null;
+const readStatus = resolvePageReadStatus({ notFound: false, loadFailed });
+
+if (readStatus) {
+  Astro.response.status = readStatus;
+}
+
 const vehicleList = vehicles?.rows ?? [];
 const totalVehicles = vehicles?.total ?? 0;
 const totalPages = Math.max(1, Math.ceil(totalVehicles / LIST_PAGE_SIZE));

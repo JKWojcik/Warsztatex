@@ -2,7 +2,12 @@
 import Layout from "@/layouts/Layout.astro";
 import RecordsNav from "@/components/records/RecordsNav.astro";
 import { getRequestLogger, withOperation } from "@/lib/observability";
-import { normalizeRecordErrorMessage, normalizeRecordInfoMessage, readRecordErrorCode } from "@/lib/records";
+import {
+  normalizeRecordErrorMessage,
+  normalizeRecordInfoMessage,
+  readRecordErrorCode,
+  resolvePageReadStatus,
+} from "@/lib/records";
 import { createClient } from "@/lib/supabase";
 
 const { user } = Astro.locals;
@@ -34,6 +39,12 @@ const clients = await withOperation(logger, { name: "records.vehicle_form.client
 });
 
 const loadFailed = clients === null;
+const readStatus = resolvePageReadStatus({ notFound: false, loadFailed });
+
+if (readStatus) {
+  Astro.response.status = readStatus;
+}
+
 const clientOptions = clients ?? [];
 const error = normalizeRecordErrorMessage(Astro.url.searchParams.get("error"));
 const infoCode = Astro.url.searchParams.get("info");

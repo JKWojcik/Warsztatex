@@ -15,6 +15,7 @@ import {
   parsePage,
   parseVehicleSort,
   readRecordErrorCode,
+  resolvePageReadStatus,
   vehicleSearchFilter,
 } from "@/lib/records";
 import { createClient } from "@/lib/supabase";
@@ -161,9 +162,10 @@ if (isValidId) {
 }
 
 const notFound = !isValidId || (client === null && !clientFailed);
+const readStatus = resolvePageReadStatus({ notFound, loadFailed: clientFailed || vehiclesFailed });
 
-if (notFound) {
-  Astro.response.status = 404;
+if (readStatus) {
+  Astro.response.status = readStatus;
 }
 
 const infoCode = Astro.url.searchParams.get("info");

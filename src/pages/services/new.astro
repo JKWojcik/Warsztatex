@@ -2,7 +2,13 @@
 import Layout from "@/layouts/Layout.astro";
 import RecordsNav from "@/components/records/RecordsNav.astro";
 import { getRequestLogger, withOperation } from "@/lib/observability";
-import { currentDateInEuropeWarsaw, isUuid, normalizeRecordErrorMessage, readRecordErrorCode } from "@/lib/records";
+import {
+  currentDateInEuropeWarsaw,
+  isUuid,
+  normalizeRecordErrorMessage,
+  readRecordErrorCode,
+  resolvePageReadStatus,
+} from "@/lib/records";
 import { createClient } from "@/lib/supabase";
 
 const { user } = Astro.locals;
@@ -85,9 +91,10 @@ if (hasValidVehicleId) {
 }
 
 const notFound = hasValidVehicleId && !loadFailed && vehicle === null;
+const readStatus = resolvePageReadStatus({ notFound, loadFailed });
 
-if (notFound) {
-  Astro.response.status = 404;
+if (readStatus) {
+  Astro.response.status = readStatus;
 }
 
 const defaultServiceDate = currentDateInEuropeWarsaw();
