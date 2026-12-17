@@ -15,6 +15,7 @@ import {
   stubVoiceRoutes,
   waitForAskPanelHydration,
   type VoiceRoutesHandle,
+  type VoiceSpiesSnapshot,
 } from "./support/voice";
 
 const SPEECH_LEVEL = AI_AUDIO_SILENCE_THRESHOLD + 0.2;
@@ -53,6 +54,13 @@ async function stopRecordingManually(page: Page, routes: VoiceRoutesHandle, tran
   await expect(page.getByRole("heading", { name: VOICE_LABELS.answerHeading })).toBeHidden();
   expect(routes.transcribeCalls).toBe(1);
   expect(routes.askCalls).toBe(0);
+  expectAudioContextClosed(await readVoiceSpies(page));
+}
+
+function expectAudioContextClosed(spies: VoiceSpiesSnapshot): void {
+  expect(spies.audioContext.created).toBeGreaterThan(0);
+  expect(spies.audioContext.closed).toBe(spies.audioContext.created);
+  expect(spies.audioContext.state).toBe("closed");
 }
 
 test.describe("Risk #7 — Polish voice-input flow", () => {
@@ -89,6 +97,7 @@ test.describe("Risk #7 — Polish voice-input flow", () => {
       expect(track.stopCalls).toBeGreaterThan(0);
       expect(track.readyState).toBe("ended");
     }
+    expectAudioContextClosed(spies);
   });
 
   test("silence from the start does not auto-stop", async ({ page }) => {

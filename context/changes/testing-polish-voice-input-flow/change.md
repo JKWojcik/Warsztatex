@@ -1,7 +1,7 @@
 ---
 change_id: testing-polish-voice-input-flow
 title: Polish voice-input flow and acceptance loop
-status: implemented
+status: impl_reviewed
 created: 2026-12-17
 updated: 2026-12-18
 archived_at: null
