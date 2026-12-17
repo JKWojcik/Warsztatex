@@ -1,121 +1,13 @@
-import type { SupabaseClient } from "@supabase/supabase-js";
 import { describe, expect, it } from "vitest";
 import { loadAccountData } from "@/lib/ai/account-data";
 import { AI_FETCH_PAGE_SIZE, AI_PREFILTER_RELATION_LIMIT, AI_PREFILTER_ROW_LIMIT } from "@/lib/ai/config";
 import { buildTableSearchFilter, serializeAccountData } from "@/lib/ai/grounding";
 import type { ClientContextRow, ServiceContextRow, VehicleContextRow } from "@/lib/ai/types";
-import type { Database } from "@/lib/database.types";
+import { createSupabaseQueryStub } from "@/test/supabase-query-stub";
 
 const CREATED_AT = "2026-12-15T10:00:00Z";
 const FULL_NAME = "Anna Kowalska";
 const PHONE = "+48 500 100 100";
-
-interface StubError {
-  code?: string | null;
-  message?: string;
-  details?: string;
-}
-
-interface StubOutcome {
-  data: unknown;
-  error: StubError | null;
-}
-
-interface OrderRecord {
-  column: string;
-  ascending: boolean | undefined;
-}
-
-interface QueryRecord {
-  table: string;
-  columns: string;
-  orders: OrderRecord[];
-  orFilter: string | null;
-  inColumn: string | null;
-  inValues: string[];
-  eqCriteria: string | null;
-  rangeFrom: number | null;
-  rangeTo: number | null;
-  limit: number | null;
-  abortSignal: AbortSignal | null;
-}
-
-interface QueryBuilderStub {
-  select(columns: string): QueryBuilderStub;
-  order(column: string, options?: { ascending?: boolean }): QueryBuilderStub;
-  range(from: number, to: number): Promise<StubOutcome>;
-  or(filter: string): QueryBuilderStub;
-  limit(value: number): Promise<StubOutcome>;
-  in(column: string, values: readonly string[]): QueryBuilderStub;
-  eq(column: string, value: string): QueryBuilderStub;
-  abortSignal(signal: AbortSignal): QueryBuilderStub;
-}
-
-type StubHandler = (query: QueryRecord) => StubOutcome | Promise<StubOutcome>;
-
-function createStub(handler: StubHandler): { client: SupabaseClient<Database>; queries: QueryRecord[] } {
-  const queries: QueryRecord[] = [];
-
-  const client = {
-    from(table: string) {
-      const query: QueryRecord = {
-        table,
-        columns: "",
-        orders: [],
-        orFilter: null,
-        inColumn: null,
-        inValues: [],
-        eqCriteria: null,
-        rangeFrom: null,
-        rangeTo: null,
-        limit: null,
-        abortSignal: null,
-      };
-      queries.push(query);
-
-      const builder: QueryBuilderStub = {
-        select(columns) {
-          query.columns = columns;
-          return builder;
-        },
-        order(column, options) {
-          query.orders.push({ column, ascending: options?.ascending });
-          return builder;
-        },
-        or(filter) {
-          query.orFilter = filter;
-          return builder;
-        },
-        in(column, values) {
-          query.inColumn = column;
-          query.inValues = [...values];
-          return builder;
-        },
-        eq(column, value) {
-          query.eqCriteria = `${column}:${value}`;
-          return builder;
-        },
-        range(from, to) {
-          query.rangeFrom = from;
-          query.rangeTo = to;
-          return Promise.resolve(handler(query));
-        },
-        limit(value) {
-          query.limit = value;
-          return Promise.resolve(handler(query));
-        },
-        abortSignal(signal) {
-          query.abortSignal = signal;
-          return builder;
-        },
-      };
-
-      return builder;
-    },
-  } as unknown as SupabaseClient<Database>;
-
-  return { client, queries };
-}
 
 function buildHugeClients(): ClientContextRow[] {
   return Array.from({ length: 5 }, (_, index) => ({
@@ -134,7 +26,7 @@ describe("loadAccountData", () => {
       phone: "1",
       created_at: "2026",
     }));
-    const { client, queries } = createStub((query) => {
+    const { client, queries } = createSupabaseQueryStub((query) => {
       if (query.rangeFrom === null || query.rangeTo === null) {
         return { data: null, error: { code: "XX000", message: "range expected" } };
       }
@@ -190,7 +82,7 @@ describe("loadAccountData", () => {
       description: "Wymiana oleju silnikowego i filtra.",
       created_at: CREATED_AT,
     };
-    const { client, queries } = createStub((query) => {
+    const { client, queries } = createSupabaseQueryStub((query) => {
       if (query.table === "clients") {
         return { data: [clientRow], error: null };
       }
@@ -275,7 +167,7 @@ describe("loadAccountData", () => {
       created_at: CREATED_AT,
     };
     const hugeClients = buildHugeClients();
-    const { client, queries } = createStub((query) => {
+    const { client, queries } = createSupabaseQueryStub((query) => {
       if (query.rangeFrom !== null) {
         if (query.table === "clients") {
           return { data: hugeClients, error: null };
@@ -359,7 +251,7 @@ describe("loadAccountData", () => {
       created_at: CREATED_AT,
     }));
     const hugeClients = buildHugeClients();
-    const { client, queries } = createStub((query) => {
+    const { client, queries } = createSupabaseQueryStub((query) => {
       if (query.rangeFrom !== null) {
         if (query.table === "clients") {
           return { data: hugeClients, error: null };
@@ -404,7 +296,7 @@ describe("loadAccountData", () => {
 
   it("returns the collected prefix when the budget is exceeded and the question has no search terms", async () => {
     const hugeClients = buildHugeClients();
-    const { client, queries } = createStub((query) => {
+    const { client, queries } = createSupabaseQueryStub((query) => {
       if (query.table === "clients") {
         return { data: hugeClients, error: null };
       }
@@ -430,7 +322,7 @@ describe("loadAccountData", () => {
       message: "permission denied for table clients",
       details: `${FULL_NAME} ${PHONE}`,
     };
-    const { client, queries } = createStub(() => ({ data: null, error }));
+    const { client, queries } = createSupabaseQueryStub(() => ({ data: null, error }));
 
     const result = await loadAccountData(client, "olej");
 
@@ -446,7 +338,7 @@ describe("loadAccountData", () => {
   it("returns timeout without querying when the signal is already aborted", async () => {
     const controller = new AbortController();
     controller.abort();
-    const { client, queries } = createStub(() => ({ data: [], error: null }));
+    const { client, queries } = createSupabaseQueryStub(() => ({ data: [], error: null }));
 
     const result = await loadAccountData(client, "olej", controller.signal);
 
@@ -456,7 +348,7 @@ describe("loadAccountData", () => {
 
   it("passes an abort signal to queries and returns timeout when aborted during a query", async () => {
     const controller = new AbortController();
-    const { client, queries } = createStub(() => {
+    const { client, queries } = createSupabaseQueryStub(() => {
       controller.abort();
       return { data: null, error: { code: "57014", message: "canceling statement due to user request" } };
     });
