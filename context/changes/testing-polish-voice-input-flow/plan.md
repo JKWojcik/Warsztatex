@@ -320,22 +320,22 @@ Tworzy artefakt ręcznej oceny polskiego STT w folderze zmiany i przeprowadza pe
 
 #### Automated
 
-- [x] 3.1 New limit and support specs pass: `npx playwright test tests/e2e/voice-recording-limit.spec.ts tests/e2e/voice-mic-support.spec.ts`
-- [x] 3.2 Full E2E suite passes without cross-test interference: `npx playwright test`
-- [x] 3.3 Linting and type checking pass: `npx astro sync && npm run lint && npx astro check`
+- [x] 3.1 New limit and support specs pass: `npx playwright test tests/e2e/voice-recording-limit.spec.ts tests/e2e/voice-mic-support.spec.ts` — 9d0dce4
+- [x] 3.2 Full E2E suite passes without cross-test interference: `npx playwright test` — 9d0dce4
+- [x] 3.3 Linting and type checking pass: `npx astro sync && npm run lint && npx astro check` — 9d0dce4
 
 #### Manual
 
-- [x] 3.4 Review confirms 60 s limit message and transcription, unsupported button/message, denied microphone alert, and missing-AudioContext fallback
+- [x] 3.4 Review confirms 60 s limit message and transcription, unsupported button/message, denied microphone alert, and missing-AudioContext fallback — 9d0dce4
 
 ### Phase 4: Ręczny artefakt ≥9/10 i domknięcie
 
 #### Automated
 
-- [ ] 4.1 Manual evaluation artifact exists with 10 sentences, result table and scoring section
-- [ ] 4.2 Full E2E suite passes locally: `npx playwright test`
-- [ ] 4.3 Existing gates pass: `npx astro sync && npm run lint && npm test && npx astro check`
+- [x] 4.1 Manual evaluation artifact exists with 10 sentences, result table and scoring section
+- [x] 4.2 Full E2E suite passes locally: `npx playwright test`
+- [x] 4.3 Existing gates pass: `npx astro sync && npm run lint && npm test && npx astro check`
 
 #### Manual
 
-- [ ] 4.4 Human completes 10 recordings with real Groq key in Chromium and a second browser, fills the artifact with score ≥9/10 and confirms transcript without auto-send, 60 s auto-stop/counter and microphone release after leaving the page
+- [x] 4.4 Human completes 10 recordings with real Groq key in Chromium and a second browser, fills the artifact with score ≥9/10 and confirms transcript without auto-send, 60 s auto-stop/counter and microphone release after leaving the page
