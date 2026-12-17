@@ -40,14 +40,59 @@ const serviceADescription = `Przegląd A ${tokenA}`;
 const serviceBDescription = `Przegląd B ${tokenB}`;
 const crossServiceDescription = `Cross service ${tokenB}`;
 const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Warsaw" }).format(new Date());
+const p4ClientName = `Klient P4 ${tokenA}`;
+const p4ClientPhone = `+48 600 ${shortDigits}`;
+const p4ClientNameUpdated = `Klient P4 zmieniony ${tokenA}`;
+const p4ClientPhoneUpdated = `+48 601 ${shortDigits}`;
+const p4ReturnClientName = `Klient P4 auto ${tokenA}`;
+const p4ReturnClientPhone = `+48 602 ${shortDigits}`;
+const p4VehicleMake = `P4 Marka ${tokenA}`;
+const p4VehicleModel = `P4 Model ${tokenA}`;
+const p4VehicleRegistration = `P4V${plateSuffix}`;
+const p4VehicleMakeUpdated = `P4 Marka nowa ${tokenA}`;
+const p4VehicleModelUpdated = `P4 Model nowy ${tokenA}`;
+const p4VehicleRegistrationUpdated = `P4U${plateSuffix}`;
+const p4ServiceVehicleMake = `P4 Auto serwis ${tokenA}`;
+const p4ServiceVehicleModel = `P4 Model serwis ${tokenA}`;
+const p4ServiceVehicleRegistration = `P4S${plateSuffix}`;
+const p4ServiceDescription = `P4 usługa ${tokenA}`;
+const p4ServiceDescriptionUpdated = `P4 usługa zmieniona ${tokenA}`;
+const p4FutureServiceDescription = `P4 przyszła usługa ${tokenA}`;
+const p4PastDate = "2020-01-15";
+const p4InvalidClientName = `P4 długie imię ${"x".repeat(120)}`;
+const p4InvalidVehicleMake = `P4 ${"y".repeat(90)}`;
+const p4DuplicatePrefix = p4VehicleRegistration.slice(0, 3);
+const p4DuplicateSuffix = p4VehicleRegistration.slice(3);
+const p4DuplicateRegistration = `${p4DuplicatePrefix}-${p4DuplicateSuffix}`.toLowerCase();
+const p4UnknownErrorText = "P4 nieznany komunikat błędu p4-unknown-error-marker";
+const p4UnknownInfoCode = "p4-unknown-info-marker";
 
 const CLIENT_NOT_FOUND_ALERT = "Nie znaleziono wybranego klienta.";
 const VEHICLE_NOT_FOUND_ALERT = "Nie znaleziono wybranego auta.";
 const INVALID_FORM_ALERT = "Nieprawidłowe dane formularza.";
+const RECORD_SAVE_FAILED_ALERT = "Nie udało się zapisać danych. Spróbuj ponownie.";
+const DUPLICATE_REGISTRATION_ALERT = "Auto z tym numerem rejestracyjnym już istnieje na koncie.";
+const SERVICE_DATE_INVALID_ALERT = "Podaj poprawną datę wykonania usługi (nie późniejszą niż dziś).";
+const CLIENT_CREATED_INFO = "Klient został dodany.";
+const VEHICLE_CREATED_INFO = "Auto zostało dodane.";
+const CLIENT_CREATED_FOR_VEHICLE_INFO = "Klient został dodany. Teraz dodaj jego auto.";
+const SERVICE_CREATED_INFO = "Usługa została zapisana.";
+const CLIENT_UPDATED_INFO = "Dane klienta zostały zaktualizowane.";
+const VEHICLE_UPDATED_INFO = "Dane auta zostały zaktualizowane.";
+const SERVICE_UPDATED_INFO = "Usługa została zaktualizowana.";
+const CLIENT_DELETED_INFO = "Klient został usunięty.";
+const VEHICLE_DELETED_INFO = "Auto zostało usunięte.";
+const SERVICE_DELETED_INFO = "Usługa została usunięta.";
+const LIST_FILTER_INVALID_ALERT = "Nieprawidłowy filtr listy. Popraw frazę i spróbuj ponownie.";
+const SERVICE_FILTER_INVALID_ALERT = "Nieprawidłowy filtr listy usług. Sprawdź daty i spróbuj ponownie.";
 
 const UUID_SOURCE = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
 const CLIENT_CREATED_LOCATION = new RegExp(`^/clients/(${UUID_SOURCE})\\?info=created$`, "i");
 const VEHICLE_CREATED_LOCATION = new RegExp(`^/vehicles/(${UUID_SOURCE})\\?info=vehicle-created$`, "i");
+const CLIENT_CREATED_FOR_VEHICLE_LOCATION = new RegExp(
+  `^/vehicles/new\\?client=(${UUID_SOURCE})&info=client-created$`,
+  "i",
+);
 
 const state = {};
 let failed = 0;
@@ -150,6 +195,29 @@ function parseJson(response, label) {
   }
 }
 
+function assertNoStore(response, label) {
+  const cacheControl = response.headers["cache-control"] ?? "";
+  assert(
+    cacheControl.toLowerCase().includes("no-store"),
+    `${label} expected Cache-Control to include no-store but got ${cacheControl || "(none)"}`,
+  );
+}
+
+function readLocationParam(response, name) {
+  const queryIndex = response.location.indexOf("?");
+  const query = queryIndex === -1 ? "" : response.location.slice(queryIndex + 1);
+
+  return new URLSearchParams(query).get(name);
+}
+
+function assertLocationParam(response, name, expected) {
+  const actual = readLocationParam(response, name);
+  assert(
+    actual === expected,
+    `expected Location parameter ${name} to be ${JSON.stringify(expected)} but got ${JSON.stringify(actual)}`,
+  );
+}
+
 function createSession() {
   const jar = new Map();
 
@@ -222,6 +290,13 @@ async function fetchServicesForVehicle(vehicleId) {
   return dbSelect("services", `select=*&vehicle_id=eq.${encodeURIComponent(vehicleId)}`);
 }
 
+async function fetchServiceByDescription(vehicleId, description) {
+  const rows = await fetchServicesForVehicle(vehicleId);
+  const matches = rows.filter((row) => row.description === description);
+  assert(matches.length === 1, `expected one service row with the requested description, got ${matches.length}`);
+  return matches[0];
+}
+
 async function fetchRowsByField(table, field, value) {
   return dbSelect(table, `select=*&${field}=eq.${encodeURIComponent(value)}`);
 }
@@ -274,6 +349,14 @@ async function withUnchangedAccount(userId, label, operation) {
   const response = await operation();
   const after = await snapshotAccountRows(userId);
   assert(stableStringify(before) === stableStringify(after), `account ${label} rows changed during the request`);
+  return response;
+}
+
+async function withUnchangedRow(table, id, label, operation) {
+  const before = await fetchRowById(table, id);
+  const response = await operation();
+  const after = await fetchRowById(table, id);
+  assert(stableStringify(before) === stableStringify(after), `${table} row ${id} changed during ${label}`);
   return response;
 }
 
@@ -825,6 +908,624 @@ async function main() {
       "own vehicle fields changed after rejected owner edit",
     );
     return response;
+  });
+
+  await step("risk #5: clients list ignores wrong-page and unknown info codes", async () => {
+    const wrongPage = await sessionA.request("/clients?info=client-created");
+    assertResponse(wrongPage, {
+      status: 200,
+      bodyExcludes: ["client-created", CLIENT_CREATED_FOR_VEHICLE_INFO, CLIENT_CREATED_INFO],
+    });
+    const unknown = await sessionA.request(`/clients?info=${p4UnknownInfoCode}`);
+    assertResponse(unknown, {
+      status: 200,
+      bodyExcludes: [p4UnknownInfoCode],
+    });
+    return [wrongPage, unknown];
+  });
+
+  await step("risk #5: new pages ignore unknown errors and lists ignore wrong-page errors", async () => {
+    const unknownErrorQuery = encodeURIComponent(p4UnknownErrorText);
+    const clientsNew = await sessionA.request(`/clients/new?error=${unknownErrorQuery}`);
+    assertResponse(clientsNew, {
+      status: 200,
+      bodyExcludes: ['role="alert"', p4UnknownErrorText, "p4-unknown-error-marker"],
+    });
+    const vehiclesNew = await sessionA.request(`/vehicles/new?error=${unknownErrorQuery}`);
+    assertResponse(vehiclesNew, {
+      status: 200,
+      bodyExcludes: ['role="alert"', p4UnknownErrorText, "p4-unknown-error-marker"],
+    });
+    const servicesNew = await sessionA.request(`/services/new?vehicle=${state.vehicleAId}&error=${unknownErrorQuery}`);
+    assertResponse(servicesNew, {
+      status: 200,
+      bodyExcludes: ['role="alert"', p4UnknownErrorText, "p4-unknown-error-marker"],
+    });
+    const listWrongPage = await sessionA.request(`/clients?error=${encodeURIComponent(INVALID_FORM_ALERT)}`);
+    assertResponse(listWrongPage, {
+      status: 200,
+      bodyExcludes: ['role="alert"', INVALID_FORM_ALERT],
+    });
+    return [clientsNew, vehiclesNew, servicesNew, listWrongPage];
+  });
+
+  await step("risk #5: invalid list filters return 200 with validation alerts", async () => {
+    const invalidQuery = encodeURIComponent("a,b");
+    const clients = await sessionA.request(`/clients?q=${invalidQuery}`);
+    assertResponse(clients, {
+      status: 200,
+      bodyIncludes: ['role="alert"', LIST_FILTER_INVALID_ALERT],
+    });
+    const vehicles = await sessionA.request(`/vehicles?q=${invalidQuery}`);
+    assertResponse(vehicles, {
+      status: 200,
+      bodyIncludes: ['role="alert"', LIST_FILTER_INVALID_ALERT],
+    });
+    const services = await sessionA.request(`/vehicles/${state.vehicleAId}?from=2026-12-31&to=2026-01-01`);
+    assertResponse(services, {
+      status: 200,
+      bodyIncludes: ['role="alert"', SERVICE_FILTER_INVALID_ALERT],
+    });
+    return [clients, vehicles, services];
+  });
+
+  const invalidSearchCases = [
+    ["forbidden character", "bad,q"],
+    ["overlong query", "x".repeat(101)],
+  ];
+
+  for (const [label, query] of invalidSearchCases) {
+    await step(`risk #5: client search rejects invalid q (${label}) with 400 JSON and no-store`, async () => {
+      const response = await sessionA.request(`/api/clients/search?q=${encodeURIComponent(query)}`);
+      assertResponse(response, {
+        status: 400,
+        bodyIncludes: LIST_FILTER_INVALID_ALERT,
+      });
+      assertNoStore(response, "invalid client search");
+      const parsed = parseJson(response, "client search error response");
+      assert(
+        parsed.error === LIST_FILTER_INVALID_ALERT,
+        `client search error response has unexpected error field: ${JSON.stringify(parsed.error)}`,
+      );
+      return response;
+    });
+  }
+
+  await step(
+    "risk #5: client search with valid q and no matches returns 200 JSON empty list with no-store",
+    async () => {
+      const noHitQuery = `p4-no-hit-${tokenA}`;
+      const response = await sessionA.request(`/api/clients/search?q=${encodeURIComponent(noHitQuery)}`);
+      assertResponse(response, { status: 200 });
+      assertNoStore(response, "client search with no matches");
+      const parsed = parseJson(response, "client search response");
+      assert(Array.isArray(parsed.clients), "client search response has no clients array");
+      assert(parsed.clients.length === 0, `expected no clients for an unmatched query, got ${parsed.clients.length}`);
+      assert(parsed.error === undefined, "client search success response unexpectedly has an error field");
+      return response;
+    },
+  );
+
+  await step("risk #5: client search with valid q and matches returns 200 JSON with no-store", async () => {
+    const response = await sessionA.request(`/api/clients/search?q=${encodeURIComponent(tokenA)}`);
+    assertResponse(response, {
+      status: 200,
+      bodyIncludes: clientAName,
+    });
+    assertNoStore(response, "client search with matches");
+    const parsed = parseJson(response, "client search response");
+    assert(Array.isArray(parsed.clients), "client search response has no clients array");
+    assert(
+      parsed.clients.some((client) => client && client.id === state.clientAId && client.full_name === clientAName),
+      "A's client is missing from client search results",
+    );
+    assert(parsed.error === undefined, "client search success response unexpectedly has an error field");
+    return response;
+  });
+
+  await step("risk #5: invalid client create redirects with validation alert and no new row", async () => {
+    const response = await withUnchangedAccount(state.userIdA, "A", () =>
+      sessionA.request("/api/clients", {
+        method: "POST",
+        form: { full_name: "", phone: "" },
+      }),
+    );
+    assertResponse(response, { status: 302, location: "/clients/new?" });
+    assertLocationParam(response, "error", INVALID_FORM_ALERT);
+    const formPage = await sessionA.request(response.location);
+    assertResponse(formPage, {
+      status: 200,
+      bodyIncludes: ['role="alert"', INVALID_FORM_ALERT],
+    });
+    return formPage;
+  });
+
+  await step("risk #5: invalid vehicle create redirects with validation alert and no new row", async () => {
+    const response = await withUnchangedAccount(state.userIdA, "A", () =>
+      sessionA.request("/api/vehicles", {
+        method: "POST",
+        form: {
+          client_id: state.clientAId,
+          make: "",
+          model: "",
+          registration_number: "",
+        },
+      }),
+    );
+    assertResponse(response, { status: 302, location: "/vehicles/new?" });
+    assertLocationParam(response, "client", state.clientAId);
+    assertLocationParam(response, "error", INVALID_FORM_ALERT);
+    const formPage = await sessionA.request(response.location);
+    assertResponse(formPage, {
+      status: 200,
+      bodyIncludes: ['role="alert"', INVALID_FORM_ALERT],
+    });
+    return formPage;
+  });
+
+  await step("risk #5: invalid service create redirects with validation alert and no new row", async () => {
+    const response = await withUnchangedAccount(state.userIdA, "A", () =>
+      sessionA.request("/api/services", {
+        method: "POST",
+        form: { vehicle_id: state.vehicleAId, service_date: today, description: "" },
+      }),
+    );
+    assertResponse(response, { status: 302, location: "/services/new?" });
+    assertLocationParam(response, "vehicle", state.vehicleAId);
+    assertLocationParam(response, "error", INVALID_FORM_ALERT);
+    const formPage = await sessionA.request(response.location);
+    assertResponse(formPage, {
+      status: 200,
+      bodyIncludes: ['role="alert"', INVALID_FORM_ALERT],
+    });
+    return formPage;
+  });
+
+  await step("risk #5: client create returns created info, renders confirmation and persists row", async () => {
+    const created = await createClientRecord(sessionA, {
+      full_name: p4ClientName,
+      phone: p4ClientPhone,
+    });
+    assertResponse(created.response, {
+      status: 302,
+      location: `/clients/${created.id}?info=created`,
+      locationExact: true,
+    });
+    const page = await sessionA.request(created.response.location);
+    assertResponse(page, {
+      status: 200,
+      bodyIncludes: [CLIENT_CREATED_INFO, p4ClientName],
+      bodyExcludes: ['role="alert"'],
+    });
+    const row = await fetchRowById("clients", created.id);
+    assert(
+      row.full_name === p4ClientName && row.phone === p4ClientPhone,
+      "P4 client row does not match created values",
+    );
+    assert(row.user_id === state.userIdA, "P4 client row user_id does not match account A");
+    state.p4ClientId = created.id;
+    state.p4ClientCreatedAt = row.created_at;
+    return page;
+  });
+
+  await step(
+    "risk #5: client invalid edit returns 400 with alert and preserved values without mutating the row",
+    async () => {
+      const response = await withUnchangedRow("clients", state.p4ClientId, "invalid client edit", () =>
+        sessionA.request(`/clients/${state.p4ClientId}/edit`, {
+          method: "POST",
+          form: { full_name: p4InvalidClientName, phone: p4ClientPhone },
+        }),
+      );
+      assertResponse(response, {
+        status: 400,
+        bodyIncludes: [
+          'role="alert"',
+          INVALID_FORM_ALERT,
+          `value="${p4InvalidClientName}"`,
+          `value="${p4ClientPhone}"`,
+        ],
+      });
+      return response;
+    },
+  );
+
+  await step("risk #5: client edit with NUL returns 500 with save-failed alert without mutating the row", async () => {
+    const response = await withUnchangedRow("clients", state.p4ClientId, "NUL client edit", () =>
+      sessionA.request(`/clients/${state.p4ClientId}/edit`, {
+        method: "POST",
+        form: { full_name: `P4\u0000${tokenA}`, phone: p4ClientPhone },
+      }),
+    );
+    assertResponse(response, {
+      status: 500,
+      bodyIncludes: ['role="alert"', RECORD_SAVE_FAILED_ALERT],
+    });
+    return response;
+  });
+
+  await step(
+    "risk #5: client update returns client-updated info, renders confirmation and persists new values",
+    async () => {
+      const response = await sessionA.request(`/clients/${state.p4ClientId}/edit`, {
+        method: "POST",
+        form: { full_name: p4ClientNameUpdated, phone: p4ClientPhoneUpdated },
+      });
+      assertResponse(response, {
+        status: 303,
+        location: `/clients/${state.p4ClientId}?info=client-updated`,
+        locationExact: true,
+      });
+      const page = await sessionA.request(response.location);
+      assertResponse(page, {
+        status: 200,
+        bodyIncludes: [CLIENT_UPDATED_INFO, p4ClientNameUpdated],
+        bodyExcludes: ['role="alert"'],
+      });
+      const row = await fetchRowById("clients", state.p4ClientId);
+      assert(
+        row.full_name === p4ClientNameUpdated && row.phone === p4ClientPhoneUpdated,
+        "P4 client row was not updated with submitted values",
+      );
+      assert(row.user_id === state.userIdA, "P4 client user_id changed after update");
+      assert(row.created_at === state.p4ClientCreatedAt, "P4 client created_at changed after update");
+      return page;
+    },
+  );
+
+  await step("risk #5: client delete returns client-deleted info, renders confirmation and removes row", async () => {
+    const response = await sessionA.request(`/clients/${state.p4ClientId}/delete`, { method: "POST" });
+    assertResponse(response, {
+      status: 303,
+      location: "/clients?info=client-deleted",
+      locationExact: true,
+    });
+    const page = await sessionA.request(response.location);
+    assertResponse(page, {
+      status: 200,
+      bodyIncludes: CLIENT_DELETED_INFO,
+      bodyExcludes: ['role="alert"'],
+    });
+    const rows = await fetchRowsByField("clients", "id", state.p4ClientId);
+    assert(rows.length === 0, `deleted P4 client still has ${rows.length} row(s)`);
+    return page;
+  });
+
+  await step("risk #5: client create with return=vehicle returns client-created info and persists row", async () => {
+    const response = await sessionA.request("/api/clients", {
+      method: "POST",
+      form: { full_name: p4ReturnClientName, phone: p4ReturnClientPhone, return: "vehicle" },
+    });
+    assert(response.status === 302, `client create with return expected 302 but got ${response.status}`);
+    const match = response.location.match(CLIENT_CREATED_FOR_VEHICLE_LOCATION);
+    assert(match, `client create with return returned unexpected Location ${response.location || "(none)"}`);
+    const page = await sessionA.request(response.location);
+    assertResponse(page, {
+      status: 200,
+      bodyIncludes: [CLIENT_CREATED_FOR_VEHICLE_INFO],
+      bodyExcludes: ['role="alert"'],
+    });
+    const row = await fetchRowById("clients", match[1]);
+    assert(
+      row.full_name === p4ReturnClientName && row.phone === p4ReturnClientPhone,
+      "P4 return-client row does not match created values",
+    );
+    assert(row.user_id === state.userIdA, "P4 return-client user_id does not match account A");
+    state.p4ReturnClientId = match[1];
+    return page;
+  });
+
+  await step(
+    "risk #5: vehicle create returns vehicle-created info, renders confirmation and persists row",
+    async () => {
+      const created = await createVehicleRecord(sessionA, {
+        client_id: state.clientAId,
+        make: p4VehicleMake,
+        model: p4VehicleModel,
+        registration_number: p4VehicleRegistration,
+      });
+      assertResponse(created.response, {
+        status: 302,
+        location: `/vehicles/${created.id}?info=vehicle-created`,
+        locationExact: true,
+      });
+      const page = await sessionA.request(created.response.location);
+      assertResponse(page, {
+        status: 200,
+        bodyIncludes: [VEHICLE_CREATED_INFO, p4VehicleMake, p4VehicleRegistration],
+        bodyExcludes: ['role="alert"'],
+      });
+      const row = await fetchRowById("vehicles", created.id);
+      assert(
+        row.user_id === state.userIdA &&
+          row.client_id === state.clientAId &&
+          row.make === p4VehicleMake &&
+          row.model === p4VehicleModel &&
+          row.registration_number === p4VehicleRegistration,
+        "P4 vehicle row does not match created values",
+      );
+      state.p4VehicleId = created.id;
+      state.p4VehicleCreatedAt = row.created_at;
+      return page;
+    },
+  );
+
+  await step("risk #5: duplicate registration variant create returns duplicate alert without a new row", async () => {
+    const response = await withUnchangedAccount(state.userIdA, "A", () =>
+      sessionA.request("/api/vehicles", {
+        method: "POST",
+        form: {
+          client_id: state.clientAId,
+          make: `P4 duplikat ${tokenA}`,
+          model: p4VehicleModel,
+          registration_number: p4DuplicateRegistration,
+        },
+      }),
+    );
+    assertResponse(response, {
+      status: 302,
+      location: "/vehicles/new?",
+    });
+    assertLocationParam(response, "client", state.clientAId);
+    assertLocationParam(response, "error", DUPLICATE_REGISTRATION_ALERT);
+    const formPage = await sessionA.request(response.location);
+    assertResponse(formPage, {
+      status: 200,
+      bodyIncludes: ['role="alert"', DUPLICATE_REGISTRATION_ALERT],
+    });
+    const rows = await fetchRowsByField("vehicles", "registration_number", p4DuplicateRegistration);
+    assert(rows.length === 0, `duplicate vehicle create inserted ${rows.length} row(s)`);
+    return formPage;
+  });
+
+  await step(
+    "risk #5: vehicle invalid edit returns 400 with alert and preserved values without mutating the row",
+    async () => {
+      const response = await withUnchangedRow("vehicles", state.p4VehicleId, "invalid vehicle edit", () =>
+        sessionA.request(`/vehicles/${state.p4VehicleId}/edit`, {
+          method: "POST",
+          form: {
+            client_id: state.clientAId,
+            make: p4InvalidVehicleMake,
+            model: p4VehicleModel,
+            registration_number: p4VehicleRegistration,
+          },
+        }),
+      );
+      assertResponse(response, {
+        status: 400,
+        bodyIncludes: [
+          'role="alert"',
+          INVALID_FORM_ALERT,
+          `value="${p4InvalidVehicleMake}"`,
+          `value="${p4VehicleModel}"`,
+          `value="${p4VehicleRegistration}"`,
+        ],
+      });
+      return response;
+    },
+  );
+
+  await step("risk #5: vehicle edit with NUL returns 500 with save-failed alert without mutating the row", async () => {
+    const response = await withUnchangedRow("vehicles", state.p4VehicleId, "NUL vehicle edit", () =>
+      sessionA.request(`/vehicles/${state.p4VehicleId}/edit`, {
+        method: "POST",
+        form: {
+          client_id: state.clientAId,
+          make: `P4\u0000${tokenA}`,
+          model: p4VehicleModel,
+          registration_number: p4VehicleRegistration,
+        },
+      }),
+    );
+    assertResponse(response, {
+      status: 500,
+      bodyIncludes: ['role="alert"', RECORD_SAVE_FAILED_ALERT],
+    });
+    return response;
+  });
+
+  await step(
+    "risk #5: vehicle update returns vehicle-updated info, renders confirmation and persists new values",
+    async () => {
+      const response = await sessionA.request(`/vehicles/${state.p4VehicleId}/edit`, {
+        method: "POST",
+        form: {
+          client_id: state.clientAId,
+          make: p4VehicleMakeUpdated,
+          model: p4VehicleModelUpdated,
+          registration_number: p4VehicleRegistrationUpdated,
+        },
+      });
+      assertResponse(response, {
+        status: 303,
+        location: `/vehicles/${state.p4VehicleId}?info=vehicle-updated`,
+        locationExact: true,
+      });
+      const page = await sessionA.request(response.location);
+      assertResponse(page, {
+        status: 200,
+        bodyIncludes: [VEHICLE_UPDATED_INFO, p4VehicleMakeUpdated, p4VehicleRegistrationUpdated],
+        bodyExcludes: ['role="alert"'],
+      });
+      const row = await fetchRowById("vehicles", state.p4VehicleId);
+      assert(
+        row.make === p4VehicleMakeUpdated &&
+          row.model === p4VehicleModelUpdated &&
+          row.registration_number === p4VehicleRegistrationUpdated &&
+          row.client_id === state.clientAId &&
+          row.user_id === state.userIdA &&
+          row.created_at === state.p4VehicleCreatedAt,
+        "P4 vehicle row was not updated as expected",
+      );
+      return page;
+    },
+  );
+
+  await step("risk #5: vehicle delete returns vehicle-deleted info, renders confirmation and removes row", async () => {
+    const response = await sessionA.request(`/vehicles/${state.p4VehicleId}/delete`, { method: "POST" });
+    assertResponse(response, {
+      status: 303,
+      location: `/clients/${state.clientAId}?info=vehicle-deleted`,
+      locationExact: true,
+    });
+    const page = await sessionA.request(response.location);
+    assertResponse(page, {
+      status: 200,
+      bodyIncludes: VEHICLE_DELETED_INFO,
+      bodyExcludes: ['role="alert"'],
+    });
+    const rows = await fetchRowsByField("vehicles", "id", state.p4VehicleId);
+    assert(rows.length === 0, `deleted P4 vehicle still has ${rows.length} row(s)`);
+    return page;
+  });
+
+  await step(
+    "risk #5: service create returns service-created info, renders confirmation and persists row",
+    async () => {
+      const vehicle = await createVehicleRecord(sessionA, {
+        client_id: state.clientAId,
+        make: p4ServiceVehicleMake,
+        model: p4ServiceVehicleModel,
+        registration_number: p4ServiceVehicleRegistration,
+      });
+      const service = await createServiceRecord(sessionA, {
+        vehicle_id: vehicle.id,
+        service_date: today,
+        description: p4ServiceDescription,
+      });
+      assertResponse(service.response, {
+        status: 302,
+        location: `/vehicles/${vehicle.id}?info=service-created`,
+        locationExact: true,
+      });
+      const page = await sessionA.request(service.response.location);
+      assertResponse(page, {
+        status: 200,
+        bodyIncludes: [SERVICE_CREATED_INFO, p4ServiceDescription],
+        bodyExcludes: ['role="alert"'],
+      });
+      const row = await fetchServiceByDescription(vehicle.id, p4ServiceDescription);
+      assert(
+        row.user_id === state.userIdA &&
+          row.vehicle_id === vehicle.id &&
+          row.service_date === today &&
+          row.description === p4ServiceDescription,
+        "P4 service row does not match created values",
+      );
+      state.p4ServiceVehicleId = vehicle.id;
+      state.p4ServiceId = row.id;
+      state.p4ServiceCreatedAt = row.created_at;
+      return page;
+    },
+  );
+
+  await step(
+    "risk #5: service invalid edit returns 400 with alert and preserved values without mutating the row",
+    async () => {
+      const invalidDescription = `P4 przyszła data ${tokenA}`;
+      const response = await withUnchangedRow("services", state.p4ServiceId, "invalid service edit", () =>
+        sessionA.request(`/services/${state.p4ServiceId}/edit`, {
+          method: "POST",
+          form: { service_date: "2999-12-31", description: invalidDescription },
+        }),
+      );
+      assertResponse(response, {
+        status: 400,
+        bodyIncludes: ['role="alert"', SERVICE_DATE_INVALID_ALERT, 'value="2999-12-31"', invalidDescription],
+      });
+      return response;
+    },
+  );
+
+  await step("risk #5: service edit with NUL returns 500 with save-failed alert without mutating the row", async () => {
+    const response = await withUnchangedRow("services", state.p4ServiceId, "NUL service edit", () =>
+      sessionA.request(`/services/${state.p4ServiceId}/edit`, {
+        method: "POST",
+        form: { service_date: today, description: `P4\u0000${tokenA}` },
+      }),
+    );
+    assertResponse(response, {
+      status: 500,
+      bodyIncludes: ['role="alert"', RECORD_SAVE_FAILED_ALERT],
+    });
+    return response;
+  });
+
+  await step("risk #5: service create with future date returns date alert without a new row", async () => {
+    const response = await withUnchangedAccount(state.userIdA, "A", () =>
+      sessionA.request("/api/services", {
+        method: "POST",
+        form: {
+          vehicle_id: state.p4ServiceVehicleId,
+          service_date: "2999-12-31",
+          description: p4FutureServiceDescription,
+        },
+      }),
+    );
+    assertResponse(response, {
+      status: 302,
+      location: "/services/new?",
+    });
+    assertLocationParam(response, "vehicle", state.p4ServiceVehicleId);
+    assertLocationParam(response, "error", SERVICE_DATE_INVALID_ALERT);
+    const formPage = await sessionA.request(response.location);
+    assertResponse(formPage, {
+      status: 200,
+      bodyIncludes: ['role="alert"', SERVICE_DATE_INVALID_ALERT],
+    });
+    const rows = await fetchRowsByField("services", "description", p4FutureServiceDescription);
+    assert(rows.length === 0, `future-dated service create inserted ${rows.length} row(s)`);
+    return formPage;
+  });
+
+  await step(
+    "risk #5: service update returns service-updated info, renders confirmation and persists new values",
+    async () => {
+      const response = await sessionA.request(`/services/${state.p4ServiceId}/edit`, {
+        method: "POST",
+        form: { service_date: p4PastDate, description: p4ServiceDescriptionUpdated },
+      });
+      assertResponse(response, {
+        status: 303,
+        location: `/vehicles/${state.p4ServiceVehicleId}?info=service-updated`,
+        locationExact: true,
+      });
+      const page = await sessionA.request(response.location);
+      assertResponse(page, {
+        status: 200,
+        bodyIncludes: [SERVICE_UPDATED_INFO, p4ServiceDescriptionUpdated],
+        bodyExcludes: ['role="alert"'],
+      });
+      const row = await fetchRowById("services", state.p4ServiceId);
+      assert(
+        row.service_date === p4PastDate &&
+          row.description === p4ServiceDescriptionUpdated &&
+          row.vehicle_id === state.p4ServiceVehicleId &&
+          row.user_id === state.userIdA &&
+          row.created_at === state.p4ServiceCreatedAt,
+        "P4 service row was not updated as expected",
+      );
+      return page;
+    },
+  );
+
+  await step("risk #5: service delete returns service-deleted info, renders confirmation and removes row", async () => {
+    const response = await sessionA.request(`/services/${state.p4ServiceId}/delete`, { method: "POST" });
+    assertResponse(response, {
+      status: 303,
+      location: `/vehicles/${state.p4ServiceVehicleId}?info=service-deleted`,
+      locationExact: true,
+    });
+    const page = await sessionA.request(response.location);
+    assertResponse(page, {
+      status: 200,
+      bodyIncludes: SERVICE_DELETED_INFO,
+      bodyExcludes: ['role="alert"'],
+    });
+    const rows = await fetchRowsByField("services", "id", state.p4ServiceId);
+    assert(rows.length === 0, `deleted P4 service still has ${rows.length} row(s)`);
+    return page;
   });
 
   console.log(failed ? `\n${failed} step(s) failed` : "\nAll HTTP integration steps passed");

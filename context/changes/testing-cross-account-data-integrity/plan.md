@@ -382,26 +382,26 @@ Dowieść przez HTTP, że zmiana właściciela auta przenosi historię usług, e
 
 #### Automated
 
-- [x] 3.1 Statyczne bramki przechodzą (`npx astro sync && npm run lint && npm test && npx astro check && npm run build`)
-- [x] 3.2 Brak wymaganych zmiennych env zatrzymuje skrypt z jasnym błędem bez wypisania sekretów (`node scripts/http-integration.mjs`)
-- [x] 3.3 Dwukontowy skrypt HTTP przechodzi na lokalnym Supabase i preview (`npm run test:http`), kroki ryzyka #1 są PASS
-- [x] 3.4 Smoke z zapisami nadal przechodzi na tym samym preview (`SMOKE_WRITE_STEPS=1 npm run smoke`)
+- [x] 3.1 Statyczne bramki przechodzą (`npx astro sync && npm run lint && npm test && npx astro check && npm run build`) — 9cff485
+- [x] 3.2 Brak wymaganych zmiennych env zatrzymuje skrypt z jasnym błędem bez wypisania sekretów (`node scripts/http-integration.mjs`) — 9cff485
+- [x] 3.3 Dwukontowy skrypt HTTP przechodzi na lokalnym Supabase i preview (`npm run test:http`), kroki ryzyka #1 są PASS — 9cff485
+- [x] 3.4 Smoke z zapisami nadal przechodzi na tym samym preview (`SMOKE_WRITE_STEPS=1 npm run smoke`) — 9cff485
 
 #### Manual
 
-- [x] 3.5 Job `smoke` w `.github/workflows/ci.yml` uruchamia smoke, a potem `test:http` w tym samym kroku przy działającym preview; `ci` i `deploy` pozostają bez zmian
+- [x] 3.5 Job `smoke` w `.github/workflows/ci.yml` uruchamia smoke, a potem `test:http` w tym samym kroku przy działającym preview; `ci` i `deploy` pozostają bez zmian — 9cff485
 
 ### Phase 4: Sygnalizacja błędów, allowlisty i trwałość zapisów (#5)
 
 #### Automated
 
-- [ ] 4.1 `npm test` przechodzi, w tym istniejące testy route dla gałęzi `Supabase=null` i 401
-- [ ] 4.2 Statyczne bramki przechodzą (`npx astro sync && npm run lint && npx astro check && npm run build`)
-- [ ] 4.3 Skrypt HTTP przechodzi na lokalnym Supabase i preview z krokami #5 (`npm run test:http`): 10 kodów `info`, odrzucenie nieznanych kodów, błędy 302/400/500 z polskim alertem i brakiem zapisu
+- [x] 4.1 `npm test` przechodzi, w tym istniejące testy route dla gałęzi `Supabase=null` i 401
+- [x] 4.2 Statyczne bramki przechodzą (`npx astro sync && npm run lint && npx astro check && npm run build`)
+- [x] 4.3 Skrypt HTTP przechodzi na lokalnym Supabase i preview z krokami #5 (`npm run test:http`): 10 kodów `info`, odrzucenie nieznanych kodów, błędy 302/400/500 z polskim alertem i brakiem zapisu
 
 #### Manual
 
-- [ ] 4.4 Wynik `npm run test:http` nie zawiera klucza service-role, cookies ani danych osobowych, a komunikaty są asertowane niezależnie od implementacji
+- [x] 4.4 Wynik `npm run test:http` nie zawiera klucza service-role, cookies ani danych osobowych, a komunikaty są asertowane niezależnie od implementacji
 
 ### Phase 5: Przepływy integralności danych (#6) i dokumentacja
 
