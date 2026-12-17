@@ -26,6 +26,8 @@ jobs:
           SUPABASE_KEY: ${{ secrets.SUPABASE_KEY }}
           GEMINI_API_KEY: ci-placeholder
           GROQ_API_KEY: ci-placeholder
+      - name: Check client bundle
+        run: npm run check:bundle
       - name: Reject test routes in build
         run: |
           if grep -qE '"route": ".*\.test"' dist/server/entry.mjs; then

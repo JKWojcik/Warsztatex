@@ -362,23 +362,23 @@ Brak migracji bazy, zmian RLS lub `database.types.ts`. Nowe testy i skrypt nie z
 
 #### Automated
 
-- [x] 3.1 Testy loggera i tras rekordów przechodzą: `npx vitest run src/lib/observability.test.ts src/lib/record-routes.test.ts src/lib/service-routes.test.ts src/lib/client-search-route.test.ts src/lib/records.test.ts`
-- [x] 3.2 Testy logów AI i statycznych guardrailów przechodzą: `npx vitest run src/lib/logging-static.test.ts src/lib/ai/guardrails.test.ts src/lib/ai-ask-route.test.ts src/lib/ai-transcribe-route.test.ts src/lib/ai-ask-route.integration.test.ts`
-- [x] 3.3 Lint i typecheck przechodzą: `npm run lint && npx astro check`
+- [x] 3.1 Testy loggera i tras rekordów przechodzą: `npx vitest run src/lib/observability.test.ts src/lib/record-routes.test.ts src/lib/service-routes.test.ts src/lib/client-search-route.test.ts src/lib/records.test.ts` — 437d19a
+- [x] 3.2 Testy logów AI i statycznych guardrailów przechodzą: `npx vitest run src/lib/logging-static.test.ts src/lib/ai/guardrails.test.ts src/lib/ai-ask-route.test.ts src/lib/ai-transcribe-route.test.ts src/lib/ai-ask-route.integration.test.ts` — 437d19a
+- [x] 3.3 Lint i typecheck przechodzą: `npm run lint && npx astro check` — 437d19a
 
 #### Manual
 
-- [x] 3.4 Przejrzyj wyniki testów PII i potwierdź, że ograniczenia loggera oraz wyłączenie auth/middleware `serializeError` z zakresu są jawnie opisane.
+- [x] 3.4 Przejrzyj wyniki testów PII i potwierdź, że ograniczenia loggera oraz wyłączenie auth/middleware `serializeError` z zakresu są jawnie opisane. — 437d19a
 
 ### Phase 4: Skan bundla klienta, CI i weryfikacja końcowa
 
 #### Automated
 
-- [ ] 4.1 Pełny zestaw bramek przechodzi: `npx astro sync && npm run lint && npm test && npx astro check`
-- [ ] 4.2 Build i skan bundla przechodzą: `npm run build && npm run check:bundle` (z niepustymi kluczami AI lub placeholderami)
-- [ ] 4.3 Skrypt bundla jest wpięty w job `ci` po buildzie i nie zmienia skanu tras `.test` w `dist/server`.
+- [x] 4.1 Pełny zestaw bramek przechodzi: `npx astro sync && npm run lint && npm test && npx astro check`
+- [x] 4.2 Build i skan bundla przechodzą: `npm run build && npm run check:bundle` (z niepustymi kluczami AI lub placeholderami)
+- [x] 4.3 Skrypt bundla jest wpięty w job `ci` po buildzie i nie zmienia skanu tras `.test` w `dist/server`.
 
 #### Manual
 
-- [ ] 4.4 Uruchom ręczną checklistę AI (co najmniej 3 pytania o zapisane usługi na prawdziwych kluczach) i oceń, czy odpowiedzi nie przedstawiają nieistniejących usług jako faktów; zapisz wynik i ograniczenie narracji.
-- [ ] 4.5 Sprawdź negatywny scenariusz `npm run check:bundle` z tymczasowym znacznikiem w `dist/client`: skrypt kończy się błędem i nie wypisuje wartości sekretu.
+- [x] 4.4 Uruchom ręczną checklistę AI (co najmniej 3 pytania o zapisane usługi na prawdziwych kluczach) i oceń, czy odpowiedzi nie przedstawiają nieistniejących usług jako faktów; zapisz wynik i ograniczenie narracji.
+- [x] 4.5 Sprawdź negatywny scenariusz `npm run check:bundle` z tymczasowym znacznikiem w `dist/client`: skrypt kończy się błędem i nie wypisuje wartości sekretu.

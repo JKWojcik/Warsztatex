@@ -6,6 +6,7 @@
     "dev": "astro dev",
     "build": "astro build",
     "preview": "astro preview",
+    "check:bundle": "node scripts/check-bundle.mjs",
     "astro": "astro",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
