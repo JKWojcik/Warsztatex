@@ -1,7 +1,7 @@
 ---
 change_id: testing-ai-stt-pii-guardrails
 title: Deterministic AI/STT safety and PII guardrails
-status: implemented
+status: impl_reviewed
 created: 2026-12-17
 updated: 2026-12-17
 archived_at: null

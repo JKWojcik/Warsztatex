@@ -216,7 +216,7 @@ Ta faza utrwala granice loggera, dokładne pola logów AI/rekordów oraz statycz
 
 **Intent**: Zablokować niejawny import modułów serwerowych/sekretów do klienta oraz niepożądane logowanie, zapisy i SDK w warstwie AI.
 
-**Contract**: Parsuje AST wszystkich nietestowych `src/**/*.tsx` i inline `<script>` w `.astro`, rozwiązuje importy/re-eksporty/dynamiczny `import`/`require` (pomijając type-only) i wymaga, by graf nie osiągał `astro:env/server`, `src/lib/ai/env.ts`, `gemini.ts`, `groq.ts`, `search.ts`, `account-data.ts`, `supabase.ts`; wymaga co najmniej jednego korzenia klienta. Skanuje runtime AI (`src/lib/ai/**/*.ts` bez testów + `src/pages/api/ai/*.ts`) i odrzuca `console.*`, wywołania `.insert/.update/.delete/.upsert` oraz obecność SDK `@google/genai`, `@google/generative-ai`, `googleapis`, `groq-sdk`, `openai` w mapach zależności `package.json`. Komunikaty błędów pokazują tylko `file:line -> specifier`.
+**Contract**: Parsuje AST wszystkich nietestowych `src/**/*.tsx` i inline `<script>` w `.astro`, rozwiązuje importy/re-eksporty/dynamiczny `import`/`require` (pomijając type-only) i wymaga, by graf nie osiągał `astro:env/server`, `src/lib/ai/env.ts`, `gemini.ts`, `groq.ts`, `search.ts`, `account-data.ts`, `supabase.ts`; wymaga co najmniej jednego korzenia klienta. Skanuje runtime AI (`src/lib/ai/**/*.ts` bez testów + `src/pages/api/ai/*.ts`) i odrzuca `console.*`, wywołania `.insert/.update/.delete/.upsert` oraz obecność SDK `@google/genai`, `@google/generative-ai`, `googleapis`, `groq-sdk`, `openai` w mapach zależności `package.json`. Komunikaty błędów pokazują tylko `file:line -> <specifier lub naruszona API/nazwa pakietu>`.
 
 ### Success Criteria:
 

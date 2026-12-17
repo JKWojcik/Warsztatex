@@ -68,7 +68,7 @@ orchestrator updates Status as artifacts appear on disk.
 | # | Phase name | Goal (one line) | Risks covered | Test types | Status | Change folder |
 |---|---|---|---|---|---|---|
 | 1 | Cross-account & data-integrity HTTP coverage | Udowodnić przy prawdziwym DB/auth na granicy HTTP: cudze ID → 404 bez mutacji, brak cichego/pozornego sukcesu, edycja/usunięcie/kaskady nie gubią historii | #1, #5, #6 | integration (HTTP + lokalny Supabase), pgTAP, unit | complete | context/changes/testing-cross-account-data-integrity/ |
-| 2 | AI/STT deterministic safety & PII guardrails | Udowodnić odrzucanie zmyślonych/cudzych cytowań, mapowanie awarii dostawców na bezpieczne polskie błędy w budżecie 28 s bez wycieku, brak PII/sekretów w logach, treściach i bundlu | #2, #3, #4 | unit, route integration (stubowany fetch), static/bundle check | change opened | context/changes/testing-ai-stt-pii-guardrails/ |
+| 2 | AI/STT deterministic safety & PII guardrails | Udowodnić odrzucanie zmyślonych/cudzych cytowań, mapowanie awarii dostawców na bezpieczne polskie błędy w budżecie 28 s bez wycieku, brak PII/sekretów w logach, treściach i bundlu | #2, #3, #4 | unit, route integration (stubowany fetch), static/bundle check | complete | context/changes/testing-ai-stt-pii-guardrails/ |
 | 3 | Polish voice-input flow & acceptance loop | Udowodnić w przeglądarce (stub endpointu): nagrywanie/VAD/auto-stop 60 s/transkrypcja do pola bez auto-wysyłki/alert z ponowieniem; zamknąć cykliczną ręczną checklistę ≥9/10 | #7 | browser automation, manual smoke | not started | — |
 | 4 | Quality-gates wiring & cookbook | Zablokować poziom bazowy: wpiąć nowe zestawy w CI/lokalny loop, dodać wskaźnik do `test-plan.md` w regułach agenta, wypełnić §6 cookbooka wzorcami z dostarczonych etapów | cross-cutting | gates, hooks, docs | not started | — |
 
@@ -90,7 +90,7 @@ The classic test base for this project. AI-native tools (if any) carry a
 
 | Layer | Tool | Version | Notes |
 |---|---|---|---|
-| unit + integration | Vitest | ^5.1.2 | `vitest.config.ts`: node env, `src/**/*.test.ts`, alias `@`, stub `astro:middleware`; 20 plików testów (src/lib, src/lib/ai, middleware, trasy) |
+| unit + integration | Vitest | ^5.1.2 | `vitest.config.ts`: node env, `src/**/*.test.ts`, alias `@`, stub `astro:middleware`; 25 plików testów (src/lib, src/lib/ai, middleware, trasy) |
 | database (pgTAP) | Supabase CLI + pgTAP | ^2.122.0 | `npm run db:test`, 8 plików w `supabase/tests/database/`; wymaga lokalnego stacku (Docker/WSL) |
 | HTTP smoke | `scripts/smoke.mjs` | n/a | Dependency-free Node; write steps z `SMOKE_WRITE_STEPS=1` (lokalnie/CI), prod z `SMOKE_ANONYMOUS=1` |
 | API mocking | none yet — see §3 Phase 1/2 | — | Supabase i Gemini/Groq stubowane w testach jednostkowych; brak MSW; stubowanie dostawców przez fetch w route integration |
@@ -114,7 +114,7 @@ phase lands; before that, the gate is `planned`.
 | Gate | Where | Required? | Catches |
 |---|---|---|---|
 | lint + typecheck | local + CI | required | syntactic / type drift |
-| unit + integration | local + CI | required | logic regressions (currently 20 plików Vitest) |
+| unit + integration | local + CI | required | logic regressions (currently 25 plików Vitest) |
 | pgTAP DB tests + type freshness | CI `smoke` job | required | RLS / cascade / schema drift |
 | HTTP smoke (write steps lokalnie, anonimowo na prodzie) | CI `smoke` + deploy | required | broken auth/CRUD/AI validation/observability paths |
 | cross-account HTTP integration | CI on PR | required after §3 Phase 1 | IDOR, silent failures, data loss |

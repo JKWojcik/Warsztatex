@@ -325,10 +325,13 @@ function auditedTsFiles(): string[] {
     const relativeFile = relativePath(filePath);
     return filePath.endsWith(".ts") && !relativeFile.startsWith("src/pages/api/auth/");
   });
-  const aiFiles = listFiles(path.join(ROOT, "src/lib/ai"), (filePath) => filePath.endsWith(".ts"));
+  const aiFiles = listFiles(
+    path.join(ROOT, "src/lib/ai"),
+    (filePath) => filePath.endsWith(".ts") && !filePath.endsWith(".test.ts"),
+  );
   const recordFiles = listFiles(path.join(ROOT, "src/lib"), (filePath) => {
     const name = path.basename(filePath);
-    return name === "records.ts" || (name.startsWith("record-") && name.endsWith(".ts"));
+    return name === "records.ts" || (name.startsWith("record-") && name.endsWith(".ts") && !name.endsWith(".test.ts"));
   });
 
   return [...apiFiles, ...aiFiles, ...recordFiles];
@@ -410,6 +413,7 @@ describe("audited TypeScript source logging guard", () => {
     );
 
     expect(files.length).toBeGreaterThan(0);
+    expect(files.some((filePath) => filePath.endsWith(".test.ts"))).toBe(false);
     expect(violations.map(formatViolation)).toEqual([]);
   });
 
