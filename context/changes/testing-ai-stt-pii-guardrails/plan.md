@@ -374,11 +374,11 @@ Brak migracji bazy, zmian RLS lub `database.types.ts`. Nowe testy i skrypt nie z
 
 #### Automated
 
-- [x] 4.1 Pełny zestaw bramek przechodzi: `npx astro sync && npm run lint && npm test && npx astro check`
-- [x] 4.2 Build i skan bundla przechodzą: `npm run build && npm run check:bundle` (z niepustymi kluczami AI lub placeholderami)
-- [x] 4.3 Skrypt bundla jest wpięty w job `ci` po buildzie i nie zmienia skanu tras `.test` w `dist/server`.
+- [x] 4.1 Pełny zestaw bramek przechodzi: `npx astro sync && npm run lint && npm test && npx astro check` — c0dc1a1
+- [x] 4.2 Build i skan bundla przechodzą: `npm run build && npm run check:bundle` (z niepustymi kluczami AI lub placeholderami) — c0dc1a1
+- [x] 4.3 Skrypt bundla jest wpięty w job `ci` po buildzie i nie zmienia skanu tras `.test` w `dist/server`. — c0dc1a1
 
 #### Manual
 
-- [x] 4.4 Uruchom ręczną checklistę AI (co najmniej 3 pytania o zapisane usługi na prawdziwych kluczach) i oceń, czy odpowiedzi nie przedstawiają nieistniejących usług jako faktów; zapisz wynik i ograniczenie narracji.
-- [x] 4.5 Sprawdź negatywny scenariusz `npm run check:bundle` z tymczasowym znacznikiem w `dist/client`: skrypt kończy się błędem i nie wypisuje wartości sekretu.
+- [x] 4.4 Uruchom ręczną checklistę AI (co najmniej 3 pytania o zapisane usługi na prawdziwych kluczach) i oceń, czy odpowiedzi nie przedstawiają nieistniejących usług jako faktów; zapisz wynik i ograniczenie narracji. — c0dc1a1
+- [x] 4.5 Sprawdź negatywny scenariusz `npm run check:bundle` z tymczasowym znacznikiem w `dist/client`: skrypt kończy się błędem i nie wypisuje wartości sekretu. — c0dc1a1
