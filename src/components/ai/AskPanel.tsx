@@ -1,6 +1,26 @@
 import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore, type SubmitEvent } from "react";
 import { Mic, RotateCcw, Square } from "lucide-react";
 import {
+  askFailureTransition,
+  askStartTransition,
+  askSuccessTransition,
+  askValidationFailedTransition,
+  canSubmitAsk,
+  isBusyPhase,
+  questionEdited,
+  resolveAskInput,
+  resolveAskResponse,
+  resolveTranscribeHttpResult,
+  selectRetryTarget,
+  shouldShowRetry,
+  transcribeFailedTransition,
+  transcribeStartTransition,
+  transcribeSucceededTransition,
+  transcribeValidationFailedTransition,
+  type AskPanelState,
+  type PanelPhase,
+} from "@/lib/ai/ask-panel-state";
+import {
   audioFilenameForMimeType,
   computeAudioRms,
   formatRecordingTime,
@@ -18,21 +38,14 @@ import {
   AI_CONTEXT_LIMITED_NOTICE,
   AI_MIC_DENIED_MESSAGE,
   AI_MIC_UNSUPPORTED_MESSAGE,
-  AI_QUESTION_INVALID_MESSAGE,
   AI_RECORDING_LIMIT_MESSAGE,
   AI_RECORDING_LISTENING_MESSAGE,
   AI_RECORDING_SILENCE_HINT,
   AI_TRANSCRIBE_FAILED_MESSAGE,
 } from "@/lib/ai/messages";
 import type { AiAskResult, AiSource } from "@/lib/ai/types";
-import { parseAskResponse, readApiError, validateAudioUpload } from "@/lib/ai/validation";
+import { validateAudioUpload } from "@/lib/ai/validation";
 import { formatServiceDate } from "@/lib/records";
-
-type PanelPhase = "idle" | "recording" | "transcribing" | "asking";
-
-function isBusyPhase(phase: PanelPhase): boolean {
-  return phase !== "idle";
-}
 
 interface RecorderEnvironment {
   recorder: typeof MediaRecorder;
@@ -74,26 +87,6 @@ function getServerRecorderSupport(): boolean {
 
 function subscribeRecorderSupport(): () => void {
   return () => undefined;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-function readTranscribeText(payload: unknown): string | null {
-  if (!isRecord(payload)) {
-    return null;
-  }
-
-  const value = payload.text;
-
-  if (typeof value !== "string") {
-    return null;
-  }
-
-  const text = value.trim();
-
-  return text.length > 0 && text.length <= AI_QUESTION_MAX_LENGTH ? text : null;
 }
 
 function SourceCard({ source }: { source: AiSource }) {
@@ -179,6 +172,36 @@ export function AskPanel() {
     phaseRef.current = next;
     setPhase(next);
   }, []);
+
+  function applyTransition(transition: Partial<AskPanelState>) {
+    if (transition.question !== undefined) {
+      setQuestion(transition.question);
+    }
+
+    if (transition.answer !== undefined) {
+      setAnswer(transition.answer);
+    }
+
+    if (transition.error !== undefined) {
+      setError(transition.error);
+    }
+
+    if (transition.retryQuestion !== undefined) {
+      setRetryQuestion(transition.retryQuestion);
+    }
+
+    if (transition.retryAudio !== undefined) {
+      setRetryAudio(transition.retryAudio);
+    }
+
+    if (transition.statusMessage !== undefined) {
+      setStatusMessage(transition.statusMessage);
+    }
+
+    if (transition.phase !== undefined) {
+      updatePhase(transition.phase);
+    }
+  }
 
   const releaseStream = useCallback(() => {
     const stream = streamRef.current;
@@ -377,16 +400,11 @@ export function AskPanel() {
     const validation = validateAudioUpload({ size: blob.size, type: blob.type });
 
     if (!validation.ok) {
-      setError(validation.message);
-      setRetryAudio(null);
-      updatePhase("idle");
+      applyTransition(transcribeValidationFailedTransition(validation.message));
       return;
     }
 
-    setError(null);
-    setRetryAudio(null);
-    setRetryQuestion(null);
-    updatePhase("transcribing");
+    applyTransition(transcribeStartTransition());
 
     const controller = new AbortController();
     transcribeAbortRef.current = controller;
@@ -414,44 +432,26 @@ export function AskPanel() {
         return;
       }
 
-      if (!response.ok) {
-        setError(readApiError(payload) ?? AI_TRANSCRIBE_FAILED_MESSAGE);
-        setRetryAudio(response.status === 429 || response.status >= 500 ? blob : null);
-        updatePhase("idle");
+      const result = resolveTranscribeHttpResult({
+        status: response.status,
+        ok: response.ok,
+        isJson,
+        payload,
+      });
+
+      if (!result.ok) {
+        applyTransition(transcribeFailedTransition(result.message, result.preserveAudio ? blob : null));
         return;
       }
 
-      if (!isJson) {
-        setError(AI_TRANSCRIBE_FAILED_MESSAGE);
-        setRetryAudio(blob);
-        updatePhase("idle");
-        return;
-      }
-
-      const text = readTranscribeText(payload);
-
-      if (text === null) {
-        setError(AI_TRANSCRIBE_FAILED_MESSAGE);
-        setRetryAudio(blob);
-        updatePhase("idle");
-        return;
-      }
-
-      setQuestion(text);
-      setError(null);
-      setStatusMessage(null);
-      setRetryQuestion(null);
-      setRetryAudio(null);
-      updatePhase("idle");
+      applyTransition(transcribeSucceededTransition(result.text));
       textareaRef.current?.focus();
     } catch {
       if (controller.signal.aborted) {
         return;
       }
 
-      setError(AI_TRANSCRIBE_FAILED_MESSAGE);
-      setRetryAudio(blob);
-      updatePhase("idle");
+      applyTransition(transcribeFailedTransition(AI_TRANSCRIBE_FAILED_MESSAGE, blob));
     } finally {
       if (transcribeAbortRef.current === controller) {
         transcribeAbortRef.current = null;
@@ -581,12 +581,10 @@ export function AskPanel() {
   }
 
   async function askQuestion(rawQuestion: string) {
-    const questionValue = rawQuestion.trim();
+    const input = resolveAskInput(rawQuestion);
 
-    if (questionValue.length === 0 || questionValue.length > AI_QUESTION_MAX_LENGTH) {
-      setError(AI_QUESTION_INVALID_MESSAGE);
-      setRetryQuestion(null);
-      setAnswer(null);
+    if (!input.ok) {
+      applyTransition(askValidationFailedTransition());
       return;
     }
 
@@ -594,13 +592,9 @@ export function AskPanel() {
       return;
     }
 
-    setError(null);
-    setStatusMessage(null);
-    setRetryQuestion(null);
-    setRetryAudio(null);
-    setAnswer(null);
-    updatePhase("asking");
+    applyTransition(askStartTransition());
 
+    const questionValue = input.question;
     const controller = new AbortController();
     askAbortRef.current = controller;
 
@@ -625,39 +619,20 @@ export function AskPanel() {
         return;
       }
 
-      if (!response.ok) {
-        setError(readApiError(payload) ?? AI_ANSWER_FAILED_MESSAGE);
-        setRetryQuestion(questionValue);
-        updatePhase("idle");
+      const result = resolveAskResponse({ ok: response.ok, isJson, payload });
+
+      if (!result.ok) {
+        applyTransition(askFailureTransition(questionValue, result.error));
         return;
       }
 
-      if (!isJson) {
-        setError(AI_ANSWER_FAILED_MESSAGE);
-        setRetryQuestion(questionValue);
-        updatePhase("idle");
-        return;
-      }
-
-      const parsed = parseAskResponse(payload);
-
-      if (parsed === null) {
-        setError(AI_ANSWER_FAILED_MESSAGE);
-        setRetryQuestion(questionValue);
-        updatePhase("idle");
-        return;
-      }
-
-      setAnswer(parsed);
-      updatePhase("idle");
+      applyTransition(askSuccessTransition(result.answer));
     } catch {
       if (controller.signal.aborted) {
         return;
       }
 
-      setError(AI_ANSWER_FAILED_MESSAGE);
-      setRetryQuestion(questionValue);
-      updatePhase("idle");
+      applyTransition(askFailureTransition(questionValue, AI_ANSWER_FAILED_MESSAGE));
     } finally {
       if (askAbortRef.current === controller) {
         askAbortRef.current = null;
@@ -671,19 +646,22 @@ export function AskPanel() {
   }
 
   function handleRetry() {
-    if (retryAudio !== null) {
-      void transcribeRecording(retryAudio);
+    const target = selectRetryTarget({ retryAudio, retryQuestion });
+
+    if (target === null) {
       return;
     }
 
-    if (retryQuestion !== null) {
-      void askQuestion(retryQuestion);
+    if (target.kind === "audio") {
+      void transcribeRecording(target.audio);
+      return;
     }
+
+    void askQuestion(target.question);
   }
 
-  const isBusy = phase !== "idle";
-  const trimmedQuestion = question.trim();
-  const canSubmit = !isBusy && trimmedQuestion.length > 0 && trimmedQuestion.length <= AI_QUESTION_MAX_LENGTH;
+  const isBusy = isBusyPhase(phase);
+  const canSubmit = canSubmitAsk({ phase, question });
 
   return (
     <div data-ask-panel className="space-y-4">
@@ -708,9 +686,7 @@ export function AskPanel() {
             aria-describedby={counterId}
             disabled={isBusy}
             onChange={(event) => {
-              setQuestion(event.target.value);
-              setRetryQuestion(null);
-              setRetryAudio(null);
+              applyTransition(questionEdited(event.target.value));
             }}
             className="w-full resize-y rounded-lg border border-white/20 bg-white/10 px-3 py-2 text-white placeholder-white/40 transition-colors focus:ring-2 focus:ring-purple-400 focus:outline-none disabled:opacity-60"
           />
@@ -777,7 +753,7 @@ export function AskPanel() {
             {error}
           </p>
         )}
-        {(retryQuestion !== null || retryAudio !== null) && phase === "idle" && (
+        {shouldShowRetry({ phase, retryQuestion, retryAudio }) && (
           <button
             type="button"
             onClick={handleRetry}

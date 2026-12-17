@@ -338,25 +338,25 @@ Brak migracji bazy, zmian RLS lub `database.types.ts`. Nowe testy i skrypt nie z
 
 #### Automated
 
-- [x] 1.1 Testy harnessu i integracji Ask przechodzą: `npx vitest run src/lib/ai-ask-route.integration.test.ts src/lib/ai/account-data.test.ts`
-- [x] 1.2 Istniejące testy grounding/search/ask nie regresują: `npx vitest run src/lib/ai/grounding.test.ts src/lib/ai/search.test.ts src/lib/ai-ask-route.test.ts`
-- [x] 1.3 Lint i typecheck przechodzą: `npm run lint && npx astro check`
+- [x] 1.1 Testy harnessu i integracji Ask przechodzą: `npx vitest run src/lib/ai-ask-route.integration.test.ts src/lib/ai/account-data.test.ts` — 7558da0
+- [x] 1.2 Istniejące testy grounding/search/ask nie regresują: `npx vitest run src/lib/ai/grounding.test.ts src/lib/ai/search.test.ts src/lib/ai-ask-route.test.ts` — 7558da0
+- [x] 1.3 Lint i typecheck przechodzą: `npm run lint && npx astro check` — 7558da0
 
 #### Manual
 
-- [x] 1.4 Przejrzyj scenariusze Phase 1 i potwierdź, że nieznane/niepełne cytowania oraz rekord pominięty przez limit kontekstu dają polski no-match z pustymi źródłami, a ograniczenie narracji jest jawnie udokumentowane.
+- [x] 1.4 Przejrzyj scenariusze Phase 1 i potwierdź, że nieznane/niepełne cytowania oraz rekord pominięty przez limit kontekstu dają polski no-match z pustymi źródłami, a ograniczenie narracji jest jawnie udokumentowane. — 7558da0
 
 ### Phase 2: Awarie providerów, budżet 28 s i helper retry AskPanel
 
 #### Automated
 
-- [ ] 2.1 Integracyjne testy awarii Ask i Transcribe przechodzą: `npx vitest run src/lib/ai-ask-route.integration.test.ts src/lib/ai-transcribe-route.integration.test.ts`
-- [ ] 2.2 Testy czystego helpera AskPanel i walidacji klienta przechodzą: `npx vitest run src/lib/ai/ask-panel-state.test.ts src/lib/ai/client.test.ts src/lib/ai/validation.test.ts`
-- [ ] 2.3 Lint i typecheck przechodzą: `npm run lint && npx astro check`
+- [x] 2.1 Integracyjne testy awarii Ask i Transcribe przechodzą: `npx vitest run src/lib/ai-ask-route.integration.test.ts src/lib/ai-transcribe-route.integration.test.ts`
+- [x] 2.2 Testy czystego helpera AskPanel i walidacji klienta przechodzą: `npx vitest run src/lib/ai/ask-panel-state.test.ts src/lib/ai/client.test.ts src/lib/ai/validation.test.ts`
+- [x] 2.3 Lint i typecheck przechodzą: `npm run lint && npx astro check`
 
 #### Manual
 
-- [ ] 2.4 Ręcznie sprawdź w UI, że błąd pytania zachowuje wpisany tekst, pokazuje polski alert i „Spróbuj ponownie”, a ponowienie wysyła to samo pytanie bez automatycznego retry.
+- [x] 2.4 Ręcznie sprawdź w UI, że błąd pytania zachowuje wpisany tekst, pokazuje polski alert i „Spróbuj ponownie”, a ponowienie wysyła to samo pytanie bez automatycznego retry.
 
 ### Phase 3: PII, logi i statyczne guardraile źródeł
 

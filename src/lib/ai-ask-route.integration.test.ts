@@ -1,7 +1,13 @@
 import type { APIContext } from "astro";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { AI_CONTEXT_MAX_CHARS } from "@/lib/ai/config";
-import { AI_ANSWER_FAILED_MESSAGE, AI_NO_DATA_MESSAGE, AI_NO_MATCH_MESSAGE } from "@/lib/ai/messages";
+import { AI_CONTEXT_MAX_CHARS, AI_LLM_TIMEOUT_MS, AI_OPERATION_BUDGET_MS } from "@/lib/ai/config";
+import {
+  AI_ANSWER_FAILED_MESSAGE,
+  AI_NO_DATA_MESSAGE,
+  AI_NO_MATCH_MESSAGE,
+  AI_RATE_LIMITED_MESSAGE,
+  AI_TIMEOUT_MESSAGE,
+} from "@/lib/ai/messages";
 import type { AccountData, AiSource, ClientContextRow, ServiceContextRow, VehicleContextRow } from "@/lib/ai/types";
 import { createLogger } from "@/lib/observability";
 import { createClient } from "@/lib/supabase";
@@ -38,6 +44,7 @@ const ANSWER = "Ostatnia wymiana oleju odbyła się 10.05.2024.";
 const FABRICATED_ANSWER = "Wczoraj wymieniono cały silnik na nowy.";
 const SERVICE_DESCRIPTION = "Wymiana oleju silnikowego i filtra.";
 const OMITTED_DESCRIPTION_MARKER = "TAJNY-OPIS-USLUGI";
+const RAW_PROVIDER_MARKER = "RAW-PROVIDER-SECRET Anna Kowalska +48 500 100 100 WX 1234A";
 
 const CLIENT: ClientContextRow = {
   id: CLIENT_ID,
@@ -85,6 +92,7 @@ interface FetchCall {
   method: string | undefined;
   headers: Headers;
   body: string;
+  signal: AbortSignal | null;
 }
 
 function authenticatedUser(): TestUser {
@@ -142,7 +150,20 @@ function geminiResponse(modelText: string): Response {
   );
 }
 
-function installGeminiFetch(modelText: string): FetchCall[] {
+function jsonResponse(payload: unknown, status = 200): Response {
+  return new Response(JSON.stringify(payload), {
+    status,
+    headers: { "Content-Type": "application/json" },
+  });
+}
+
+function createAbortError(): Error {
+  const error = new Error("Aborted");
+  error.name = "AbortError";
+  return error;
+}
+
+function installFetch(responder: (init: RequestInit | undefined) => Response | Promise<Response>): FetchCall[] {
   const calls: FetchCall[] = [];
   const fetchStub: typeof fetch = (input, init) => {
     const url = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
@@ -151,13 +172,49 @@ function installGeminiFetch(modelText: string): FetchCall[] {
       method: init?.method,
       headers: new Headers(init?.headers),
       body: typeof init?.body === "string" ? init.body : "",
+      signal: init?.signal ?? null,
     };
     calls.push(call);
-    return Promise.resolve(geminiResponse(modelText));
+    return Promise.resolve(responder(init));
   };
 
   vi.stubGlobal("fetch", fetchStub);
   return calls;
+}
+
+function installGeminiFetch(modelText: string): FetchCall[] {
+  return installFetch(() => geminiResponse(modelText));
+}
+
+function installHangingFetch(): { calls: FetchCall[]; started: Promise<void> } {
+  let markStarted: (() => void) | undefined;
+  const started = new Promise<void>((resolve) => {
+    markStarted = () => {
+      resolve();
+    };
+  });
+  const calls = installFetch((init) => {
+    markStarted?.();
+
+    return new Promise<Response>((_, reject) => {
+      const signal = init?.signal;
+
+      if (signal?.aborted) {
+        reject(createAbortError());
+        return;
+      }
+
+      signal?.addEventListener(
+        "abort",
+        () => {
+          reject(createAbortError());
+        },
+        { once: true },
+      );
+    });
+  });
+
+  return { calls, started };
 }
 
 describe("POST /api/ai/ask grounding integration", () => {
@@ -170,6 +227,7 @@ describe("POST /api/ai/ask grounding integration", () => {
 
   afterEach(() => {
     capture.restore();
+    vi.useRealTimers();
     vi.unstubAllGlobals();
   });
 
@@ -299,6 +357,162 @@ describe("POST /api/ai/ask grounding integration", () => {
       errorCode: "invalid_response",
     });
     capture.expectNoMarkers([marker]);
+  });
+
+  it("maps Gemini 429 to 429 rate_limited with an exact warn and without leaking the raw provider body", async () => {
+    const stub = stubAccount(ACCOUNT);
+    vi.mocked(createClient).mockReturnValue(stub.client);
+    const fetchCalls = installFetch(() => jsonResponse({ error: { message: RAW_PROVIDER_MARKER } }, 429));
+
+    const response = await askQuestion(createContext(askRequest(QUESTION)));
+
+    expect(response.status).toBe(429);
+    expect(response.headers.get("Content-Type")).toBe("application/json; charset=utf-8");
+    expect(response.headers.get("Cache-Control")).toBe("no-store");
+    const body: unknown = await response.json();
+    expect(body).toEqual({ error: AI_RATE_LIMITED_MESSAGE });
+    expect(JSON.stringify(body)).not.toContain(RAW_PROVIDER_MARKER);
+    expect(fetchCalls).toHaveLength(1);
+    capture.expectEvents(["ai.search_rate_limited", "operation.completed"]);
+    const warned = capture.single("ai.search_rate_limited");
+    expect(warned.level).toBe("warn");
+    capture.expectExactFields(warned, {
+      operation: "ai.search",
+      provider: "gemini",
+      errorCode: "rate_limited",
+    });
+    capture.expectNoMarkers([RAW_PROVIDER_MARKER]);
+  });
+
+  it.each([500, 503])("maps Gemini HTTP %i to 502 unavailable with an exact error log", async (status) => {
+    const stub = stubAccount(ACCOUNT);
+    vi.mocked(createClient).mockReturnValue(stub.client);
+    const fetchCalls = installFetch(() => jsonResponse({ error: { message: RAW_PROVIDER_MARKER } }, status));
+
+    const response = await askQuestion(createContext(askRequest(QUESTION)));
+
+    expect(response.status).toBe(502);
+    expect(response.headers.get("Content-Type")).toBe("application/json; charset=utf-8");
+    expect(response.headers.get("Cache-Control")).toBe("no-store");
+    const body: unknown = await response.json();
+    expect(body).toEqual({ error: AI_ANSWER_FAILED_MESSAGE });
+    expect(JSON.stringify(body)).not.toContain(RAW_PROVIDER_MARKER);
+    expect(fetchCalls).toHaveLength(1);
+    capture.expectEvents(["ai.search_failed", "operation.completed"]);
+    const failed = capture.single("ai.search_failed");
+    expect(failed.level).toBe("error");
+    capture.expectExactFields(failed, {
+      operation: "ai.search",
+      provider: "gemini",
+      errorCode: "unavailable",
+    });
+    capture.expectNoMarkers([RAW_PROVIDER_MARKER]);
+  });
+
+  it.each([
+    {
+      label: "a non-JSON body",
+      buildResponse: () => new Response(RAW_PROVIDER_MARKER, { status: 200 }),
+    },
+    {
+      label: "a malformed JSON body",
+      buildResponse: () =>
+        new Response(`{"error":"${RAW_PROVIDER_MARKER}"`, {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        }),
+    },
+  ])("maps a 200 Gemini response with $label to 502 unavailable", async ({ buildResponse }) => {
+    const stub = stubAccount(ACCOUNT);
+    vi.mocked(createClient).mockReturnValue(stub.client);
+    const fetchCalls = installFetch(() => buildResponse());
+
+    const response = await askQuestion(createContext(askRequest(QUESTION)));
+
+    expect(response.status).toBe(502);
+    expect(response.headers.get("Content-Type")).toBe("application/json; charset=utf-8");
+    expect(response.headers.get("Cache-Control")).toBe("no-store");
+    const body: unknown = await response.json();
+    expect(body).toEqual({ error: AI_ANSWER_FAILED_MESSAGE });
+    expect(JSON.stringify(body)).not.toContain(RAW_PROVIDER_MARKER);
+    expect(fetchCalls).toHaveLength(1);
+    capture.expectEvents(["ai.search_failed", "operation.completed"]);
+    const failed = capture.single("ai.search_failed");
+    expect(failed.level).toBe("error");
+    capture.expectExactFields(failed, {
+      operation: "ai.search",
+      provider: "gemini",
+      errorCode: "unavailable",
+    });
+    capture.expectNoMarkers([RAW_PROVIDER_MARKER]);
+  });
+
+  it("maps a hanging Gemini fetch to 504 timeout after AI_LLM_TIMEOUT_MS with a single fetch", async () => {
+    vi.useFakeTimers();
+
+    try {
+      const stub = stubAccount(ACCOUNT);
+      vi.mocked(createClient).mockReturnValue(stub.client);
+      const { calls, started } = installHangingFetch();
+
+      const pending = askQuestion(createContext(askRequest(QUESTION)));
+      await started;
+      await vi.advanceTimersByTimeAsync(AI_LLM_TIMEOUT_MS);
+      const response = await pending;
+
+      expect(response.status).toBe(504);
+      expect(response.headers.get("Content-Type")).toBe("application/json; charset=utf-8");
+      expect(response.headers.get("Cache-Control")).toBe("no-store");
+      await expect(response.json()).resolves.toEqual({ error: AI_TIMEOUT_MESSAGE });
+      expect(calls).toHaveLength(1);
+      expect(calls[0]?.signal?.aborted).toBe(true);
+      capture.expectEvents(["ai.search_timeout", "operation.completed"]);
+      const warned = capture.single("ai.search_timeout");
+      expect(warned.level).toBe("warn");
+      capture.expectExactFields(warned, {
+        operation: "ai.search",
+        provider: "gemini",
+        errorCode: "timeout",
+      });
+      expect(capture.single("operation.completed").level).toBe("info");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("logs operation.slow at 28_001 ms without operation.completed", async () => {
+    const stub = stubAccount(ACCOUNT);
+    vi.mocked(createClient).mockReturnValue(stub.client);
+    const slowDurationMs = AI_OPERATION_BUDGET_MS + 1;
+    let now = 0;
+    const nowSpy = vi.spyOn(performance, "now").mockImplementation(() => now);
+
+    try {
+      const fetchCalls = installFetch(() => {
+        now = slowDurationMs;
+        return geminiResponse(modelAnswer(ANSWER, [{ type: "service", id: SERVICE_ID }]));
+      });
+
+      const response = await askQuestion(createContext(askRequest(QUESTION)));
+
+      expect(response.status).toBe(200);
+      await expect(response.json()).resolves.toEqual({
+        answer: ANSWER,
+        sources: [SERVICE_SOURCE],
+        limited: false,
+      });
+      expect(fetchCalls).toHaveLength(1);
+      capture.expectEvents(["operation.slow"]);
+      const slow = capture.single("operation.slow");
+      expect(slow.level).toBe("warn");
+      capture.expectExactFields(slow, {
+        operation: "ai.search",
+        durationMs: slowDurationMs,
+        budgetMs: AI_OPERATION_BUDGET_MS,
+      });
+    } finally {
+      nowSpy.mockRestore();
+    }
   });
 
   it("returns a fabricated narrative unchanged with the DB source (current contract limitation: narrative is not verified)", async () => {
