@@ -296,25 +296,25 @@ Tworzy artefakt ręcznej oceny polskiego STT w folderze zmiany i przeprowadza pe
 
 #### Automated
 
-- [x] 1.1 Playwright tests pass for existing specs with shared helper: `npx playwright test tests/e2e/seed.spec.ts tests/e2e/voice-transcription-error-retry.spec.ts`
-- [x] 1.2 Linting passes: `npm run lint`
-- [x] 1.3 Type checking passes: `npx astro sync && npx astro check`
+- [x] 1.1 Playwright tests pass for existing specs with shared helper: `npx playwright test tests/e2e/seed.spec.ts tests/e2e/voice-transcription-error-retry.spec.ts` — 32d6da5
+- [x] 1.2 Linting passes: `npm run lint` — 32d6da5
+- [x] 1.3 Type checking passes: `npx astro sync && npx astro check` — 32d6da5
 
 #### Manual
 
-- [x] 1.4 Diff review confirms existing scenarios remain unchanged and new assertions cover payload, identical retry audio, zero auto-send observation window and stopped microphone track
+- [x] 1.4 Diff review confirms existing scenarios remain unchanged and new assertions cover payload, identical retry audio, zero auto-send observation window and stopped microphone track — 32d6da5
 
 ### Phase 2: VAD i auto-stop po ciszy
 
 #### Automated
 
-- [ ] 2.1 New VAD spec passes: `npx playwright test tests/e2e/voice-vad-autostop.spec.ts`
-- [ ] 2.2 Full E2E suite passes without cross-test interference: `npx playwright test`
-- [ ] 2.3 Linting and type checking pass: `npx astro sync && npm run lint && npx astro check`
+- [x] 2.1 New VAD spec passes: `npx playwright test tests/e2e/voice-vad-autostop.spec.ts`
+- [x] 2.2 Full E2E suite passes without cross-test interference: `npx playwright test`
+- [x] 2.3 Linting and type checking pass: `npx astro sync && npm run lint && npx astro check`
 
 #### Manual
 
-- [ ] 2.4 Review confirms positive auto-stop after speech then 1.8 s silence, negative cases stay recording, and hint visibility is asserted only with active VAD
+- [x] 2.4 Review confirms positive auto-stop after speech then 1.8 s silence, negative cases stay recording, and hint visibility is asserted only with active VAD
 
 ### Phase 3: Limit 60 s i ścieżki wsparcia mikrofonu
 
