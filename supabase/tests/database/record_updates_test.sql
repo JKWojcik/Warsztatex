@@ -1,6 +1,6 @@
 begin;
 
-select plan(12);
+select plan(22);
 
 insert into auth.users (instance_id, id, aud, role, email, encrypted_password, email_confirmed_at)
 values
@@ -45,6 +45,18 @@ select is(
   (select full_name_sort from public.clients where id = 'aaaaaaaa-0000-0000-0000-000000000001'),
   'lukasz zolc',
   'full_name_sort jest przeliczany po zmianie nazwy'
+);
+
+select is(
+  (select phone from public.clients where id = 'aaaaaaaa-0000-0000-0000-000000000001'),
+  '+48 600 100 100',
+  'A zapisuje nowy telefon klienta'
+);
+
+select is(
+  (select user_id from public.clients where id = 'aaaaaaaa-0000-0000-0000-000000000001'),
+  '11111111-1111-1111-1111-111111111111'::uuid,
+  'user_id klienta A pozostaje bez zmian po aktualizacji'
 );
 
 with updated as (
@@ -96,6 +108,53 @@ select throws_ok(
 );
 
 with updated as (
+  update public.vehicles
+  set client_id = 'aaaaaaaa-0000-0000-0000-000000000001',
+      make = 'Audi',
+      model = 'A4',
+      registration_number = 'PO 9999Z'
+  where id = 'cccccccc-0000-0000-0000-000000000002'
+  returning client_id, make, model, registration_number, user_id
+)
+select is(
+  bool_and(
+    client_id = 'aaaaaaaa-0000-0000-0000-000000000001'
+    and make = 'Audi'
+    and model = 'A4'
+    and registration_number = 'PO 9999Z'
+    and user_id = '11111111-1111-1111-1111-111111111111'
+  ) and count(*) = 1,
+  true,
+  'A przenosi własne auto do innego klienta i zapisuje wszystkie pola'
+)
+from updated;
+
+select is(
+  (select vehicle_id = 'cccccccc-0000-0000-0000-000000000002'
+          and user_id = '11111111-1111-1111-1111-111111111111'
+          and service_date = date '2026-11-20'
+          and description = 'Wymiana opon'
+   from public.services
+   where id = 'eeeeeeee-0000-0000-0000-000000000002'),
+  true,
+  'Zmiana właściciela auta zachowuje usługę przy aucie'
+);
+
+select is(
+  (select client_id = 'aaaaaaaa-0000-0000-0000-000000000001' and client_name = 'Łukasz Żółć'
+   from public.vehicles_with_owners
+   where id = 'cccccccc-0000-0000-0000-000000000002'),
+  true,
+  'Widok aut pokazuje nowego właściciela po zmianie client_id'
+);
+
+select results_eq(
+  'select full_name || '':'' || vehicle_count from public.clients_with_counts order by full_name_sort',
+  array['Adam Nowak:0', 'Łukasz Żółć:2'],
+  'Widok klientów przelicza liczniki po zmianie właściciela auta'
+);
+
+with updated as (
   update public.services
   set service_date = '2026-12-12', description = 'Wymiana klocków hamulcowych'
   where id = 'eeeeeeee-0000-0000-0000-000000000001'
@@ -107,6 +166,44 @@ select is(
   'A aktualizuje własną usługę i zapisuje nowy opis'
 )
 from updated;
+
+select is(
+  (select vehicle_id = 'cccccccc-0000-0000-0000-000000000001'
+          and user_id = '11111111-1111-1111-1111-111111111111'
+   from public.services
+   where id = 'eeeeeeee-0000-0000-0000-000000000001'),
+  true,
+  'Edycja usługi A nie zmienia vehicle_id ani user_id'
+);
+
+select is(
+  (select vehicle_id = 'cccccccc-0000-0000-0000-000000000002'
+          and user_id = '11111111-1111-1111-1111-111111111111'
+          and service_date = date '2026-11-20'
+          and description = 'Wymiana opon'
+   from public.services
+   where id = 'eeeeeeee-0000-0000-0000-000000000002'),
+  true,
+  'Druga usługa A pozostaje bez zmian po edycji pierwszej'
+);
+
+select throws_ok(
+  $sql$update public.services
+       set description = ''
+       where id = 'eeeeeeee-0000-0000-0000-000000000001'$sql$,
+  '23514'::char(5),
+  null,
+  'A nie zapisuje usługi z pustym opisem'
+);
+
+select is(
+  (select description = 'Wymiana klocków hamulcowych'
+          and service_date = date '2026-12-12'
+   from public.services
+   where id = 'eeeeeeee-0000-0000-0000-000000000001'),
+  true,
+  'Odrzucony UPDATE usługi nie zmienia opisu ani daty'
+);
 
 with updated as (
   update public.services

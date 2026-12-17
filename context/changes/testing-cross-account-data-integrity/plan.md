@@ -362,21 +362,21 @@ Dowieść przez HTTP, że zmiana właściciela auta przenosi historię usług, e
 
 #### Automated
 
-- [x] 1.1 Lint i typecheck przechodzą (`npx astro sync && npm run lint && npx astro check`)
-- [x] 1.2 Testy jednostkowe przechodzą (`npm test`), w tym nowe przypadki `resolvePageReadStatus`
-- [x] 1.3 Build SSR przechodzi (`npm run build` z placeholderami `GEMINI_API_KEY`/`GROQ_API_KEY`)
+- [x] 1.1 Lint i typecheck przechodzą (`npx astro sync && npm run lint && npx astro check`) — cdd261f
+- [x] 1.2 Testy jednostkowe przechodzą (`npm test`), w tym nowe przypadki `resolvePageReadStatus` — cdd261f
+- [x] 1.3 Build SSR przechodzi (`npm run build` z placeholderami `GEMINI_API_KEY`/`GROQ_API_KEY`) — cdd261f
 
 #### Manual
 
-- [x] 1.4 Po zatrzymaniu kontenera PostgREST sześć stron list/detail/new zwraca 503 z polskim alertem, a po restarcie 200
-- [x] 1.5 Nieznany UUID nadal daje 404, a błędny filtr listy nadal daje 200 z alertem walidacji
+- [x] 1.4 Po zatrzymaniu kontenera PostgREST sześć stron list/detail/new zwraca 503 z polskim alertem, a po restarcie 200 — cdd261f
+- [x] 1.5 Nieznany UUID nadal daje 404, a błędny filtr listy nadal daje 200 z alertem walidacji — cdd261f
 
 ### Phase 2: Niezmienniki danych w pgTAP
 
 #### Automated
 
-- [ ] 2.1 pgTAP przechodzi z nowymi asercjami (`npm run db:reset && npm run db:test` w WSL Docker)
-- [ ] 2.2 Generowanie typów nie zmienia `src/lib/database.types.ts` (`npm run db:types`)
+- [x] 2.1 pgTAP przechodzi z nowymi asercjami (`npm run db:reset && npm run db:test` w WSL Docker)
+- [x] 2.2 Generowanie typów nie zmienia `src/lib/database.types.ts` (`npm run db:types`)
 
 ### Phase 3: Dwukontowy harness HTTP i ryzyko #1
 
