@@ -67,7 +67,7 @@ orchestrator updates Status as artifacts appear on disk.
 
 | # | Phase name | Goal (one line) | Risks covered | Test types | Status | Change folder |
 |---|---|---|---|---|---|---|
-| 1 | Cross-account & data-integrity HTTP coverage | Udowodnić przy prawdziwym DB/auth na granicy HTTP: cudze ID → 404 bez mutacji, brak cichego/pozornego sukcesu, edycja/usunięcie/kaskady nie gubią historii | #1, #5, #6 | integration (HTTP + lokalny Supabase), pgTAP, unit | change opened | context/changes/testing-cross-account-data-integrity/ |
+| 1 | Cross-account & data-integrity HTTP coverage | Udowodnić przy prawdziwym DB/auth na granicy HTTP: cudze ID → 404 bez mutacji, brak cichego/pozornego sukcesu, edycja/usunięcie/kaskady nie gubią historii | #1, #5, #6 | integration (HTTP + lokalny Supabase), pgTAP, unit | complete | context/changes/testing-cross-account-data-integrity/ |
 | 2 | AI/STT deterministic safety & PII guardrails | Udowodnić odrzucanie zmyślonych/cudzych cytowań, mapowanie awarii dostawców na bezpieczne polskie błędy w budżecie 28 s bez wycieku, brak PII/sekretów w logach, treściach i bundlu | #2, #3, #4 | unit, route integration (stubowany fetch), static/bundle check | not started | — |
 | 3 | Polish voice-input flow & acceptance loop | Udowodnić w przeglądarce (stub endpointu): nagrywanie/VAD/auto-stop 60 s/transkrypcja do pola bez auto-wysyłki/alert z ponowieniem; zamknąć cykliczną ręczną checklistę ≥9/10 | #7 | browser automation, manual smoke | not started | — |
 | 4 | Quality-gates wiring & cookbook | Zablokować poziom bazowy: wpiąć nowe zestawy w CI/lokalny loop, dodać wskaźnik do `test-plan.md` w regułach agenta, wypełnić §6 cookbooka wzorcami z dostarczonych etapów | cross-cutting | gates, hooks, docs | not started | — |
@@ -139,10 +139,10 @@ the relevant rollout phase ships; before that, the sub-section reads
 
 ### 6.2 Adding an integration test
 
-- **Location**: TBD — see §3 Phase 1 for cross-account 404/no-mutation and silent-failure HTTP patterns (prawdziwy lokalny Supabase + sesje dwóch kont).
+- **Location**: `scripts/http-integration.mjs` — nowe kroki dopisuj po istniejących krokach ryzyka #1/#5/#6; dwie prawdziwe sesje kont przez HTTP, odczyt wierszy przez service-role REST wyłącznie do asercji (wszystkie zapisy przez HTTP), świeże dane per scenariusz.
 - **Mocking policy**: mockować tylko zewnętrzną granicę (Gemini/Groq fetch), nigdy RLS ani Supabase w testach izolacji.
-- **Reference test**: TBD — see §3 Phase 1.
-- **Run locally**: TBD — see §3 Phase 1.
+- **Reference test**: `scripts/http-integration.mjs` — kroki ryzyka #1 (anonimowe przekierowania, cross-account 404/400 bez mutacji, brak wycieku B w HTML/JSON), #5 (allowlisty `?info=`/`?error=`, błędy walidacji i realny błąd DB → polski `role="alert"` + status z weryfikacją wiersza) oraz #6 (zmiana właściciela auta z historią usług, dokładne pola edycji, kaskady z nietkniętym kontem B); gałęzie `Supabase=null`/401 zostają w testach route (`src/lib/*-routes.test.ts`).
+- **Run locally**: lokalny Supabase (`npx supabase start`, `npm run db:reset`), zbudowany `preview` na porcie 4321 (`npm run build && npm run preview -- --port 4321`) oraz zmienne `BASE_URL` (np. `http://localhost:4321`), `SUPABASE_URL` i `SUPABASE_SERVICE_ROLE_KEY`: `BASE_URL=http://localhost:4321 SUPABASE_URL=<API_URL> SUPABASE_SERVICE_ROLE_KEY=<SERVICE_ROLE_KEY> npm run test:http`.
 
 ### 6.3 Adding a browser test
 
@@ -151,19 +151,21 @@ the relevant rollout phase ships; before that, the sub-section reads
 ### 6.4 Adding a test for a new API endpoint
 
 - **Test type**: integration (preferred).
-- **Pattern**: TBD — see §3 Phase 1 (cudze ID → 404 bez mutacji, błąd walidacji/RLS → polski komunikat i właściwy status, brak pozornego sukcesu, log bez PII).
-- **Reference test**: TBD — see §3 Phase 1.
+- **Pattern**: cudze ID → 404 (albo 400, gdy endpoint waliduje formularz przed sprawdzeniem rekordu) bez mutacji — porównaj pełne wiersze przed/po przez service-role; błąd walidacji/RLS/DB → polski komunikat `role="alert"` i właściwy status (302/400/404/500) bez pozornego sukcesu; po sukcesie przejdź za przekierowaniem, sprawdź allowlistę `?info=`/`?error=` i zweryfikuj dokładne wartości oraz niezmienione `user_id`/`created_at` w wierszu DB; log bez PII.
+- **Reference test**: `scripts/http-integration.mjs` — kroki ryzyka #1 (izolacja i brak mutacji), #5 (allowlisty, 302/400/500 z alertem i weryfikacją wiersza) oraz `GET /api/clients/search` (400/200 JSON z `Cache-Control: no-store`); gałęzie `Supabase=null`/401: `src/lib/*-routes.test.ts`.
 - **When to add e2e instead**: tylko gdy tryb awarii wymaga pełnego przepływu w przeglądarce (np. nagrywanie głosu w §3 Phase 3).
 
 ### 6.5 Adding a test for a new database rule/migration
 
-- **Test type**: pgTAP w `supabase/tests/database/*.sql` (istniejący wzorzec: `owner_isolation_test.sql`, `rls_guard_test.sql`, `record_deletions_test.sql`).
-- **Pattern**: TBD — see §3 Phase 1 for owner-change/cascade verification at the HTTP boundary on top of existing pgTAP coverage.
+- **Test type**: pgTAP w `supabase/tests/database/*.sql` (istniejący wzorzec: `owner_isolation_test.sql`, `rls_guard_test.sql`, `record_updates_test.sql`, `record_deletions_test.sql`).
+- **Pattern**: `record_updates_test.sql` — dane dwóch kont, `set local role authenticated` + `request.jwt.claims`, potem asercje SQL: zmiana właściciela auta w ramach konta z zachowaniem usługi i spójnych widoków (`vehicles_with_owners`, `clients_with_counts`), pełne edycje pól z nietkniętymi `user_id`/`created_at`/`vehicle_id` i drugą usługą, no-write po odrzuconym UPDATE (`throws_ok` z kodem `23503`/`23514`/`42501` + asercja niezmienionego wiersza) oraz zero wierszy przy cross-account UPDATE; kaskady i usuwanie pojedynczej encji: `record_deletions_test.sql`. Na granicy HTTP te same niezmienniki (zmiana właściciela, dokładne pola, kaskady z nietkniętym kontem B) pokrywają kroki ryzyka #6 w `scripts/http-integration.mjs`.
 - **Run locally**: `npm run db:reset && npm run db:test`.
 
 ### 6.6 Per-rollout-phase notes
 
 (Optional. After each phase lands, /10x-implement appends a 2-3 line note here capturing anything surprising the rollout phase taught.)
+
+- **Phase 1 (cross-account & data-integrity HTTP coverage)**: pgTAP sam nie dowodzi granicy HTTP — te same polityki RLS przechodzą, a mapowanie 404/400/503 i allowlisty `?info=`/`?error=` weryfikuje dopiero dwukontowy skrypt na zbudowanym `preview` z odczytem wierszy service-role. Dosłowny znak NUL (`%00`) w polu tekstowym to niezawodny wektor realnego błędu DB → 500 bez mocków providerów, a scenariusze kaskad muszą robić pełny snapshot konta B przed i po każdej destrukcyjnej operacji.
 
 ## 7. What We Deliberately Don't Test
 

@@ -395,6 +395,38 @@ async function createServiceRecord(session, payload) {
   return { response };
 }
 
+async function createClientWithRow(session, payload) {
+  const created = await createClientRecord(session, payload);
+  const row = await fetchRowById("clients", created.id);
+  return { id: created.id, row };
+}
+
+async function createVehicleWithRow(session, payload) {
+  const created = await createVehicleRecord(session, payload);
+  const row = await fetchRowById("vehicles", created.id);
+  return { id: created.id, row };
+}
+
+async function createServiceWithRow(session, payload) {
+  await createServiceRecord(session, payload);
+  const row = await fetchServiceByDescription(payload.vehicle_id, payload.description);
+  return { id: row.id, row };
+}
+
+async function snapshotVehicleServices(vehicleId) {
+  const rows = await fetchServicesForVehicle(vehicleId);
+  return [...rows].sort((left, right) => String(left.id).localeCompare(String(right.id)));
+}
+
+async function assertRowAbsent(table, id, label) {
+  const rows = await fetchRowsByField(table, "id", id);
+  assert(rows.length === 0, `${label} still exists with ${rows.length} row(s)`);
+}
+
+function assertStableEqual(actual, expected, label) {
+  assert(stableStringify(actual) === stableStringify(expected), `${label} changed unexpectedly`);
+}
+
 const sessionA = createSession();
 const sessionB = createSession();
 const anonymous = createSession();
@@ -1527,6 +1559,516 @@ async function main() {
     assert(rows.length === 0, `deleted P4 service still has ${rows.length} row(s)`);
     return page;
   });
+
+  await step("risk #6: vehicle owner change keeps both services and updates ownership pages", async () => {
+    const currentOwner = await createClientWithRow(sessionA, {
+      full_name: `P5 właściciel C1 ${tokenA}`,
+      phone: `+48 710 ${shortDigits}`,
+    });
+    const newOwner = await createClientWithRow(sessionA, {
+      full_name: `P5 właściciel C2 ${tokenA}`,
+      phone: `+48 711 ${shortDigits}`,
+    });
+    const make = `P5 właściciel marka ${tokenA}`;
+    const model = `P5 właściciel model ${tokenA}`;
+    const registration = `P5O${plateSuffix}`;
+    const vehicle = await createVehicleWithRow(sessionA, {
+      client_id: currentOwner.id,
+      make,
+      model,
+      registration_number: registration,
+    });
+    const serviceOneDescription = `P5 właściciel usługa 1 ${tokenA}`;
+    const serviceTwoDescription = `P5 właściciel usługa 2 ${tokenA}`;
+    const serviceOne = await createServiceWithRow(sessionA, {
+      vehicle_id: vehicle.id,
+      service_date: "2021-01-10",
+      description: serviceOneDescription,
+    });
+    const serviceTwo = await createServiceWithRow(sessionA, {
+      vehicle_id: vehicle.id,
+      service_date: "2021-02-11",
+      description: serviceTwoDescription,
+    });
+    const vehicleBefore = await fetchRowById("vehicles", vehicle.id);
+    const servicesBefore = await snapshotVehicleServices(vehicle.id);
+    assert(
+      servicesBefore.length === 2 &&
+        servicesBefore.some((row) => row.id === serviceOne.id) &&
+        servicesBefore.some((row) => row.id === serviceTwo.id),
+      `owner-change fixture expected two services for the vehicle, got ${servicesBefore.length}`,
+    );
+
+    const updatedMake = `P5 właściciel marka nowa ${tokenA}`;
+    const updatedModel = `P5 właściciel model nowy ${tokenA}`;
+    const updatedRegistration = `P5N${plateSuffix}`;
+    const response = await sessionA.request(`/vehicles/${vehicle.id}/edit`, {
+      method: "POST",
+      form: {
+        client_id: newOwner.id,
+        make: updatedMake,
+        model: updatedModel,
+        registration_number: updatedRegistration,
+      },
+    });
+    assertResponse(response, {
+      status: 303,
+      location: `/vehicles/${vehicle.id}?info=vehicle-updated`,
+      locationExact: true,
+    });
+    const page = await sessionA.request(response.location);
+    assertResponse(page, {
+      status: 200,
+      bodyIncludes: [
+        VEHICLE_UPDATED_INFO,
+        updatedMake,
+        updatedModel,
+        updatedRegistration,
+        newOwner.row.full_name,
+        serviceOneDescription,
+        serviceTwoDescription,
+      ],
+      bodyExcludes: ['role="alert"'],
+    });
+
+    const vehicleAfter = await fetchRowById("vehicles", vehicle.id);
+    assert(vehicleAfter.client_id === newOwner.id, "owner-change vehicle client_id was not updated to C2");
+    assert(
+      vehicleAfter.make === updatedMake &&
+        vehicleAfter.model === updatedModel &&
+        vehicleAfter.registration_number === updatedRegistration,
+      "owner-change vehicle fields do not match submitted values",
+    );
+    assert(vehicleAfter.user_id === vehicleBefore.user_id, "owner-change vehicle user_id changed");
+    assert(vehicleAfter.user_id === state.userIdA, "owner-change vehicle is not owned by account A");
+    assert(vehicleAfter.created_at === vehicleBefore.created_at, "owner-change vehicle created_at changed");
+
+    const servicesAfter = await snapshotVehicleServices(vehicle.id);
+    assertStableEqual(servicesAfter, servicesBefore, "owner-change services");
+    assert(servicesAfter.length === 2, `owner-change expected two services after update, got ${servicesAfter.length}`);
+
+    const newOwnerPage = await sessionA.request(`/clients/${newOwner.id}`);
+    assertResponse(newOwnerPage, {
+      status: 200,
+      bodyIncludes: [updatedRegistration, updatedMake, updatedModel],
+      bodyExcludes: ['role="alert"'],
+    });
+    const previousOwnerPage = await sessionA.request(`/clients/${currentOwner.id}`);
+    assertResponse(previousOwnerPage, {
+      status: 200,
+      bodyIncludes: [currentOwner.row.full_name],
+      bodyExcludes: [updatedRegistration, updatedMake, updatedModel, 'role="alert"'],
+    });
+    return page;
+  });
+
+  await step("risk #6: exact client edit persists name and phone with technical columns unchanged", async () => {
+    const created = await createClientWithRow(sessionA, {
+      full_name: `P5 klient ${tokenA}`,
+      phone: `+48 720 ${shortDigits}`,
+    });
+    const before = await fetchRowById("clients", created.id);
+    const updatedName = `P5 klient zmieniony ${tokenA}`;
+    const updatedPhone = `+48 721 ${shortDigits}`;
+    const response = await sessionA.request(`/clients/${created.id}/edit`, {
+      method: "POST",
+      form: { full_name: updatedName, phone: updatedPhone },
+    });
+    assertResponse(response, {
+      status: 303,
+      location: `/clients/${created.id}?info=client-updated`,
+      locationExact: true,
+    });
+    const page = await sessionA.request(response.location);
+    assertResponse(page, {
+      status: 200,
+      bodyIncludes: [CLIENT_UPDATED_INFO, updatedName, updatedPhone],
+      bodyExcludes: ['role="alert"'],
+    });
+    const after = await fetchRowById("clients", created.id);
+    assert(after.full_name === updatedName, "exact client edit did not persist full_name");
+    assert(after.phone === updatedPhone, "exact client edit did not persist phone");
+    assert(after.user_id === before.user_id && after.user_id === state.userIdA, "exact client edit changed user_id");
+    assert(after.created_at === before.created_at, "exact client edit changed created_at");
+    return page;
+  });
+
+  await step("risk #6: exact vehicle edit persists all four fields and keeps both services", async () => {
+    const currentOwner = await createClientWithRow(sessionA, {
+      full_name: `P5 auto właściciel ${tokenA}`,
+      phone: `+48 730 ${shortDigits}`,
+    });
+    const newOwner = await createClientWithRow(sessionA, {
+      full_name: `P5 auto nowy właściciel ${tokenA}`,
+      phone: `+48 731 ${shortDigits}`,
+    });
+    const vehicle = await createVehicleWithRow(sessionA, {
+      client_id: currentOwner.id,
+      make: `P5 auto marka ${tokenA}`,
+      model: `P5 auto model ${tokenA}`,
+      registration_number: `P5E${plateSuffix}`,
+    });
+    const firstDescription = `P5 auto usługa 1 ${tokenA}`;
+    const secondDescription = `P5 auto usługa 2 ${tokenA}`;
+    await createServiceWithRow(sessionA, {
+      vehicle_id: vehicle.id,
+      service_date: "2021-03-12",
+      description: firstDescription,
+    });
+    await createServiceWithRow(sessionA, {
+      vehicle_id: vehicle.id,
+      service_date: "2021-04-13",
+      description: secondDescription,
+    });
+    const vehicleBefore = await fetchRowById("vehicles", vehicle.id);
+    const servicesBefore = await snapshotVehicleServices(vehicle.id);
+    const updatedMake = `P5 auto marka nowa ${tokenA}`;
+    const updatedModel = `P5 auto model nowy ${tokenA}`;
+    const updatedRegistration = `P5F${plateSuffix}`;
+    const response = await sessionA.request(`/vehicles/${vehicle.id}/edit`, {
+      method: "POST",
+      form: {
+        client_id: newOwner.id,
+        make: updatedMake,
+        model: updatedModel,
+        registration_number: updatedRegistration,
+      },
+    });
+    assertResponse(response, {
+      status: 303,
+      location: `/vehicles/${vehicle.id}?info=vehicle-updated`,
+      locationExact: true,
+    });
+    const page = await sessionA.request(response.location);
+    assertResponse(page, {
+      status: 200,
+      bodyIncludes: [
+        VEHICLE_UPDATED_INFO,
+        updatedMake,
+        updatedModel,
+        updatedRegistration,
+        newOwner.row.full_name,
+        firstDescription,
+        secondDescription,
+      ],
+      bodyExcludes: ['role="alert"'],
+    });
+    const after = await fetchRowById("vehicles", vehicle.id);
+    assert(
+      after.client_id === newOwner.id &&
+        after.make === updatedMake &&
+        after.model === updatedModel &&
+        after.registration_number === updatedRegistration,
+      "exact vehicle edit did not persist all four fields",
+    );
+    assert(
+      after.user_id === vehicleBefore.user_id && after.user_id === state.userIdA,
+      "exact vehicle edit changed user_id",
+    );
+    assert(after.created_at === vehicleBefore.created_at, "exact vehicle edit changed created_at");
+    const servicesAfter = await snapshotVehicleServices(vehicle.id);
+    assertStableEqual(servicesAfter, servicesBefore, "exact vehicle edit services");
+    assert(servicesAfter.length === 2, `exact vehicle edit expected two services, got ${servicesAfter.length}`);
+    return page;
+  });
+
+  await step("risk #6: exact service edit persists date and description and keeps sibling service", async () => {
+    const owner = await createClientWithRow(sessionA, {
+      full_name: `P5 usługa właściciel ${tokenA}`,
+      phone: `+48 740 ${shortDigits}`,
+    });
+    const vehicle = await createVehicleWithRow(sessionA, {
+      client_id: owner.id,
+      make: `P5 usługa marka ${tokenA}`,
+      model: `P5 usługa model ${tokenA}`,
+      registration_number: `P5S${plateSuffix}`,
+    });
+    const editedService = await createServiceWithRow(sessionA, {
+      vehicle_id: vehicle.id,
+      service_date: "2021-05-14",
+      description: `P5 usługa edytowana ${tokenA}`,
+    });
+    const siblingService = await createServiceWithRow(sessionA, {
+      vehicle_id: vehicle.id,
+      service_date: "2021-06-15",
+      description: `P5 usługa siostrzana ${tokenA}`,
+    });
+    const editedBefore = await fetchRowById("services", editedService.id);
+    const siblingBefore = await fetchRowById("services", siblingService.id);
+    const updatedDate = "2021-07-16";
+    const updatedDescription = `P5 usługa po edycji ${tokenA}`;
+    const response = await sessionA.request(`/services/${editedService.id}/edit`, {
+      method: "POST",
+      form: { service_date: updatedDate, description: updatedDescription },
+    });
+    assertResponse(response, {
+      status: 303,
+      location: `/vehicles/${vehicle.id}?info=service-updated`,
+      locationExact: true,
+    });
+    const page = await sessionA.request(response.location);
+    assertResponse(page, {
+      status: 200,
+      bodyIncludes: [SERVICE_UPDATED_INFO, updatedDescription, siblingService.row.description],
+      bodyExcludes: ['role="alert"'],
+    });
+    const editedAfter = await fetchRowById("services", editedService.id);
+    assert(editedAfter.service_date === updatedDate, "exact service edit did not persist service_date");
+    assert(editedAfter.description === updatedDescription, "exact service edit did not persist description");
+    assert(
+      editedAfter.vehicle_id === vehicle.id && editedAfter.vehicle_id === editedBefore.vehicle_id,
+      "exact service edit changed vehicle_id",
+    );
+    assert(
+      editedAfter.user_id === editedBefore.user_id && editedAfter.user_id === state.userIdA,
+      "exact service edit changed user_id",
+    );
+    assert(editedAfter.created_at === editedBefore.created_at, "exact service edit changed created_at");
+    const siblingAfter = await fetchRowById("services", siblingService.id);
+    assertStableEqual(siblingAfter, siblingBefore, "exact service edit sibling service");
+    return page;
+  });
+
+  await step("risk #6: invalid owner change returns 400 and leaves vehicle and services unchanged", async () => {
+    const currentOwner = await createClientWithRow(sessionA, {
+      full_name: `P5 walidacja właściciel ${tokenA}`,
+      phone: `+48 750 ${shortDigits}`,
+    });
+    const newOwner = await createClientWithRow(sessionA, {
+      full_name: `P5 walidacja nowy właściciel ${tokenA}`,
+      phone: `+48 751 ${shortDigits}`,
+    });
+    const make = `P5 walidacja marka ${tokenA}`;
+    const model = `P5 walidacja model ${tokenA}`;
+    const registration = `P5W${plateSuffix}`;
+    const vehicle = await createVehicleWithRow(sessionA, {
+      client_id: currentOwner.id,
+      make,
+      model,
+      registration_number: registration,
+    });
+    await createServiceWithRow(sessionA, {
+      vehicle_id: vehicle.id,
+      service_date: "2021-08-17",
+      description: `P5 walidacja usługa 1 ${tokenA}`,
+    });
+    await createServiceWithRow(sessionA, {
+      vehicle_id: vehicle.id,
+      service_date: "2021-09-18",
+      description: `P5 walidacja usługa 2 ${tokenA}`,
+    });
+    const vehicleBefore = await fetchRowById("vehicles", vehicle.id);
+    const servicesBefore = await snapshotVehicleServices(vehicle.id);
+    const invalidMake = `P5 ${"w".repeat(90)}`;
+    const response = await sessionA.request(`/vehicles/${vehicle.id}/edit`, {
+      method: "POST",
+      form: {
+        client_id: newOwner.id,
+        make: invalidMake,
+        model,
+        registration_number: registration,
+      },
+    });
+    assertResponse(response, {
+      status: 400,
+      bodyIncludes: [
+        'role="alert"',
+        INVALID_FORM_ALERT,
+        `value="${invalidMake}"`,
+        `value="${model}"`,
+        `value="${registration}"`,
+      ],
+    });
+    const vehicleAfter = await fetchRowById("vehicles", vehicle.id);
+    assertStableEqual(vehicleAfter, vehicleBefore, "rejected owner-change vehicle");
+    assert(vehicleAfter.client_id === currentOwner.id, "rejected owner-change changed vehicle client_id");
+    const servicesAfter = await snapshotVehicleServices(vehicle.id);
+    assertStableEqual(servicesAfter, servicesBefore, "rejected owner-change services");
+    assert(servicesAfter.length === 2, `rejected owner-change expected two services, got ${servicesAfter.length}`);
+    return response;
+  });
+
+  await step("risk #6: client delete cascades its vehicles and services and leaves B untouched", async () => {
+    const accountBBefore = await snapshotAccountRows(state.userIdB);
+    const deletedClient = await createClientWithRow(sessionA, {
+      full_name: `P5 kaskada klient usuwany ${tokenA}`,
+      phone: `+48 760 ${shortDigits}`,
+    });
+    const keptClient = await createClientWithRow(sessionA, {
+      full_name: `P5 kaskada klient zostaje ${tokenA}`,
+      phone: `+48 761 ${shortDigits}`,
+    });
+    const deletedVehicle = await createVehicleWithRow(sessionA, {
+      client_id: deletedClient.id,
+      make: `P5 kaskada auto usuwane ${tokenA}`,
+      model: `P5 kaskada model usuwany ${tokenA}`,
+      registration_number: `P5D1${plateSuffix}`,
+    });
+    const keptVehicle = await createVehicleWithRow(sessionA, {
+      client_id: keptClient.id,
+      make: `P5 kaskada auto zostaje ${tokenA}`,
+      model: `P5 kaskada model zostaje ${tokenA}`,
+      registration_number: `P5D2${plateSuffix}`,
+    });
+    const deletedServiceOne = await createServiceWithRow(sessionA, {
+      vehicle_id: deletedVehicle.id,
+      service_date: "2021-10-19",
+      description: `P5 kaskada usługa usuwana 1 ${tokenA}`,
+    });
+    const deletedServiceTwo = await createServiceWithRow(sessionA, {
+      vehicle_id: deletedVehicle.id,
+      service_date: "2021-11-20",
+      description: `P5 kaskada usługa usuwana 2 ${tokenA}`,
+    });
+    const keptService = await createServiceWithRow(sessionA, {
+      vehicle_id: keptVehicle.id,
+      service_date: "2021-12-21",
+      description: `P5 kaskada usługa zostaje ${tokenA}`,
+    });
+    const keptClientBefore = await fetchRowById("clients", keptClient.id);
+    const keptVehicleBefore = await fetchRowById("vehicles", keptVehicle.id);
+    const keptServiceBefore = await fetchRowById("services", keptService.id);
+
+    const response = await sessionA.request(`/clients/${deletedClient.id}/delete`, { method: "POST" });
+    assertResponse(response, {
+      status: 303,
+      location: "/clients?info=client-deleted",
+      locationExact: true,
+    });
+    const page = await sessionA.request(response.location);
+    assertResponse(page, {
+      status: 200,
+      bodyIncludes: CLIENT_DELETED_INFO,
+      bodyExcludes: ['role="alert"'],
+    });
+
+    await assertRowAbsent("clients", deletedClient.id, "client-delete cascade client");
+    await assertRowAbsent("vehicles", deletedVehicle.id, "client-delete cascade vehicle");
+    await assertRowAbsent("services", deletedServiceOne.id, "client-delete cascade service 1");
+    await assertRowAbsent("services", deletedServiceTwo.id, "client-delete cascade service 2");
+    assertStableEqual(await fetchRowById("clients", keptClient.id), keptClientBefore, "client-delete kept client");
+    assertStableEqual(await fetchRowById("vehicles", keptVehicle.id), keptVehicleBefore, "client-delete kept vehicle");
+    assertStableEqual(await fetchRowById("services", keptService.id), keptServiceBefore, "client-delete kept service");
+    const accountBAfter = await snapshotAccountRows(state.userIdB);
+    assertStableEqual(accountBAfter, accountBBefore, "client-delete account B");
+    return page;
+  });
+
+  await step("risk #6: vehicle delete cascades its services and leaves sibling vehicle and B untouched", async () => {
+    const accountBBefore = await snapshotAccountRows(state.userIdB);
+    const client = await createClientWithRow(sessionA, {
+      full_name: `P5 kaskada auto klient ${tokenA}`,
+      phone: `+48 770 ${shortDigits}`,
+    });
+    const deletedVehicle = await createVehicleWithRow(sessionA, {
+      client_id: client.id,
+      make: `P5 kaskada auto usuwane auto ${tokenA}`,
+      model: `P5 kaskada model usuwany auto ${tokenA}`,
+      registration_number: `P5V1${plateSuffix}`,
+    });
+    const keptVehicle = await createVehicleWithRow(sessionA, {
+      client_id: client.id,
+      make: `P5 kaskada auto zostaje auto ${tokenA}`,
+      model: `P5 kaskada model zostaje auto ${tokenA}`,
+      registration_number: `P5V2${plateSuffix}`,
+    });
+    const deletedServiceOne = await createServiceWithRow(sessionA, {
+      vehicle_id: deletedVehicle.id,
+      service_date: "2022-01-22",
+      description: `P5 kaskada auto usługa usuwana 1 ${tokenA}`,
+    });
+    const deletedServiceTwo = await createServiceWithRow(sessionA, {
+      vehicle_id: deletedVehicle.id,
+      service_date: "2022-02-23",
+      description: `P5 kaskada auto usługa usuwana 2 ${tokenA}`,
+    });
+    const keptService = await createServiceWithRow(sessionA, {
+      vehicle_id: keptVehicle.id,
+      service_date: "2022-03-24",
+      description: `P5 kaskada auto usługa zostaje ${tokenA}`,
+    });
+    const clientBefore = await fetchRowById("clients", client.id);
+    const keptVehicleBefore = await fetchRowById("vehicles", keptVehicle.id);
+    const keptServiceBefore = await fetchRowById("services", keptService.id);
+
+    const response = await sessionA.request(`/vehicles/${deletedVehicle.id}/delete`, { method: "POST" });
+    assertResponse(response, {
+      status: 303,
+      location: `/clients/${client.id}?info=vehicle-deleted`,
+      locationExact: true,
+    });
+    const page = await sessionA.request(response.location);
+    assertResponse(page, {
+      status: 200,
+      bodyIncludes: [VEHICLE_DELETED_INFO, keptVehicle.row.registration_number, keptVehicle.row.make],
+      bodyExcludes: ['role="alert"'],
+    });
+
+    await assertRowAbsent("vehicles", deletedVehicle.id, "vehicle-delete cascade vehicle");
+    await assertRowAbsent("services", deletedServiceOne.id, "vehicle-delete cascade service 1");
+    await assertRowAbsent("services", deletedServiceTwo.id, "vehicle-delete cascade service 2");
+    assertStableEqual(await fetchRowById("clients", client.id), clientBefore, "vehicle-delete kept client");
+    assertStableEqual(await fetchRowById("vehicles", keptVehicle.id), keptVehicleBefore, "vehicle-delete kept vehicle");
+    assertStableEqual(await fetchRowById("services", keptService.id), keptServiceBefore, "vehicle-delete kept service");
+    const accountBAfter = await snapshotAccountRows(state.userIdB);
+    assertStableEqual(accountBAfter, accountBBefore, "vehicle-delete account B");
+    return page;
+  });
+
+  await step(
+    "risk #6: single service delete removes only that service and leaves vehicle and B untouched",
+    async () => {
+      const accountBBefore = await snapshotAccountRows(state.userIdB);
+      const client = await createClientWithRow(sessionA, {
+        full_name: `P5 kaskada usługa klient ${tokenA}`,
+        phone: `+48 780 ${shortDigits}`,
+      });
+      const vehicle = await createVehicleWithRow(sessionA, {
+        client_id: client.id,
+        make: `P5 kaskada usługa marka ${tokenA}`,
+        model: `P5 kaskada usługa model ${tokenA}`,
+        registration_number: `P5C${plateSuffix}`,
+      });
+      const deletedService = await createServiceWithRow(sessionA, {
+        vehicle_id: vehicle.id,
+        service_date: "2022-04-25",
+        description: `P5 kaskada usługa usuwana ${tokenA}`,
+      });
+      const keptService = await createServiceWithRow(sessionA, {
+        vehicle_id: vehicle.id,
+        service_date: "2022-05-26",
+        description: `P5 kaskada usługa zostaje ${tokenA}`,
+      });
+      const clientBefore = await fetchRowById("clients", client.id);
+      const vehicleBefore = await fetchRowById("vehicles", vehicle.id);
+      const keptServiceBefore = await fetchRowById("services", keptService.id);
+
+      const response = await sessionA.request(`/services/${deletedService.id}/delete`, { method: "POST" });
+      assertResponse(response, {
+        status: 303,
+        location: `/vehicles/${vehicle.id}?info=service-deleted`,
+        locationExact: true,
+      });
+      const page = await sessionA.request(response.location);
+      assertResponse(page, {
+        status: 200,
+        bodyIncludes: [SERVICE_DELETED_INFO, keptService.row.description],
+        bodyExcludes: ['role="alert"', deletedService.row.description],
+      });
+
+      await assertRowAbsent("services", deletedService.id, "service-delete cascade service");
+      assertStableEqual(
+        await fetchRowById("services", keptService.id),
+        keptServiceBefore,
+        "service-delete kept service",
+      );
+      assertStableEqual(await fetchRowById("vehicles", vehicle.id), vehicleBefore, "service-delete kept vehicle");
+      assertStableEqual(await fetchRowById("clients", client.id), clientBefore, "service-delete kept client");
+      const accountBAfter = await snapshotAccountRows(state.userIdB);
+      assertStableEqual(accountBAfter, accountBBefore, "service-delete account B");
+      return page;
+    },
+  );
 
   console.log(failed ? `\n${failed} step(s) failed` : "\nAll HTTP integration steps passed");
   process.exit(failed ? 1 : 0);
