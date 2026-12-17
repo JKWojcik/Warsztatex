@@ -332,10 +332,10 @@ Tworzy artefakt ręcznej oceny polskiego STT w folderze zmiany i przeprowadza pe
 
 #### Automated
 
-- [x] 4.1 Manual evaluation artifact exists with 10 sentences, result table and scoring section
-- [x] 4.2 Full E2E suite passes locally: `npx playwright test`
-- [x] 4.3 Existing gates pass: `npx astro sync && npm run lint && npm test && npx astro check`
+- [x] 4.1 Manual evaluation artifact exists with 10 sentences, result table and scoring section — 7f15370
+- [x] 4.2 Full E2E suite passes locally: `npx playwright test` — 7f15370
+- [x] 4.3 Existing gates pass: `npx astro sync && npm run lint && npm test && npx astro check` — 7f15370
 
 #### Manual
 
-- [x] 4.4 Human completes 10 recordings with real Groq key in Chromium and a second browser, fills the artifact with score ≥9/10 and confirms transcript without auto-send, 60 s auto-stop/counter and microphone release after leaving the page
+- [x] 4.4 Human completes 10 recordings with real Groq key in Chromium and a second browser, fills the artifact with score ≥9/10 and confirms transcript without auto-send, 60 s auto-stop/counter and microphone release after leaving the page — 7f15370
