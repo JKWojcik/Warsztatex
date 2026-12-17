@@ -14,6 +14,46 @@ if (missingEnv.length > 0) {
   process.exit(1);
 }
 
+function isLocalHost(hostname) {
+  const host = hostname.toLowerCase().replace(/^\[|\]$/g, "");
+
+  if (host === "localhost" || host.endsWith(".localhost") || host === "::1") {
+    return true;
+  }
+
+  if (host.includes(":") && (host.startsWith("fc") || host.startsWith("fd") || host.startsWith("fe80:"))) {
+    return true;
+  }
+
+  const parts = host.split(".").map((part) => Number(part));
+  if (parts.length !== 4 || parts.some((part) => !Number.isInteger(part) || part < 0 || part > 255)) {
+    return false;
+  }
+
+  const [a, b] = parts;
+  return a === 127 || a === 10 || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168);
+}
+
+if (process.env.ALLOW_REMOTE_HTTP_IT !== "1") {
+  for (const [name, value] of [
+    ["BASE_URL", BASE_URL],
+    ["SUPABASE_URL", SUPABASE_URL],
+  ]) {
+    let hostname = "";
+    try {
+      hostname = new URL(value).hostname;
+    } catch {
+      console.error(`${name} is not a valid URL`);
+      process.exit(1);
+    }
+
+    if (!isLocalHost(hostname)) {
+      console.error(`${name} must point to a local host (got ${hostname}); set ALLOW_REMOTE_HTTP_IT=1 to override`);
+      process.exit(1);
+    }
+  }
+}
+
 const stamp = String(Date.now());
 const password = "Http-It-Passw0rd!";
 const emailA = `http-it-${stamp}-a@example.com`;
@@ -136,17 +176,17 @@ function assertResponse(actual, expected) {
     }
   }
 
-  for (const text of toArray(expected.bodyIncludes)) {
+  toArray(expected.bodyIncludes).forEach((text, index) => {
     if (!actual.body.includes(text)) {
-      problems.push(`expected body to include ${JSON.stringify(text)}`);
+      problems.push(`expected body to include expected fragment #${index + 1} (length ${text.length})`);
     }
-  }
+  });
 
-  for (const text of toArray(expected.bodyExcludes)) {
+  toArray(expected.bodyExcludes).forEach((text, index) => {
     if (actual.body.includes(text)) {
-      problems.push(`expected body to exclude ${JSON.stringify(text)}`);
+      problems.push(`expected body to exclude expected fragment #${index + 1} (length ${text.length})`);
     }
-  }
+  });
 
   if (problems.length > 0) {
     throw new Error(problems.join("; "));
@@ -243,6 +283,7 @@ function createSession() {
     const response = await fetch(BASE_URL + path, {
       method,
       redirect: "manual",
+      signal: AbortSignal.timeout(10000),
       headers: {
         Cookie: cookieHeader(),
         ...(method === "GET" ? {} : { Origin: BASE_URL }),
@@ -269,6 +310,7 @@ async function dbSelect(table, query) {
       Authorization: `Bearer ${SUPABASE_SERVICE_ROLE_KEY}`,
       Accept: "application/json",
     },
+    signal: AbortSignal.timeout(10000),
   });
 
   if (!response.ok) {

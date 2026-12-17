@@ -1,7 +1,7 @@
 ---
 change_id: testing-cross-account-data-integrity
 title: Cross-account and data-integrity HTTP coverage
-status: implemented
+status: impl_reviewed
 created: 2026-12-17
 updated: 2026-12-17
 archived_at: null
