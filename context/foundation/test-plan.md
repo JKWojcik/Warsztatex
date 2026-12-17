@@ -6,7 +6,7 @@
 >
 > Refresh: re-run `/10x-test-plan --refresh` when stale (see §8).
 >
-> Last updated: 2026-12-17
+> Last updated: 2026-12-18
 
 ## 1. Strategy
 
@@ -67,9 +67,9 @@ orchestrator updates Status as artifacts appear on disk.
 
 | # | Phase name | Goal (one line) | Risks covered | Test types | Status | Change folder |
 |---|---|---|---|---|---|---|
-| 1 | Cross-account & data-integrity HTTP coverage | Udowodnić przy prawdziwym DB/auth na granicy HTTP: cudze ID → 404 bez mutacji, brak cichego/pozornego sukcesu, edycja/usunięcie/kaskady nie gubią historii | #1, #5, #6 | integration (HTTP + lokalny Supabase), pgTAP, unit | complete | context/changes/testing-cross-account-data-integrity/ |
-| 2 | AI/STT deterministic safety & PII guardrails | Udowodnić odrzucanie zmyślonych/cudzych cytowań, mapowanie awarii dostawców na bezpieczne polskie błędy w budżecie 28 s bez wycieku, brak PII/sekretów w logach, treściach i bundlu | #2, #3, #4 | unit, route integration (stubowany fetch), static/bundle check | complete | context/changes/testing-ai-stt-pii-guardrails/ |
-| 3 | Polish voice-input flow & acceptance loop | Udowodnić w przeglądarce (stub endpointu): nagrywanie/VAD/auto-stop 60 s/transkrypcja do pola bez auto-wysyłki/alert z ponowieniem; zamknąć cykliczną ręczną checklistę ≥9/10 | #7 | browser automation, manual smoke | change opened | context/changes/testing-polish-voice-input-flow/ |
+| 1 | Cross-account & data-integrity HTTP coverage | Udowodnić przy prawdziwym DB/auth na granicy HTTP: cudze ID → 404 bez mutacji, brak cichego/pozornego sukcesu, edycja/usunięcie/kaskady nie gubią historii | #1, #5, #6 | integration (HTTP + lokalny Supabase), pgTAP, unit | complete | context/archive/2026-12-17-testing-cross-account-data-integrity/ |
+| 2 | AI/STT deterministic safety & PII guardrails | Udowodnić odrzucanie zmyślonych/cudzych cytowań, mapowanie awarii dostawców na bezpieczne polskie błędy w budżecie 28 s bez wycieku, brak PII/sekretów w logach, treściach i bundlu | #2, #3, #4 | unit, route integration (stubowany fetch), static/bundle check | complete | context/archive/2026-12-17-testing-ai-stt-pii-guardrails/ |
+| 3 | Polish voice-input flow & acceptance loop | Udowodnić w przeglądarce (stub endpointu): nagrywanie/VAD/auto-stop 60 s/transkrypcja do pola bez auto-wysyłki/alert z ponowieniem; zamknąć cykliczną ręczną checklistę ≥9/10 | #7 | browser automation, manual smoke | complete | context/archive/2026-12-17-testing-polish-voice-input-flow/ |
 | 4 | Quality-gates wiring & cookbook | Zablokować poziom bazowy: wpiąć nowe zestawy w CI/lokalny loop, dodać wskaźnik do `test-plan.md` w regułach agenta, wypełnić §6 cookbooka wzorcami z dostarczonych etapów | cross-cutting | gates, hooks, docs | not started | — |
 
 **Status vocabulary** (fixed — parser literals):
@@ -94,7 +94,7 @@ The classic test base for this project. AI-native tools (if any) carry a
 | database (pgTAP) | Supabase CLI + pgTAP | ^2.122.0 | `npm run db:test`, 8 plików w `supabase/tests/database/`; wymaga lokalnego stacku (Docker/WSL) |
 | HTTP smoke | `scripts/smoke.mjs` | n/a | Dependency-free Node; write steps z `SMOKE_WRITE_STEPS=1` (lokalnie/CI), prod z `SMOKE_ANONYMOUS=1` |
 | API mocking | none yet — see §3 Phase 1/2 | — | Supabase i Gemini/Groq stubowane w testach jednostkowych; brak MSW; stubowanie dostawców przez fetch w route integration |
-| e2e / browser | none yet — see §3 Phase 3 | — | Brak Playwright/Cypress; chrome-devtools MCP dostępny jako warstwa weryfikacyjna |
+| e2e / browser | Playwright | ^1.66.0 | `playwright.config.ts`: projekt `setup` + `chromium` (`tests/e2e/*.spec.ts`), logowanie `tests/e2e/auth.setup.ts`, wspólny helper `tests/e2e/support/voice.ts`; stub endpointów AI/STT przez `page.route`, fake media + fake `AudioContext`, `page.clock`; CI wiring w §3 Phase 4 |
 | accessibility | none yet | — | Brak axe-core; poza priorytetem tego rollouttu |
 | (optional) AI-native | chrome-devtools MCP — checked: 2026-12-17 | n/a | Tylko weryfikacja przepływu głosu/AskPanel w przeglądarce; nie do snapshotów UI ani live providerów |
 | coverage | none | — | Brak progu pokrycia; sygnał oparty na ryzykach |
@@ -119,8 +119,8 @@ phase lands; before that, the gate is `planned`.
 | HTTP smoke (write steps lokalnie, anonimowo na prodzie) | CI `smoke` + deploy | required | broken auth/CRUD/AI validation/observability paths |
 | cross-account HTTP integration | CI on PR | required after §3 Phase 1 | IDOR, silent failures, data loss |
 | AI/STT deterministic safety + PII checks | local + CI | required after §3 Phase 2 | ungrounded citations, provider-error leakage, PII in logs/bundle |
-| browser voice-input flow | CI on PR | required after §3 Phase 3 | broken recording/VAD/alert flow in the browser |
-| manual Polish STT checklist (≥9/10) | manual before release | required after §3 Phase 3 | real Polish recognition quality |
+| browser voice-input flow | local (CI on PR in §3 Phase 4) | required after §3 Phase 3 (CI wiring in §3 Phase 4) | broken recording/VAD/alert flow in the browser |
+| manual Polish STT checklist (≥9/10) | manual before release (README + `manual-stt-evaluation.md` w folderze zmiany) | required after §3 Phase 3 | real Polish recognition quality |
 | post-edit hook / rule pointer to test-plan | local (agent loop) | recommended after §3 Phase 4 | regressions at edit time, agents missing the cookbook |
 | production deploy smoke | CD after deploy | required (existing) | environment-specific failures |
 
@@ -146,7 +146,12 @@ the relevant rollout phase ships; before that, the sub-section reads
 
 ### 6.3 Adding a browser test
 
-- TBD — see §3 Phase 3 for Polish voice-input flow pattern (nagrywanie, VAD/auto-stop 60 s, transkrypcja do pola bez auto-wysyłki, alert z ponowieniem; bez snapshotów UI i bez live providerów).
+- **Test type**: Playwright E2E dla przepływów wymagających prawdziwych API przeglądarki (Web Audio/VAD, `MediaRecorder`, `page.clock`, stany UI); stubować zewnętrzną granicę AI/STT zamiast wołać live providerów; bez snapshotów UI.
+- **Location**: `tests/e2e/*.spec.ts` + wspólny helper `tests/e2e/support/voice.ts`; konfiguracja `playwright.config.ts` (projekt `setup` logujący przez `tests/e2e/auth.setup.ts` + projekt `chromium`).
+- **Pattern**: seed `tests/e2e/seed.spec.ts`; `fakeMediaLaunchOptions` (`--use-fake-ui-for-media-stream`, `--use-fake-device-for-media-stream`), `installVoiceSpies` (tryb `vad-running` z kontrolowanym poziomem próbek lub `no-audio-context`, spy `getUserMedia`/tracków/`AudioContext`), `stubVoiceRoutes` (`page.route` dla `**/api/ai/transcribe` i `**/api/ai/ask` + liczniki/przechwycone żądania), `page.clock` (`installVoiceClock` przed nawigacją, `pauseAt` + `runFor` dla VAD i limitu 60 s) oraz `waitForAskPanelHydration` (brak `astro-island[ssr]`). Scenariusze manualnego stopu/retry wyłączają `AudioContext`, aby fake-device audio nie wyzwoliło VAD; dla obserwowalności statusów po limicie odpowiedź stubu trzyma bramka deferred promise sterowana przez test (nie stały `setTimeout`).
+- **Reference tests**: `tests/e2e/voice-vad-autostop.spec.ts` (mowa → 1,8 s ciszy auto-stop; cisza od startu i stały ton bez stopu), `tests/e2e/voice-recording-limit.spec.ts` (limit 60 s + komunikat + transkrypcja bez auto-wysyłki), `tests/e2e/voice-mic-support.spec.ts` (brak wsparcia, odmowa `getUserMedia`, fallback bez `AudioContext`), `tests/e2e/voice-transcription-error-retry.spec.ts` (502 → alert → retry z tym samym audio), `tests/e2e/seed.spec.ts` (happy path bez auto-wysyłki).
+- **Mocking policy**: stubować wyłącznie `POST /api/ai/transcribe` i `/api/ai/ask` przez `page.route`; nie używać live Groq/Gemini w testach i nie asertować dokładnej transkrypcji providera (transkrypt pochodzi ze stubu). Jakość ≥9/10 weryfikuje ręczna checklista (`README.md` + `manual-stt-evaluation.md` w folderze zmiany).
+- **Run locally**: lokalny Supabase + `E2E_USERNAME`/`E2E_PASSWORD` w `.env` (konto testowe z danymi); `playwright.config.ts` buduje i uruchamia `preview` na porcie 4321 (`E2E_PORT` pozwala wybrać inny port), wymagane są niepuste `GEMINI_API_KEY`/`GROQ_API_KEY` (placeholdery wystarczają, bo providery są stubowane); uruchom `npx playwright test`. Wpięcie w CI: §3 Phase 4.
 
 ### 6.4 Adding a test for a new API endpoint
 
@@ -166,6 +171,7 @@ the relevant rollout phase ships; before that, the sub-section reads
 (Optional. After each phase lands, /10x-implement appends a 2-3 line note here capturing anything surprising the rollout phase taught.)
 
 - **Phase 1 (cross-account & data-integrity HTTP coverage)**: pgTAP sam nie dowodzi granicy HTTP — te same polityki RLS przechodzą, a mapowanie 404/400/503 i allowlisty `?info=`/`?error=` weryfikuje dopiero dwukontowy skrypt na zbudowanym `preview` z odczytem wierszy service-role. Dosłowny znak NUL (`%00`) w polu tekstowym to niezawodny wektor realnego błędu DB → 500 bez mocków providerów, a scenariusze kaskad muszą robić pełny snapshot konta B przed i po każdej destrukcyjnej operacji.
+- **Phase 3 (Polish voice-input flow & acceptance loop)**: `page.clock` + fake `AudioContext`/`AnalyserNode` dają deterministyczny VAD i limit 60 s bez realnego czekania; w scenariuszach manualnego stopu i retry trzeba wyłączyć `AudioContext` (`no-audio-context`), aby fake-device audio nie wyzwoliło VAD. Stały `setTimeout` w route stubie limitu powodował wyścig z asercją statusu — zastąpiono go bramką deferred promise sterowaną przez test, a cleanup `AudioContext` jest asertowany obok `track.stop()`. Ręczna ocena ≥9/10 wypadła 10/10 (Chromium + Microsoft Edge) i jest zapisana w `manual-stt-evaluation.md` w zarchiwizowanym folderze zmiany.
 
 ## 7. What We Deliberately Don't Test
 
@@ -178,7 +184,7 @@ contributors should respect these unless the underlying assumption changes.
 ## 8. Freshness Ledger
 
 - Strategy (§1–§5) last reviewed: 2026-12-17
-- Stack versions last verified: 2026-12-17
+- Stack versions last verified: 2026-12-18
 - AI-native tool references last verified: 2026-12-17
 
 Refresh (`/10x-test-plan --refresh`) when:
