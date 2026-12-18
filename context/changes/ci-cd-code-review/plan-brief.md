@@ -17,16 +17,16 @@ PR z tej samej repo do `master` uruchamia job `review`: liczy diff względem `or
 
 ## Key Decisions Made
 
-| Decision           | Choice                                                                               | Why (1 sentence)                                                                                  | Source   |
-| ------------------ | ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------- | -------- |
-| Triggery i wejścia | `pull_request` do `master` + `workflow_dispatch` (`base_ref`, `pr_title`, `pr_body`) | Zgodne z wymaganiami i testem PR bez merge                                                        | Research |
-| Źródło narzędzia   | Uruchamiane z gałęzi PR (same-repo)                                                  | Prostsze i zgodne z lekcją; fork PR-y nie dostają sekretów, a autorzy same-repo mają prawa zapisu | Plan     |
-| Błędy CLI          | `ReviewError` + zamknięte kody + testy, bez surowego `error.message`                 | Logi workflow mają zawierać tylko bezpieczne metadane                                             | Plan     |
-| Wynik i komentarz  | Artefakt `ai-review-result` (7 dni) + `gh pr comment` tylko dla `pull_request`       | `workflow_dispatch` nie ma PR-u; logi nie echoują treści review                                   | Research |
-| Docs               | Minimalny update `README.md` i `AGENTS.md`                                           | Weryfikujący i przyszli agenci potrzebują kompletnego obrazu workflow/sekretu                     | Plan     |
-| Poza MVP           | Composite action, etykiety `ai-cr:*`, merge gate, promptfoo w osobnej zmianie        | Opcjonalne w M5L3; komentarz na PR jest wymagany do dowodu                                        | Research |
-| Model i budżet     | `z-ai/glm-5.3:free`, 1 request/PR, limit 50/dobę, job timeout 15 min                 | Darmowy wariant zgodny z limitem i czasem odpowiedzi ~60 s                                        | Research |
-| Pinning akcji      | `checkout`/`setup-node`/`upload-artifact` v4 przypięte do pełnych SHA                | Zgodnie z M5L3:171/372 (brak ruchomych tagów w workflow z sekretem)                               | Plan     |
+| Decision           | Choice                                                                               | Why (1 sentence)                                                                                  | Source        |
+| ------------------ | ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------- | ------------- |
+| Triggery i wejścia | `pull_request` do `master` + `workflow_dispatch` (`base_ref`, `pr_title`, `pr_body`) | Zgodne z wymaganiami i testem PR bez merge                                                        | Research      |
+| Źródło narzędzia   | Uruchamiane z gałęzi PR (same-repo)                                                  | Prostsze i zgodne z lekcją; fork PR-y nie dostają sekretów, a autorzy same-repo mają prawa zapisu | Plan          |
+| Błędy CLI          | `ReviewError` + zamknięte kody + testy, bez surowego `error.message`                 | Logi workflow mają zawierać tylko bezpieczne metadane                                             | Plan          |
+| Wynik i komentarz  | Artefakt `ai-review-result` (7 dni) + `gh pr comment` tylko dla `pull_request`       | `workflow_dispatch` nie ma PR-u; logi nie echoują treści review                                   | Research      |
+| Docs               | Minimalny update `README.md` i `AGENTS.md`                                           | Weryfikujący i przyszli agenci potrzebują kompletnego obrazu workflow/sekretu                     | Plan          |
+| Poza MVP           | Composite action, etykiety `ai-cr:*`, merge gate, promptfoo w osobnej zmianie        | Opcjonalne w M5L3; komentarz na PR jest wymagany do dowodu                                        | Research      |
+| Model i budżet     | `openrouter/free` (auto-router), 1 request/PR, limit 50/dobę, job timeout 15 min     | Darmowy router działa, gdy `z-ai/glm-5.3:free` był rate-limited upstream; ~70 s odpowiedzi        | Research/Plan |
+| Pinning akcji      | `checkout`/`setup-node`/`upload-artifact` v4 przypięte do pełnych SHA                | Zgodnie z M5L3:171/372 (brak ruchomych tagów w workflow z sekretem)                               | Plan          |
 
 ## Scope
 

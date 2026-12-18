@@ -26,7 +26,7 @@ Options:
   --body <text>        Pull request description (default: PR_BODY env)
   --title-file <path>  Read the PR title from a file (overrides --title/env)
   --body-file <path>   Read the PR description from a file (overrides --body/env)
-  --model <id>         OpenRouter model id (default: OPENROUTER_MODEL env or z-ai/glm-5.3:free)
+  --model <id>         OpenRouter model id (default: OPENROUTER_MODEL env or openrouter/free)
   --json-out <path>    Write the review JSON to a file instead of stdout
   --comment-out <path> Write the Markdown PR comment to a file
   --help, -h           Show this help

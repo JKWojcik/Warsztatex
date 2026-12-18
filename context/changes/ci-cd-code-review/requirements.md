@@ -13,7 +13,7 @@
 - PR title (`github.event.pull_request.title`; `workflow_dispatch` input `pr_title`).
 - PR description (`github.event.pull_request.body`; `workflow_dispatch` input `pr_body`).
 - Unified `git diff` against the base branch (`BASE_REF` = `github.base_ref` for PR events, input `base_ref` default `master` for dispatch), written to a file and passed via `--diff-file`.
-- Model: OpenRouter free model, default `z-ai/glm-5.3:free` (override via `--model` or `OPENROUTER_MODEL`); secret `OPENROUTER_API_KEY` from GitHub Secrets (same key in local `.env` for local runs; never committed/logged).
+- Model: OpenRouter free router `openrouter/free` by default (override via `--model` or `OPENROUTER_MODEL`; `z-ai/glm-5.3:free` was rate-limited upstream during live validation); secret `OPENROUTER_API_KEY` from GitHub Secrets (same key in local `.env` for local runs; never committed/logged).
 - Diff is truncated at `MAX_DIFF_CHARS` (default 60 000) with an explicit truncation marker.
 
 ## Code Review Criteria

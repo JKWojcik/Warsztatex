@@ -17,7 +17,7 @@ Dodać do Warsztatexu niezależny workflow GitHub Actions `.github/workflows/ai-
 
 ## Desired End State
 
-- PR do `master` z tej samej repo uruchamia workflow `AI Code Review` z jobem `review`: checkout z pełną historią, instalacja zależności `tools/ai-review`, diff do pliku w `$RUNNER_TEMP`, review przez `z-ai/glm-5.3:free`, artefakt `ai-review-result` (`review.json` + `comment.md`) i komentarz Markdown pod PR-em.
+- PR do `master` z tej samej repo uruchamia workflow `AI Code Review` z jobem `review`: checkout z pełną historią, instalacja zależności `tools/ai-review`, diff do pliku w `$RUNNER_TEMP`, review przez darmowy router `openrouter/free`, artefakt `ai-review-result` (`review.json` + `comment.md`) i komentarz Markdown pod PR-em.
 - `workflow_dispatch` przyjmuje `base_ref` (domyślnie `master`), `pr_title`, `pr_body`; uruchamia review bez komentarza na PR, loguje wyłącznie bezpieczne metryki i uploaduje pełny wynik jako artefakt.
 - Błąd CLI/providera nie wypisuje surowych treści providera/promptu/diffa do logów — tylko bezpieczny kod błędu; testy jednostkowe to potwierdzają.
 - `README.md` i `AGENTS.md` opisują nowy workflow, sekret `OPENROUTER_API_KEY`, artefakt i lokalne uruchomienie narzędzia.
@@ -229,7 +229,7 @@ Domknąć jakość (root bramki, testy/typecheck narzędzia, build/bundle, Prett
 
 ## Performance Considerations
 
-- Darmowy model `z-ai/glm-5.3:free` odpowiedział w ~60–65 s na 907-znakowym diffie; job ma `timeout-minutes: 15`.
+- Darmowy model odpowiedział w ~60–74 s na 907-znakowym diffie; job ma `timeout-minutes: 15`. Podczas testu live `z-ai/glm-5.3:free` był rate-limited upstream, więc domyślnym modelem został darmowy router `openrouter/free` (nadpisywalny przez `--model`/`OPENROUTER_MODEL`).
 - Limit free-tier: 50 requestów/dobę; workflow wykonuje 1 wywołanie na przebieg i nie ma pętli retry.
 - Artefakt zawiera dwa małe pliki JSON/Markdown z retencją 7 dni.
 

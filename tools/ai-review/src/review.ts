@@ -8,7 +8,7 @@ import {
   type ReviewResult,
 } from "./review-schema";
 
-export const DEFAULT_MODEL = "z-ai/glm-5.3:free";
+export const DEFAULT_MODEL = "openrouter/free";
 export const MAX_DIFF_CHARS_DEFAULT = 60_000;
 
 export interface ReviewInput {
@@ -137,7 +137,7 @@ export async function reviewDiff(input: ReviewInput, options: ReviewOptions = {}
     throw new ReviewError("invalid_input", "empty_diff");
   }
 
-  const modelId = options.model ?? process.env.OPENROUTER_MODEL ?? DEFAULT_MODEL;
+  const modelId = options.model?.trim() || process.env.OPENROUTER_MODEL?.trim() || DEFAULT_MODEL;
   const provider = createOpenRouter({
     apiKey: apiKey.trim(),
     appName: "Warsztatex AI Review",
