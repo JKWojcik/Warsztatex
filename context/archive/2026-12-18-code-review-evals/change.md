@@ -1,10 +1,10 @@
 ---
 change_id: code-review-evals
 title: Add promptfoo evaluations for the AI code review agent
-status: impl_reviewed
+status: archived
 created: 2026-12-18
 updated: 2026-12-18
-archived_at: null
+archived_at: 2026-12-18T23:40:01Z
 ---
 
 ## Notes
