@@ -149,6 +149,7 @@ export async function reviewDiff(input: ReviewInput, options: ReviewOptions = {}
     model,
     instructions: REVIEWER_PROMPT,
     tools: {},
+    maxRetries: 0,
     output: Output.object({
       schema: ReviewResultSchema,
       name: "review_result",
@@ -161,10 +162,17 @@ export async function reviewDiff(input: ReviewInput, options: ReviewOptions = {}
   const response = await runProviderCall(() =>
     reviewer.generate({
       prompt: buildReviewPrompt({ title: input.title, body: input.body, diff: prepared.diff }),
+      timeout: 240_000,
     }),
   );
   const durationMs = Math.round(performance.now() - startedAt);
-  const result = parseReviewResult(response.output);
+  let rawOutput: unknown;
+  try {
+    rawOutput = response.output;
+  } catch (error: unknown) {
+    throw new ReviewError(classifyReviewError(error));
+  }
+  const result = parseReviewResult(rawOutput);
 
   return {
     model: modelId,

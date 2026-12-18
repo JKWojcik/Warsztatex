@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { renderReviewComment } from "./render-comment";
+import { MAX_COMMENT_CHARS, renderReviewComment } from "./render-comment";
 import { validateReviewResult, type ReviewResult } from "./review-schema";
 
 const sampleResult: ReviewResult = {
@@ -55,6 +55,20 @@ test("renderReviewComment normalizes multiline rationales", () => {
   result.criteria.complexity.rationale = "Linia 1\n\nLinia 2";
   const comment = renderReviewComment(result);
   assert.match(comment, /- \*\*Prostota i czytelność \(7\/10\):\*\* Linia 1 Linia 2/);
+});
+
+test("renderReviewComment caps oversized comments and preserves header and footer", () => {
+  const huge = structuredClone(sampleResult);
+  huge.summary = "X".repeat(MAX_COMMENT_CHARS + 5000);
+  const comment = renderReviewComment(huge, {
+    model: "z-ai/glm-5.3:free",
+    usage: { inputTokens: 100, outputTokens: 200, totalTokens: 300, costUsd: 0 },
+    durationMs: 1234,
+  });
+  assert.ok(comment.length <= MAX_COMMENT_CHARS);
+  assert.match(comment, /## AI Code Review — FAIL/);
+  assert.match(comment, /Komentarz obcięty do limitu GitHuba/);
+  assert.match(comment, /_Model: `z-ai\/glm-5\.3:free` · Tokeny: 100\+200 · Koszt: \$0\.000000 · Czas: 1\.2 s_/);
 });
 
 test("validateReviewResult rejects out-of-range and fractional scores", () => {

@@ -36,6 +36,12 @@ test("classifyReviewError maps validation errors to validation_error", () => {
   assert.equal(classifyReviewError(new ReviewError("validation_error", "invalid_result")), "validation_error");
 });
 
+test("classifyReviewError maps missing output to invalid_response and 402/404 to config_error", () => {
+  assert.equal(classifyReviewError(errorWith({ name: "AI_NoOutputGeneratedError" })), "invalid_response");
+  assert.equal(classifyReviewError(errorWith({ statusCode: 402 })), "config_error");
+  assert.equal(classifyReviewError(errorWith({ statusCode: 404 })), "config_error");
+});
+
 test("classifyReviewError maps IO errors to io_error", () => {
   assert.equal(classifyReviewError(errorWith({ code: "ENOENT" })), "io_error");
   assert.equal(classifyReviewError(errorWith({ code: "EACCES" })), "io_error");

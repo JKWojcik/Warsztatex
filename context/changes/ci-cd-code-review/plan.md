@@ -276,24 +276,24 @@ Domknąć jakość (root bramki, testy/typecheck narzędzia, build/bundle, Prett
 
 #### Automated
 
-- [x] 3.1 Prettier check: `npx prettier --check README.md AGENTS.md`
+- [x] 3.1 Prettier check: `npx prettier --check README.md AGENTS.md` — 8a24015
 
 #### Manual
 
-- [x] 3.2 Przegląd README/AGENTS pod kątem zgodności z requirements.md i workflow
+- [x] 3.2 Przegląd README/AGENTS pod kątem zgodności z requirements.md i workflow — 8a24015
 
 ### Phase 4: Weryfikacja końcowa i dowody 10xChampion
 
 #### Automated
 
-- [ ] 4.1 Root verify: `npm run verify`
-- [ ] 4.2 Testy i typecheck narzędzia: `npm --prefix tools/ai-review test` + `npm --prefix tools/ai-review run typecheck`
-- [ ] 4.3 Build i bundle check: `npm run build` + `npm run check:bundle`
-- [ ] 4.4 Prettier check plików zmiany: `npx prettier --check "context/changes/ci-cd-code-review/*.md" .github/workflows/ai-review.yml`
+- [x] 4.1 Root verify: `npm run verify`
+- [x] 4.2 Testy i typecheck narzędzia: `npm --prefix tools/ai-review test` + `npm --prefix tools/ai-review run typecheck`
+- [x] 4.3 Build i bundle check: `npm run build` + `npm run check:bundle`
+- [x] 4.4 Prettier check plików zmiany: `npx prettier --check "context/changes/ci-cd-code-review/*.md" .github/workflows/ai-review.yml`
 
 #### Manual
 
-- [ ] 4.5 Sekret `OPENROUTER_API_KEY` w GitHub Actions Secrets
+- [x] 4.5 Sekret `OPENROUTER_API_KEY` w GitHub Actions Secrets
 - [ ] 4.6 Branch i testowy PR (same-repo), zamknięty bez merge po dowodach
 - [ ] 4.7 Przebieg workflow: job `review`, logi tylko metryki, artefakt `ai-review-result`, komentarz LLM
 - [ ] 4.8 3 zrzuty ekranu 10xChampion w `context/changes/ci-cd-code-review/evidence/`

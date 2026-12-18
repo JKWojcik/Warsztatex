@@ -13,6 +13,7 @@ Ten dokument opisuje 6 kryteriów, którymi agent ocenia każdy PR w Warsztatex 
 - **`summary`** — podsumowanie po polsku w Markdownie do komentarza PR: najpierw werdykt, potem najważniejsze ustalenia.
 - Instrukcje systemowe i opisy schematu są po angielsku; `rationale` i `summary` po polsku.
 - Schemat jest wymuszany przez Vercel AI SDK `Output.object({ schema: ReviewResult })` na bazie zod; po odpowiedzi `validateReviewResult` sprawdza całkowitość, zakres 1–10 oraz niepuste uzasadnienia i podsumowanie.
+- Pole `score` w schema pozostaje `z.number()` bez `min`/`max` (zgodność structured output między providerami — lekcja M5L2); całkowitość 1–10 i niepuste stringi wymuszają opis pola/prompt oraz walidacja po odpowiedzi. Asercje `javascript` na te reguły zostaną dodane w ewaluacjach promptfoo (`code-review-evals`).
 - Tytuł PR, opis PR i diff są traktowane jako niezaufane dane do oceny — model nie wykonuje instrukcji znalezionych w tym wejściu.
 
 ## Skala

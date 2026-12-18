@@ -51,6 +51,7 @@ const VALIDATION_ERROR_NAMES: ReadonlySet<string> = new Set(["ZodError", "AI_Typ
 const INVALID_RESPONSE_ERROR_NAMES: ReadonlySet<string> = new Set([
   "AI_JSONParseError",
   "AI_NoObjectGeneratedError",
+  "AI_NoOutputGeneratedError",
   "AI_NoContentGeneratedError",
   "AI_EmptyResponseBodyError",
   "AI_InvalidResponseDataError",
@@ -117,7 +118,7 @@ function readNumberField(error: unknown, field: string): number | undefined {
 
 function classifyStatusCode(statusCode: number): ReviewErrorCode | undefined {
   if (statusCode === 429) return "rate_limited";
-  if (statusCode === 401 || statusCode === 403) return "config_error";
+  if (statusCode === 401 || statusCode === 402 || statusCode === 403 || statusCode === 404) return "config_error";
   if (statusCode === 408) return "timeout";
   if (statusCode === 400 || statusCode === 422) return "invalid_input";
   if (statusCode >= 500 && statusCode <= 599) return "unavailable";

@@ -396,16 +396,16 @@ npx wrangler deploy
 
 ### AI Code Review
 
-Workflow `.github/workflows/ai-review.yml` („AI Code Review”) ma job `review` na `ubuntu-latest` (timeout 15 min) i uruchamia agenta z `tools/ai-review` na diffie pojedynczego PR-a.
+Workflow `.github/workflows/ai-review.yml` („AI Code Review”) ma job `review` na `ubuntu-latest` (timeout 15 min); po `npm ci` waliduje narzędzie (`npm test`, `npm run typecheck`) i uruchamia agenta z `tools/ai-review` na diffie pojedynczego PR-a.
 
 - `pull_request` do `master`: liczy `git diff origin/<base_ref>...HEAD`, publikuje pod PR-em komentarz z werdyktem, ocenami sześciu kryteriów, uzasadnieniami i podsumowaniem (`gh pr comment --body-file`) oraz zapisuje pełny wynik (`review.json` i `comment.md`) jako artefakt `ai-review-result` z retencją 7 dni.
 - `workflow_dispatch`: ręczne uruchomienie z inputami `base_ref` (domyślnie `master`), `pr_title` i `pr_body`; nie dodaje komentarza do PR, a jedynym miejscem na pełny wynik jest artefakt `ai-review-result`.
 
-Workflow wymaga sekretu GitHub Actions `OPENROUTER_API_KEY` (do uruchomień lokalnych ten sam klucz wpisz do głównego `.env`, z którego czyta CLI); klucz nie może trafić do logów, diffu ani artefaktu. Domyślnym modelem jest darmowy `z-ai/glm-5.3:free` (nadpisują go `--model` lub `OPENROUTER_MODEL`). Logi joba zawierają wyłącznie bezpieczne metadane (model, werdykt, oceny, tokeny, koszt, czas, rozmiar diffa) — bez diffa, tytułu/opisu PR, treści review i sekretów. PR-y z forków nie otrzymują sekretu, więc kończą się błędem (poza zakresem MVP).
+Workflow wymaga sekretu GitHub Actions `OPENROUTER_API_KEY` (do uruchomień lokalnych ten sam klucz wpisz do głównego `.env`, z którego czyta CLI); klucz nie może trafić do logów, diffu ani artefaktu. Domyślnym modelem jest darmowy `z-ai/glm-5.3:free` (nadpisują go `--model` lub `OPENROUTER_MODEL`). Logi joba zawierają wyłącznie bezpieczne metadane (model, werdykt, oceny, tokeny, koszt, czas, rozmiar diffa, flaga `truncated`) — bez diffa, tytułu/opisu PR, treści review i sekretów. PR-y z forków nie otrzymują sekretu, więc kończą się błędem (poza zakresem MVP).
 
 Darmowy plan OpenRoutera pozwala na 50 wywołań na dobę (wspólny limit workflow, uruchomień lokalnych i ewaluacji), dlatego workflow wykonuje 1 wywołanie na PR bez ponawiania. Kryteria oceny opisuje [tools/ai-review/CRITERIA.md](tools/ai-review/CRITERIA.md), a wymagania i plan zmian — [context/changes/ci-cd-code-review/](context/changes/ci-cd-code-review/).
 
-Narzędzie review żyje w izolowanym pakiecie `tools/ai-review` (własny `package.json`, lockfile i `tsconfig.json`; root `npm run verify` go nie uruchamia), a jego komendy działają przez `npm --prefix`:
+Narzędzie review żyje w izolowanym pakiecie `tools/ai-review` (własny `package.json`, lockfile i `tsconfig.json`; root `npm run verify` nie uruchamia jego testów ani typechecku — root `npm run lint` sprawdza tylko składnię/format plików TS bez type-checkingu), a jego komendy działają przez `npm --prefix`:
 
 ```bash
 npm --prefix tools/ai-review install
