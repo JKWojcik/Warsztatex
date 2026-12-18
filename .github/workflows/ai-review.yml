@@ -51,13 +51,15 @@ jobs:
         run: |
           git fetch origin "$BASE_REF"
           git diff "origin/$BASE_REF...HEAD" > "$RUNNER_TEMP/pr.diff"
+      - name: Write PR metadata to files
+        run: |
+          jq -r '.pull_request.title // .inputs.pr_title // ""' "$GITHUB_EVENT_PATH" > "$RUNNER_TEMP/pr-title.txt"
+          jq -r '.pull_request.body // .inputs.pr_body // ""' "$GITHUB_EVENT_PATH" > "$RUNNER_TEMP/pr-body.txt"
       - name: Run AI review
         working-directory: tools/ai-review
         env:
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
-          PR_TITLE: ${{ github.event.pull_request.title || inputs.pr_title || '' }}
-          PR_BODY: ${{ github.event.pull_request.body || inputs.pr_body || '' }}
-        run: npm run review -- --diff-file "$RUNNER_TEMP/pr.diff" --json-out "$RUNNER_TEMP/review.json" --comment-out "$RUNNER_TEMP/comment.md"
+        run: npm run review -- --diff-file "$RUNNER_TEMP/pr.diff" --title-file "$RUNNER_TEMP/pr-title.txt" --body-file "$RUNNER_TEMP/pr-body.txt" --json-out "$RUNNER_TEMP/review.json" --comment-out "$RUNNER_TEMP/comment.md"
       - name: Upload review result
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:

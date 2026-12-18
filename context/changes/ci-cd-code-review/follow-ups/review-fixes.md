@@ -15,6 +15,11 @@ Triage date: 2026-12-18
 - F9 — workflow step `Validate review tool` (`npm test` + `npm run typecheck`) before running the agent.
 - F10 — README/AGENTS wording aligned (truncated flag, root lint vs tests/typecheck, workflow validation step).
 
+## Live-run fix (PR #3, run 50375995071)
+
+- GitHub Actions prints step `env:` values in job logs; `PR_TITLE`/`PR_BODY` in the review step leaked the PR description into the log. Replaced env passing with `--title-file`/`--body-file`: workflow extracts title/body from `$GITHUB_EVENT_PATH` via `jq` into `$RUNNER_TEMP` files, CLI reads them (env fallback remains for local use).
+- The first live run ended with `[ai-review] ERROR: code=rate_limited` from the free model before artifact/comment; retry after the metadata fix.
+
 ## Pending follow-ups
 
 - F2: add `javascript` assertions for integer scores 1–10 and non-empty rationale/summary in `code-review-evals` promptfoo tests.

@@ -11,6 +11,8 @@ interface CliOptions {
   diffFile?: string;
   title?: string;
   body?: string;
+  titleFile?: string;
+  bodyFile?: string;
   model?: string;
   jsonOut?: string;
   commentOut?: string;
@@ -19,13 +21,15 @@ interface CliOptions {
 const USAGE = `Usage: npm run review -- [options]
 
 Options:
-  --diff-file <path>  Read the unified diff from a file instead of stdin
-  --title <text>      Pull request title (default: PR_TITLE env)
-  --body <text>       Pull request description (default: PR_BODY env)
-  --model <id>        OpenRouter model id (default: OPENROUTER_MODEL env or z-ai/glm-5.3:free)
-  --json-out <path>   Write the review JSON to a file instead of stdout
+  --diff-file <path>   Read the unified diff from a file instead of stdin
+  --title <text>       Pull request title (default: PR_TITLE env)
+  --body <text>        Pull request description (default: PR_BODY env)
+  --title-file <path>  Read the PR title from a file (overrides --title/env)
+  --body-file <path>   Read the PR description from a file (overrides --body/env)
+  --model <id>         OpenRouter model id (default: OPENROUTER_MODEL env or z-ai/glm-5.3:free)
+  --json-out <path>    Write the review JSON to a file instead of stdout
   --comment-out <path> Write the Markdown PR comment to a file
-  --help, -h          Show this help
+  --help, -h           Show this help
 `;
 
 function loadEnvFiles(): void {
@@ -73,6 +77,12 @@ function parseArgs(argv: string[]): CliOptions {
       case "--body":
         options.body = takeValue();
         break;
+      case "--title-file":
+        options.titleFile = takeValue();
+        break;
+      case "--body-file":
+        options.bodyFile = takeValue();
+        break;
       case "--model":
         options.model = takeValue();
         break;
@@ -100,7 +110,7 @@ async function readStdin(): Promise<string> {
   return Buffer.concat(chunks).toString("utf8");
 }
 
-async function readDiffFile(path: string): Promise<string> {
+async function readTextFile(path: string): Promise<string> {
   try {
     return await readFile(resolve(path), "utf8");
   } catch {
@@ -121,13 +131,15 @@ async function writeOutputFile(path: string, content: string): Promise<void> {
 async function main(): Promise<void> {
   loadEnvFiles();
   const options = parseArgs(process.argv.slice(2));
-  const diff = options.diffFile ? await readDiffFile(options.diffFile) : await readStdin();
+  const diff = options.diffFile ? await readTextFile(options.diffFile) : await readStdin();
   if (!diff.trim()) {
     throw new ReviewError("invalid_input", "empty_diff");
   }
 
-  const title = options.title ?? process.env.PR_TITLE ?? "";
-  const body = options.body ?? process.env.PR_BODY ?? "";
+  const title = options.titleFile
+    ? await readTextFile(options.titleFile)
+    : (options.title ?? process.env.PR_TITLE ?? "");
+  const body = options.bodyFile ? await readTextFile(options.bodyFile) : (options.body ?? process.env.PR_BODY ?? "");
   const run = await reviewDiff({ title, body, diff }, { model: options.model });
 
   const json = `${JSON.stringify(run.result, null, 2)}\n`;
