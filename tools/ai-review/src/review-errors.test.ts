@@ -73,7 +73,7 @@ test("ReviewError exposes its closed code and optional detail", () => {
 
 test("formatReviewError never leaks raw error messages, stacks, codes or keys", () => {
   const marker = "RAW_MARKER_DO_NOT_LEAK";
-  const apiKey = "sk-or-v1-secret-key-value";
+  const apiKey = "test-api-key-not-real";
   const error = new Error(`provider response leaked ${marker} using ${apiKey}`);
   error.name = "AI_APICallError";
   Object.assign(error, { statusCode: 429, code: "RAW_CODE_DO_NOT_LEAK" });
