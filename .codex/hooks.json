@@ -1,0 +1,39 @@
+{
+  "description": "Quality gates from context/foundation/test-plan.md: lint and related unit tests per edit, lint + unit suite + astro check at end of turn.",
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "apply_patch",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$(git rev-parse --show-toplevel)/.codex/hooks/lint-edited-file.mjs\"",
+            "commandWindows": "powershell -NoProfile -Command \"$root = git rev-parse --show-toplevel; if ($LASTEXITCODE -ne 0 -or -not $root) { exit 2 }; $node = Get-Command node -ErrorAction SilentlyContinue; if (-not $node) { Write-Error 'node not found on PATH'; exit 2 }; & $node.Source (Join-Path $root '.codex/hooks/lint-edited-file.mjs'); exit $LASTEXITCODE\"",
+            "timeout": 30,
+            "statusMessage": "Linting edited files"
+          },
+          {
+            "type": "command",
+            "command": "node \"$(git rev-parse --show-toplevel)/.codex/hooks/related-tests.mjs\"",
+            "commandWindows": "powershell -NoProfile -Command \"$root = git rev-parse --show-toplevel; if ($LASTEXITCODE -ne 0 -or -not $root) { exit 2 }; $node = Get-Command node -ErrorAction SilentlyContinue; if (-not $node) { Write-Error 'node not found on PATH'; exit 2 }; & $node.Source (Join-Path $root '.codex/hooks/related-tests.mjs'); exit $LASTEXITCODE\"",
+            "timeout": 60,
+            "statusMessage": "Running related unit tests"
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$(git rev-parse --show-toplevel)/.codex/hooks/end-of-turn.mjs\"",
+            "commandWindows": "powershell -NoProfile -Command \"$root = git rev-parse --show-toplevel; if ($LASTEXITCODE -ne 0 -or -not $root) { exit 2 }; $node = Get-Command node -ErrorAction SilentlyContinue; if (-not $node) { Write-Error 'node not found on PATH'; exit 2 }; & $node.Source (Join-Path $root '.codex/hooks/end-of-turn.mjs'); exit $LASTEXITCODE\"",
+            "timeout": 120,
+            "statusMessage": "Running end-of-turn checks"
+          }
+        ]
+      }
+    ]
+  }
+}

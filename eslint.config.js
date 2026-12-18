@@ -84,6 +84,16 @@ const scriptsConfig = defineConfig({
   rules: { "no-console": "off" },
 });
 
+// Agent hook scripts are Node CLIs outside the TypeScript project (dot-directory).
+const hooksConfig = defineConfig({
+  files: [".codex/**/*.mjs"],
+  extends: [tseslint.configs.disableTypeChecked],
+  languageOptions: {
+    globals: { console: true, process: true },
+  },
+  rules: { "no-console": "off" },
+});
+
 export default defineConfig(
   includeIgnoreFile(gitignorePath),
   { ignores: ["src/lib/database.types.ts"] },
@@ -94,5 +104,6 @@ export default defineConfig(
   astroConfig,
   observabilityConfig,
   scriptsConfig,
+  hooksConfig,
   eslintPluginPrettier,
 );

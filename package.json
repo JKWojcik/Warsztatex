@@ -11,7 +11,9 @@
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
     "format": "prettier --write .",
+    "prepare": "husky",
     "test": "vitest run",
+    "test:staged": "node scripts/staged-tests.mjs",
     "test:e2e": "playwright test",
     "verify": "astro sync && npm run lint && npm test && astro check",
     "smoke": "node scripts/smoke.mjs",
@@ -65,7 +67,7 @@
     "wrangler": "^4.156.0"
   },
   "lint-staged": {
-    "*.{ts,tsx,astro}": [
+    "*.{ts,tsx,astro,js,mjs}": [
       "eslint --fix"
     ],
     "*.{json,css,md}": [
