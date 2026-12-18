@@ -74,7 +74,7 @@
 - **Location**: `tools/ai-review/src/review.ts:160-165`
 - **Detail**: `reviewer.generate` has no timeout/abort signal; only the 15-minute job timeout bounds execution. A stalled provider connection burns up to 15 minutes and ends as a runner cancellation instead of the classified `timeout` path (`review-errors.ts:41-49`, `:139-141`).
 - **Fix**: Pass the AI SDK timeout option or `AbortSignal.timeout(...)` sized below the job timeout (e.g. 240 s) to `reviewer.generate`; `classifyReviewError` already maps `AbortError`/`TimeoutError` to `timeout`.
-- **Decision**: FIXED — added `timeout: 240_000` to `reviewer.generate` in `tools/ai-review/src/review.ts`.
+- **Decision**: FIXED — added `timeout` to `reviewer.generate`; initially 240 s, raised to 600 s after the live full-PR run hit the 240 s abort on `openrouter/free` (see `follow-ups/review-fixes.md`).
 
 ### F5 — No concurrency group for repeated PR pushes
 

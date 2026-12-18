@@ -20,6 +20,7 @@ Triage date: 2026-12-18
 - GitHub Actions prints step `env:` values in job logs; `PR_TITLE`/`PR_BODY` in the review step leaked the PR description into the log. Replaced env passing with `--title-file`/`--body-file`: workflow extracts title/body from `$GITHUB_EVENT_PATH` via `jq` into `$RUNNER_TEMP` files, CLI reads them (env fallback remains for local use).
 - The first live run ended with `[ai-review] ERROR: code=rate_limited` from the free model before artifact/comment; retry after the metadata fix.
 - Diagnosis: key is valid/free tier (2/50 used), but `z-ai/glm-5.3:free` and `google/gemma-4-31b-it:free` were temporarily rate-limited upstream on 2026-12-18; `openrouter/free` returned valid structured output locally (73.5 s, verdict fail). Default model switched to `openrouter/free` (override via `--model`/`OPENROUTER_MODEL`); README, requirements, plan, plan-brief and CLI help updated. Empty `OPENROUTER_MODEL` no longer overrides the default.
+- Third live run (50378204570) on `openrouter/free` hit the 240 s CLI timeout (`code=timeout`) because the test PR diff is large (60k of 179k chars after truncation); timeout raised to 600 s (still under the 15 min job timeout) and the run was retried.
 
 ## Pending follow-ups
 

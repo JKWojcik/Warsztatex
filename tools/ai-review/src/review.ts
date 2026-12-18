@@ -162,7 +162,7 @@ export async function reviewDiff(input: ReviewInput, options: ReviewOptions = {}
   const response = await runProviderCall(() =>
     reviewer.generate({
       prompt: buildReviewPrompt({ title: input.title, body: input.body, diff: prepared.diff }),
-      timeout: 240_000,
+      timeout: 600_000,
     }),
   );
   const durationMs = Math.round(performance.now() - startedAt);
