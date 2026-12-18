@@ -93,8 +93,8 @@ The classic test base for this project. AI-native tools (if any) carry a
 | unit + integration | Vitest | ^5.1.2 | `vitest.config.ts`: node env, `src/**/*.test.ts`, alias `@`, stub `astro:middleware`; 25 plików testów (src/lib, src/lib/ai, middleware, trasy) |
 | database (pgTAP) | Supabase CLI + pgTAP | ^2.122.0 | `npm run db:test`, 8 plików w `supabase/tests/database/`; wymaga lokalnego stacku (Docker/WSL) |
 | HTTP smoke | `scripts/smoke.mjs` | n/a | Dependency-free Node; write steps z `SMOKE_WRITE_STEPS=1` (lokalnie/CI), prod z `SMOKE_ANONYMOUS=1` |
-| API mocking | none yet — see §3 Phase 1/2 | — | Supabase i Gemini/Groq stubowane w testach jednostkowych; brak MSW; stubowanie dostawców przez fetch w route integration |
-| e2e / browser | Playwright | ^1.66.0 | `playwright.config.ts`: projekt `setup` + `chromium` (`tests/e2e/*.spec.ts`), logowanie `tests/e2e/auth.setup.ts`, wspólny helper `tests/e2e/support/voice.ts`; stub endpointów AI/STT przez `page.route`, fake media + fake `AudioContext`, `page.clock`; CI wiring w §3 Phase 4 |
+| API mocking | none (no MSW) | — | Brak MSW; granice stubowania: globalny stub `fetch` w testach route (Gemini/Groq), stub query-buildera `src/test/supabase-query-stub.ts`, `src/test/log-capture.ts`, `page.route` w E2E |
+| e2e / browser | Playwright | ^1.66.0 | `playwright.config.ts`: projekt `setup` + `chromium`, 5 plików `tests/e2e/*.spec.ts`, logowanie `tests/e2e/auth.setup.ts`, wspólny helper `tests/e2e/support/voice.ts`; stub endpointów AI/STT przez `page.route`, fake media + fake `AudioContext`, `page.clock`; `npm run test:e2e` w jobie `smoke` na istniejącym preview z `E2E_REUSE_SERVER=1`, Chromium instalowany w CI, konto E2E z sekretów `E2E_USERNAME`/`E2E_PASSWORD` przez `POST /api/auth/signup`, bez live providerów |
 | accessibility | none yet | — | Brak axe-core; poza priorytetem tego rollouttu |
 | (optional) AI-native | chrome-devtools MCP — checked: 2026-12-17 | n/a | Tylko weryfikacja przepływu głosu/AskPanel w przeglądarce; nie do snapshotów UI ani live providerów |
 | coverage | none | — | Brak progu pokrycia; sygnał oparty na ryzykach |
@@ -117,24 +117,23 @@ phase lands; before that, the gate is `planned`.
 | unit + integration | local + CI | required | logic regressions (currently 25 plików Vitest) |
 | pgTAP DB tests + type freshness | CI `smoke` job | required | RLS / cascade / schema drift |
 | HTTP smoke (write steps lokalnie, anonimowo na prodzie) | CI `smoke` + deploy | required | broken auth/CRUD/AI validation/observability paths |
-| cross-account HTTP integration | CI on PR | required after §3 Phase 1 | IDOR, silent failures, data loss |
-| AI/STT deterministic safety + PII checks | local + CI | required after §3 Phase 2 | ungrounded citations, provider-error leakage, PII in logs/bundle |
-| browser voice-input flow | local (CI on PR in §3 Phase 4) | required after §3 Phase 3 (CI wiring in §3 Phase 4) | broken recording/VAD/alert flow in the browser |
-| manual Polish STT checklist (≥9/10) | manual before release (README + `manual-stt-evaluation.md` w folderze zmiany) | required after §3 Phase 3 | real Polish recognition quality |
-| post-edit hook / rule pointer to test-plan | local (agent loop) | recommended after §3 Phase 4 | regressions at edit time, agents missing the cookbook |
-| production deploy smoke | CD after deploy | required (existing) | environment-specific failures |
+| cross-account HTTP integration | CI smoke job (push + PR) | required | IDOR, silent failures, data loss |
+| AI/STT deterministic safety + PII checks | local + CI | required | ungrounded citations, provider-error leakage, PII in logs/bundle |
+| browser voice-input flow | local + CI smoke job (push/PR) | required | broken recording/VAD/alert flow in the browser |
+| manual Polish STT checklist (≥9/10) | manual before release (README + `manual-stt-evaluation.md` w zarchiwizowanym folderze zmiany) | required | real Polish recognition quality |
+| rule pointer to test-plan + npm run verify | local (AGENTS.md + npm run verify) | recommended | regressions at edit time, agents missing the cookbook |
+| production deploy smoke | CD after deploy (when vars.PRODUCTION_URL is set) | required (existing) | environment-specific failures |
 
 ## 6. Cookbook Patterns
 
 How to add new tests in this project. Each sub-section is filled in once
-the relevant rollout phase ships; before that, the sub-section reads
-"TBD — see §3 Phase <N>."
+the relevant rollout phase ships.
 
 ### 6.1 Adding a unit test
 
 - **Location**: `src/lib/` and `src/lib/ai/` obok testowanego modułu (`src/**/*.test.ts`).
 - **Naming**: `<module>.test.ts`.
-- **Reference test**: TBD — wzorce z §3 Phase 2 (mapowanie awarii dostawców, PII-safe logi); istniejące: `src/lib/observability.test.ts`, `src/lib/ai/search.test.ts`.
+- **Reference test**: `src/lib/ai/gemini.test.ts` i `src/lib/ai/groq.test.ts` (kontrakty żądań, mapowanie błędów providerów na `timeout|rate_limited|unavailable|invalid_response`, brak wycieku treści providera), `src/lib/observability.test.ts` + `src/test/log-capture.ts` (PII-safe logi/granice loggera), `src/lib/logging-static.test.ts` i `src/lib/ai/guardrails.test.ts` (statyczne guardraile).
 - **Run locally**: `npm test`.
 
 ### 6.2 Adding an integration test
@@ -150,8 +149,8 @@ the relevant rollout phase ships; before that, the sub-section reads
 - **Location**: `tests/e2e/*.spec.ts` + wspólny helper `tests/e2e/support/voice.ts`; konfiguracja `playwright.config.ts` (projekt `setup` logujący przez `tests/e2e/auth.setup.ts` + projekt `chromium`).
 - **Pattern**: seed `tests/e2e/seed.spec.ts`; `fakeMediaLaunchOptions` (`--use-fake-ui-for-media-stream`, `--use-fake-device-for-media-stream`), `installVoiceSpies` (tryb `vad-running` z kontrolowanym poziomem próbek lub `no-audio-context`, spy `getUserMedia`/tracków/`AudioContext`), `stubVoiceRoutes` (`page.route` dla `**/api/ai/transcribe` i `**/api/ai/ask` + liczniki/przechwycone żądania), `page.clock` (`installVoiceClock` przed nawigacją, `pauseAt` + `runFor` dla VAD i limitu 60 s) oraz `waitForAskPanelHydration` (brak `astro-island[ssr]`). Scenariusze manualnego stopu/retry wyłączają `AudioContext`, aby fake-device audio nie wyzwoliło VAD; dla obserwowalności statusów po limicie odpowiedź stubu trzyma bramka deferred promise sterowana przez test (nie stały `setTimeout`).
 - **Reference tests**: `tests/e2e/voice-vad-autostop.spec.ts` (mowa → 1,8 s ciszy auto-stop; cisza od startu i stały ton bez stopu), `tests/e2e/voice-recording-limit.spec.ts` (limit 60 s + komunikat + transkrypcja bez auto-wysyłki), `tests/e2e/voice-mic-support.spec.ts` (brak wsparcia, odmowa `getUserMedia`, fallback bez `AudioContext`), `tests/e2e/voice-transcription-error-retry.spec.ts` (502 → alert → retry z tym samym audio), `tests/e2e/seed.spec.ts` (happy path bez auto-wysyłki).
-- **Mocking policy**: stubować wyłącznie `POST /api/ai/transcribe` i `/api/ai/ask` przez `page.route`; nie używać live Groq/Gemini w testach i nie asertować dokładnej transkrypcji providera (transkrypt pochodzi ze stubu). Jakość ≥9/10 weryfikuje ręczna checklista (`README.md` + `manual-stt-evaluation.md` w folderze zmiany).
-- **Run locally**: lokalny Supabase + `E2E_USERNAME`/`E2E_PASSWORD` w `.env` (konto testowe z danymi); `playwright.config.ts` buduje i uruchamia `preview` na porcie 4321 (`E2E_PORT` pozwala wybrać inny port), wymagane są niepuste `GEMINI_API_KEY`/`GROQ_API_KEY` (placeholdery wystarczają, bo providery są stubowane); uruchom `npx playwright test`. Wpięcie w CI: §3 Phase 4.
+- **Mocking policy**: stubować wyłącznie `POST /api/ai/transcribe` i `/api/ai/ask` przez `page.route`; nie używać live Groq/Gemini w testach i nie asertować dokładnej transkrypcji providera (transkrypt pochodzi ze stubu). Jakość ≥9/10 weryfikuje ręczna checklista (`README.md` + `manual-stt-evaluation.md` w zarchiwizowanym folderze zmiany).
+- **Run locally**: lokalny Supabase + `E2E_USERNAME`/`E2E_PASSWORD` w `.env` (konto testowe — puste konto wystarcza, specy nie tworzą ani nie wymagają rekordów DB); `playwright.config.ts` buduje i uruchamia `preview` na porcie 4321 (`E2E_PORT` pozwala wybrać inny port), wymagane są niepuste `GEMINI_API_KEY`/`GROQ_API_KEY` (placeholdery wystarczają, bo providery są stubowane); uruchom `npm run test:e2e` (przy braku przeglądarki najpierw `npx playwright install chromium`). Wpięcie w CI: job `smoke` instaluje Chromium, tworzy konto z sekretów `E2E_USERNAME`/`E2E_PASSWORD` przez `POST /api/auth/signup` i uruchamia `npm run test:e2e` z `E2E_REUSE_SERVER=1` na istniejącym preview, bez live providerów; artefakty `playwright-report`/`test-results` są uploadowane.
 
 ### 6.4 Adding a test for a new API endpoint
 
@@ -171,21 +170,22 @@ the relevant rollout phase ships; before that, the sub-section reads
 (Optional. After each phase lands, /10x-implement appends a 2-3 line note here capturing anything surprising the rollout phase taught.)
 
 - **Phase 1 (cross-account & data-integrity HTTP coverage)**: pgTAP sam nie dowodzi granicy HTTP — te same polityki RLS przechodzą, a mapowanie 404/400/503 i allowlisty `?info=`/`?error=` weryfikuje dopiero dwukontowy skrypt na zbudowanym `preview` z odczytem wierszy service-role. Dosłowny znak NUL (`%00`) w polu tekstowym to niezawodny wektor realnego błędu DB → 500 bez mocków providerów, a scenariusze kaskad muszą robić pełny snapshot konta B przed i po każdej destrukcyjnej operacji.
+- **Phase 2 (AI/STT deterministic safety & PII guardrails)**: Przy co najmniej jednym ważnym cytowaniu narracja modelu nie jest weryfikowana semantycznie — ograniczenie utrwala test route integration, a ręczna ocena dała 3/3 (bez wymyślonej usługi). 28 s to próg `operation.slow` i podstawa timeoutów (27 s wspólnego deadline'u Ask i 25 s timeoutów Gemini/Groq), a nie twardy deadline całego żądania; logger nie redaguje telefonów, nazwisk, numerów rejestracyjnych ani opisów usług w dowolnych stringach ani w `errorMessage`. Statyczne guardraile mają allowlistę 13 stron/46 wywołań i wykluczenie `*.test.ts` po review F2.
 - **Phase 3 (Polish voice-input flow & acceptance loop)**: `page.clock` + fake `AudioContext`/`AnalyserNode` dają deterministyczny VAD i limit 60 s bez realnego czekania; w scenariuszach manualnego stopu i retry trzeba wyłączyć `AudioContext` (`no-audio-context`), aby fake-device audio nie wyzwoliło VAD. Stały `setTimeout` w route stubie limitu powodował wyścig z asercją statusu — zastąpiono go bramką deferred promise sterowaną przez test, a cleanup `AudioContext` jest asertowany obok `track.stop()`. Ręczna ocena ≥9/10 wypadła 10/10 (Chromium + Microsoft Edge) i jest zapisana w `manual-stt-evaluation.md` w zarchiwizowanym folderze zmiany.
 
 ## 7. What We Deliberately Don't Test
 
-Exclusions agreed during the rollout (Phase 2 interview, Q5). Future
-contributors should respect these unless the underlying assumption changes.
+Exclusions agreed during the rollout. Future contributors should respect
+these unless the underlying assumption changes.
 
-- **Visual snapshoty UI i list** — kruche przy zmianach stylów, nic nie wykrywają w tym projekcie. Re-evaluate if visual regressions become a recurring defect. (Source: Phase 2 interview Q5.)
-- **Live testy Gemini/Groq w CI** — kosztowne i niedeterministyczne; jakość polskiego STT i odpowiedzi AI weryfikuje ręczna checklista (≥9/10), a deterministyczne ścieżki błędów są stubowane. Re-evaluate if a stable, budgeted live evaluation pipeline is adopted. (Source: Phase 2 interview Q5; `archive/2026-12-16-grounded-service-history-search/plan.md:619`.)
+- **Visual snapshoty UI i list** — kruche przy zmianach stylów, nic nie wykrywają w tym projekcie. Re-evaluate if visual regressions become a recurring defect. (Source: `context/archive/2026-12-17-testing-cross-account-data-integrity/plan.md:45`, `context/archive/2026-12-17-testing-polish-voice-input-flow/plan.md:37`.)
+- **Live testy Gemini/Groq w CI** — kosztowne i niedeterministyczne; jakość polskiego STT weryfikuje ręczna checklista (≥9/10, `README.md:317`), a jakość odpowiedzi AI ręczna ocena w archiwum Phase 2 (`context/archive/2026-12-17-testing-ai-stt-pii-guardrails/manual-ai-evaluation.md:16`, 3/3); deterministyczne ścieżki błędów są stubowane. Re-evaluate if a stable, budgeted live evaluation pipeline is adopted. (Source: `context/archive/2026-12-16-grounded-service-history-search/plan.md:43`, `context/archive/2026-12-17-testing-cross-account-data-integrity/plan.md:45`.)
 
 ## 8. Freshness Ledger
 
-- Strategy (§1–§5) last reviewed: 2026-12-17
+- Strategy (§1–§5) last reviewed: 2026-12-18
 - Stack versions last verified: 2026-12-18
-- AI-native tool references last verified: 2026-12-17
+- AI-native tool references last verified: 2026-12-18
 
 Refresh (`/10x-test-plan --refresh`) when:
 

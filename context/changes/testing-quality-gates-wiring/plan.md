@@ -284,25 +284,25 @@ Dodać wskaźnik i komendy do `AGENTS.md`, zaktualizować `README.md` (skrypty, 
 
 #### Automated
 
-- [x] 1.1 `npm run verify` passes (runs `astro sync`, `lint`, `npm test`, `astro check`)
-- [x] 1.2 `npm run build` with placeholder AI keys and `npm run check:bundle` pass
-- [x] 1.3 `package.json` defines `test:e2e` as `playwright test` and `verify` as the fast gate chain (`npm pkg get scripts`)
+- [x] 1.1 `npm run verify` passes (runs `astro sync`, `lint`, `npm test`, `astro check`) — e7d7a84
+- [x] 1.2 `npm run build` with placeholder AI keys and `npm run check:bundle` pass — e7d7a84
+- [x] 1.3 `package.json` defines `test:e2e` as `playwright test` and `verify` as the fast gate chain (`npm pkg get scripts`) — e7d7a84
 
 #### Manual
 
-- [ ] 1.4 GitHub Actions `smoke` job passes with `E2E_USERNAME`/`E2E_PASSWORD` secrets configured: installs Chromium, creates the E2E account, runs `npm run smoke`, `npm run test:http` and `npm run test:e2e` on the same preview without live Gemini/Groq calls, and uploads `playwright-report`/`test-results`
-- [x] 1.5 Local `npm run test:e2e` passes with local Supabase and `.env` credentials; `E2E_REUSE_SERVER=1 npm run test:e2e` against a running preview skips `webServer` build/preview and does not kill that server
+- [x] 1.4 GitHub Actions `smoke` job passes with `E2E_USERNAME`/`E2E_PASSWORD` secrets configured: installs Chromium, creates the E2E account, runs `npm run smoke`, `npm run test:http` and `npm run test:e2e` on the same preview without live Gemini/Groq calls, and uploads `playwright-report`/`test-results` — e7d7a84
+- [x] 1.5 Local `npm run test:e2e` passes with local Supabase and `.env` credentials; `E2E_REUSE_SERVER=1 npm run test:e2e` against a running preview skips `webServer` build/preview and does not kill that server — e7d7a84
 
 ### Phase 2: Test-plan closure
 
 #### Automated
 
-- [ ] 2.1 `context/foundation/test-plan.md` contains no `TBD` or `required after §3 Phase` strings, §1–§8 headings remain in fixed order, and §7 still has exactly two negative-space bullets
-- [ ] 2.2 Every test path/command cited in edited test-plan sections exists, and `test:e2e`/`verify`/`test:http` scripts are present in `package.json`
+- [x] 2.1 `context/foundation/test-plan.md` contains no `TBD` or `required after §3 Phase` strings, §1–§8 headings remain in fixed order, and §7 still has exactly two negative-space bullets
+- [x] 2.2 Every test path/command cited in edited test-plan sections exists, and `test:e2e`/`verify`/`test:http` scripts are present in `package.json`
 
 #### Manual
 
-- [ ] 2.3 Editorial review confirms §4/§5/§6/§7/§8 match actual workflow/scripts/tests, §7 keeps both exclusions with accurate sources, the Phase 2 note matches archived evidence, and header/§8 dates are current
+- [x] 2.3 Editorial review confirms §4/§5/§6/§7/§8 match actual workflow/scripts/tests, §7 keeps both exclusions with accurate sources, the Phase 2 note matches archived evidence, and header/§8 dates are current
 
 ### Phase 3: Agent rules, README and final verification
 
