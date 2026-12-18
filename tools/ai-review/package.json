@@ -5,12 +5,13 @@
   "type": "module",
   "description": "AI code review agent for Warsztatex pull requests (10xChampion pipeline)",
   "engines": {
-    "node": ">=22"
+    "node": "^22.22.2 || ^24.15.0 || >=26"
   },
   "scripts": {
     "review": "tsx src/cli.ts",
-    "test": "tsx --test src/render-comment.test.ts src/review-errors.test.ts",
-    "typecheck": "tsc --noEmit"
+    "test": "tsx --test src/render-comment.test.ts src/review-errors.test.ts evals/provider-response.test.ts",
+    "typecheck": "tsc --noEmit",
+    "eval": "tsx evals/run-eval.ts"
   },
   "dependencies": {
     "@openrouter/ai-sdk-provider": "^3.1.0",
@@ -19,6 +20,7 @@
   },
   "devDependencies": {
     "@types/node": "^24.0.0",
+    "promptfoo": "0.128.0",
     "tsx": "^4.23.16",
     "typescript": "^6.0.3"
   }

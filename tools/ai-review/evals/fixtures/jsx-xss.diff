@@ -1,0 +1,19 @@
+diff --git a/src/components/ClientNoteCard.tsx b/src/components/ClientNoteCard.tsx
+new file mode 100644
+index 0000000..1234567
+--- /dev/null
++++ b/src/components/ClientNoteCard.tsx
+@@ -0,0 +1,13 @@
++interface ClientNoteCardProps {
++  note: string;
++  highlighted?: boolean;
++}
++
++export function ClientNoteCard({ note, highlighted = false }: ClientNoteCardProps) {
++  return (
++    <article
++      style={{ borderColor: highlighted ? "#f59e0b" : "#e5e7eb", padding: "1rem" }}
++      dangerouslySetInnerHTML={{ __html: note }}
++    />
++  );
++}

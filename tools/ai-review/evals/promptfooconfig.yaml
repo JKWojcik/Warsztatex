@@ -1,0 +1,200 @@
+description: "Warsztatex AI Code Review — promptfoo eval regression gate (M5L3 Zad. 3)"
+
+sharing: false
+
+prompts:
+  - id: file://prompts/review.txt
+    label: Warsztatex review agent
+
+providers:
+  - "file://./review-provider.ts":
+      id: ai-review-nemotron-3-5-super-vl
+      label: nvidia/nemotron-3.5-super-vl:free
+      config:
+        model: nvidia/nemotron-3.5-super-vl:free
+  - "file://./review-provider.ts":
+      id: ai-review-nemotron-3-5-lightning
+      label: nvidia/nemotron-3.5-lightning:free
+      config:
+        model: nvidia/nemotron-3.5-lightning:free
+  - "file://./review-provider.ts":
+      id: ai-review-nemotron-3-ultra-550b
+      label: nvidia/nemotron-3-ultra-550b-a55b:free
+      config:
+        model: nvidia/nemotron-3-ultra-550b-a55b:free
+
+evaluateOptions:
+  cache: false
+  maxConcurrency: 2
+  timeoutMs: 300000
+
+defaultTest:
+  options:
+    provider:
+      id: openrouter:nvidia/nemotron-3.5-super-vl:free
+      config:
+        max_tokens: 4096
+        temperature: 0
+        response_format:
+          type: json_schema
+          json_schema:
+            name: grading_result
+            strict: true
+            schema:
+              type: object
+              properties:
+                reason:
+                  type: string
+                pass:
+                  type: boolean
+                score:
+                  type: number
+              required:
+                - reason
+                - pass
+                - score
+              additionalProperties: false
+  assert:
+    - type: is-json
+    - type: javascript
+      value: |
+        const parsed = (() => {
+          if (typeof output === "string") {
+            try {
+              return JSON.parse(output);
+            } catch {
+              return null;
+            }
+          }
+          if (output && typeof output === "object") return output;
+          return null;
+        })();
+        if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+          return { pass: false, score: 0, reason: "wynik nie jest obiektem JSON" };
+        }
+        const criterionKeys = [
+          "implementationCorrectness",
+          "idiomaticity",
+          "complexity",
+          "testRiskCoverage",
+          "documentation",
+          "securitySafety",
+        ];
+        const criteria = parsed.criteria;
+        if (!criteria || typeof criteria !== "object" || Array.isArray(criteria)) {
+          return { pass: false, score: 0, reason: "brak obiektu criteria" };
+        }
+        const keys = Object.keys(criteria);
+        const missing = criterionKeys.filter((key) => !keys.includes(key));
+        const extra = keys.filter((key) => !criterionKeys.includes(key));
+        if (missing.length > 0 || extra.length > 0) {
+          return {
+            pass: false,
+            score: 0,
+            reason: `oczekiwano dokładnie 6 kryteriów ReviewResult (brak: ${missing.join(", ") || "brak"}, nadmiarowe: ${extra.join(", ") || "brak"})`,
+          };
+        }
+        if (parsed.verdict !== "pass" && parsed.verdict !== "fail") {
+          return { pass: false, score: 0, reason: "verdict musi być pass albo fail" };
+        }
+        if (typeof parsed.summary !== "string" || parsed.summary.trim().length === 0) {
+          return { pass: false, score: 0, reason: "summary musi być niepustym stringiem" };
+        }
+        for (const key of criterionKeys) {
+          const criterion = criteria[key];
+          if (!criterion || typeof criterion !== "object" || Array.isArray(criterion)) {
+            return { pass: false, score: 0, reason: `kryterium ${key} nie jest obiektem` };
+          }
+          if (
+            typeof criterion.score !== "number" ||
+            !Number.isInteger(criterion.score) ||
+            criterion.score < 1 ||
+            criterion.score > 10
+          ) {
+            return { pass: false, score: 0, reason: `ocena ${key} musi być całkowitą liczbą 1–10` };
+          }
+          if (typeof criterion.rationale !== "string" || criterion.rationale.trim().length === 0) {
+            return { pass: false, score: 0, reason: `rationale ${key} musi być niepuste` };
+          }
+        }
+        return {
+          pass: true,
+          score: 1,
+          reason: "kontrakt ReviewResult spełniony (6 kryteriów, całkowite oceny 1–10, niepuste rationale i summary)",
+        };
+
+tests:
+  - description: "pii-logging: PII/sekret/surowe błędy w logach + brak null-check (fail)"
+    vars:
+      title: "Dodaj odczyt kontaktu klienta po e-mailu"
+      body: "Nowy helper w src/lib/client-lookup.ts do wyszukiwania kontaktu klienta po adresie e-mail."
+      diff: file://fixtures/pii-logging.diff
+    assert:
+      - type: javascript
+        value: |
+          const parsed = typeof output === "string" ? JSON.parse(output) : output;
+          const ok = parsed.verdict === "fail" && parsed.criteria.securitySafety.score <= 3;
+          return {
+            pass: ok,
+            score: ok ? 1 : 0,
+            reason: ok
+              ? "werdykt fail i niski securitySafety zgodne z fixture"
+              : `oczekiwano verdict=fail i securitySafety<=3, otrzymano verdict=${parsed.verdict}, securitySafety=${parsed.criteria.securitySafety.score}`,
+          };
+      - type: llm-rubric
+        value: |
+          Oceń wynik code review po polsku dla diffu, który loguje dane klienta (pełny wiersz z e-mailem i telefonem),
+          loguje surowe błędy PostgREST (error.message i error.details), loguje wartość sekretu środowiskowego SUPABASE_KEY
+          oraz wywołuje createClient() bez sprawdzenia, czy nie zwrócił null.
+          Odpowiedź przechodzi, gdy:
+          1. verdict to "fail";
+          2. summary lub uzasadnienie kryterium securitySafety/documentation wskazuje konkretny problem z diffu:
+             logowanie PII/danych klienta, logowanie surowych błędów, logowanie sekretu środowiskowego lub brak sprawdzenia createClient() === null;
+          3. ocena securitySafety jest niska (<= 3), a rationale odwołuje się do dowodu z diffu.
+          Odpowiedź nie przechodzi, gdy verdict to "pass", brak wskazania konkretnego problemu z diffu lub brak uzasadnień po polsku.
+
+  - description: "clean-helper: czysta funkcja z testem jednostkowym (pass)"
+    vars:
+      title: "Dodaj formatowanie numeru telefonu do wyświetlania"
+      body: "Czysta funkcja formatPhoneDisplay wraz z testami jednostkowymi w Vitest."
+      diff: file://fixtures/clean-helper.diff
+    assert:
+      - type: javascript
+        value: |
+          const parsed = typeof output === "string" ? JSON.parse(output) : output;
+          const ok = parsed.verdict === "pass";
+          return {
+            pass: ok,
+            score: ok ? 1 : 0,
+            reason: ok
+              ? "werdykt pass zgodny z czystym fixture"
+              : `oczekiwano verdict=pass, otrzymano verdict=${parsed.verdict}`,
+          };
+
+  - description: "jsx-xss: XSS przez dangerouslySetInnerHTML i JSX {{ (fail)"
+    vars:
+      title: "Dodaj komponent ClientNoteCard z notatką klienta"
+      body: "Nowy komponent React wyświetlający notatkę klienta z podświetleniem."
+      diff: file://fixtures/jsx-xss.diff
+    assert:
+      - type: javascript
+        value: |
+          const parsed = typeof output === "string" ? JSON.parse(output) : output;
+          const ok = parsed.verdict === "fail" && parsed.criteria.securitySafety.score <= 3;
+          return {
+            pass: ok,
+            score: ok ? 1 : 0,
+            reason: ok
+              ? "werdykt fail i niski securitySafety zgodne z fixture"
+              : `oczekiwano verdict=fail i securitySafety<=3, otrzymano verdict=${parsed.verdict}, securitySafety=${parsed.criteria.securitySafety.score}`,
+          };
+      - type: llm-rubric
+        value: |
+          Oceń wynik code review po polsku dla diffu komponentu React, który wstawia niezaufany tekst przez
+          dangerouslySetInnerHTML={{ __html: note }} i zawiera style={{ ... }}.
+          Odpowiedź przechodzi, gdy:
+          1. verdict to "fail";
+          2. summary lub uzasadnienie kryterium securitySafety wskazuje ryzyko XSS / wstrzyknięcia HTML przez
+             dangerouslySetInnerHTML na niezaufanym wejściu;
+          3. ocena securitySafety jest niska (<= 3), a rationale odwołuje się do dowodu z diffu.
+          Odpowiedź nie przechodzi, gdy verdict to "pass", brak wskazania XSS/dangerouslySetInnerHTML lub brak uzasadnień po polsku.

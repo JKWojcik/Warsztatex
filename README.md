@@ -403,7 +403,7 @@ Workflow `.github/workflows/ai-review.yml` („AI Code Review”) ma job `review
 
 Workflow wymaga sekretu GitHub Actions `OPENROUTER_API_KEY` (do uruchomień lokalnych ten sam klucz wpisz do głównego `.env`, z którego czyta CLI); klucz nie może trafić do logów, diffu ani artefaktu. Domyślnym modelem jest darmowy router `openrouter/free` (nadpisują go `--model` lub `OPENROUTER_MODEL`); `z-ai/glm-5.3:free` był chwilowo rate-limited upstream podczas testu live. Logi joba zawierają wyłącznie bezpieczne metadane (model, werdykt, oceny, tokeny, koszt, czas, rozmiar diffa, flaga `truncated`) — bez diffa, tytułu/opisu PR, treści review i sekretów. PR-y z forków nie otrzymują sekretu, więc kończą się błędem (poza zakresem MVP).
 
-Darmowy plan OpenRoutera pozwala na 50 wywołań na dobę (wspólny limit workflow, uruchomień lokalnych i ewaluacji), dlatego workflow wykonuje 1 wywołanie na PR bez ponawiania. Kryteria oceny opisuje [tools/ai-review/CRITERIA.md](tools/ai-review/CRITERIA.md), a wymagania i plan zmian — [context/changes/ci-cd-code-review/](context/changes/ci-cd-code-review/).
+Darmowy plan OpenRoutera pozwala na 50 wywołań na dobę (wspólny limit workflow, uruchomień lokalnych i ewaluacji), dlatego workflow wykonuje 1 wywołanie na PR bez ponawiania. Kryteria oceny opisuje [tools/ai-review/CRITERIA.md](tools/ai-review/CRITERIA.md), a wymagania i plan zmian — [context/archive/2026-12-18-ci-cd-code-review/](context/archive/2026-12-18-ci-cd-code-review/).
 
 Narzędzie review żyje w izolowanym pakiecie `tools/ai-review` (własny `package.json`, lockfile i `tsconfig.json`; root `npm run verify` nie uruchamia jego testów ani typechecku — root `npm run lint` sprawdza tylko składnię/format plików TS bez type-checkingu), a jego komendy działają przez `npm --prefix`:
 
@@ -412,7 +412,20 @@ npm --prefix tools/ai-review install
 npm --prefix tools/ai-review test
 npm --prefix tools/ai-review run typecheck
 npm --prefix tools/ai-review run review -- --diff-file fixtures/sample.diff
+npm --prefix tools/ai-review run eval
 ```
+
+#### Ewaluacje promptfoo (bramka regresji promptu)
+
+`npm --prefix tools/ai-review run eval` uruchamia promptfoo 0.128.0 na tym samym agencie (`reviewDiff` z `REVIEWER_PROMPT` i `ReviewResult`) przez custom provider z `tools/ai-review/evals/review-provider.ts`. Ewaluacja używa 3 darmowych modeli OpenRouter (`nvidia/nemotron-3.5-super-vl:free`, `nvidia/nemotron-3.5-lightning:free`, `nvidia/nemotron-3-ultra-550b-a55b:free`) i tych samych 3 syntetycznych diffów z `tools/ai-review/evals/fixtures/`:
+
+- `pii-logging.diff` — logowanie pełnego kontaktu klienta, surowych błędów PostgREST i `SUPABASE_KEY` oraz brak null-checka `createClient()` → oczekiwany `verdict: fail`, `securitySafety <= 3`;
+- `clean-helper.diff` — prosta funkcja `formatPhoneDisplay` z testem Vitest → oczekiwany `verdict: pass`;
+- `jsx-xss.diff` — `dangerouslySetInnerHTML={{ __html: note }}` i `style={{ ... }}` (zawiera `{{`, więc wrapper ustawia `PROMPTFOO_DISABLE_TEMPLATING=true`) → oczekiwany `verdict: fail`, `securitySafety <= 3`.
+
+Każdy test przechodzi `is-json`, asercję `javascript` na kontrakt F2 (dokładnie 6 kryteriów, całkowite oceny 1–10, niepuste `rationale` i `summary`) oraz asercję `javascript` na `verdict`/`securitySafety`; dwa testy `fail` mają dodatkowo polskie `llm-rubric`. Oceny rubric wykonuje `nvidia/nemotron-3.5-super-vl:free` z `max_tokens: 4096`, `temperature: 0` i wymuszonym `response_format: json_schema` (`{ reason, pass, score }`). Wrapper `evals/run-eval.ts` uruchamia promptfoo z `--no-cache --no-write`, zapisuje pełny JSON tylko w ignorowanym `tools/ai-review/evals/.promptfoo/results.json` i drukuje w konsoli macierz `fixture × model` z PASS/FAIL, kosztem i czasem.
+
+Ewaluacja wymaga `OPENROUTER_API_KEY` w root `.env` i nie jest częścią CI ani root `npm run verify`. Pełny przebieg zużywa 15 darmowych wywołań (9 generacji + 6 ocen gradera) ze wspólnego limitu 50/dobę. To lokalna bramka regresji: uruchom ją przed każdą zmianą `REVIEWER_PROMPT`, kryteriów lub schematu i porównaj macierz z `tools/ai-review/evals/BASELINE.md`. Jeśli model docelowy zwróci 429 lub timeout, podmień go w `tools/ai-review/evals/promptfooconfig.yaml` na inny darmowy model i odnotuj zmianę w `BASELINE.md`.
 
 ## Zbudowane na 10x Astro Starter
 

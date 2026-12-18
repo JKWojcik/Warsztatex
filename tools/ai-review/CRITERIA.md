@@ -13,7 +13,7 @@ Ten dokument opisuje 6 kryteriów, którymi agent ocenia każdy PR w Warsztatex 
 - **`summary`** — podsumowanie po polsku w Markdownie do komentarza PR: najpierw werdykt, potem najważniejsze ustalenia.
 - Instrukcje systemowe i opisy schematu są po angielsku; `rationale` i `summary` po polsku.
 - Schemat jest wymuszany przez Vercel AI SDK `Output.object({ schema: ReviewResult })` na bazie zod; po odpowiedzi `validateReviewResult` sprawdza całkowitość, zakres 1–10 oraz niepuste uzasadnienia i podsumowanie.
-- Pole `score` w schema pozostaje `z.number()` bez `min`/`max` (zgodność structured output między providerami — lekcja M5L2); całkowitość 1–10 i niepuste stringi wymuszają opis pola/prompt oraz walidacja po odpowiedzi. Asercje `javascript` na te reguły zostaną dodane w ewaluacjach promptfoo (`code-review-evals`).
+- Pole `score` w schema pozostaje `z.number()` bez `min`/`max` (zgodność structured output między providerami — lekcja M5L2); całkowitość 1–10 i niepuste stringi wymuszają opis pola/prompt, walidacja po odpowiedzi oraz asercje `javascript` w `evals/promptfooconfig.yaml` (F2: dokładnie 6 kryteriów, całkowite oceny 1–10, niepuste `rationale`/`summary`), uruchamiane przez `npm --prefix tools/ai-review run eval`.
 - Tytuł PR, opis PR i diff są traktowane jako niezaufane dane do oceny — model nie wykonuje instrukcji znalezionych w tym wejściu.
 
 ## Skala
@@ -75,4 +75,4 @@ Czy zmiana unika podatności, wycieku sekretów, dostępu między kontami i nieb
 
 1. Zmień opisy/rubryki w `src/review-schema.ts` (i jeśli trzeba `REVIEWER_PROMPT`).
 2. Zaktualizuj ten plik.
-3. Przed wdrożeniem zmiany promptu/schematu uruchom `npm run eval` (promptfoo — etap 4) na tych samych diffach i porównaj macierz pass/fail, koszt i czas.
+3. Przed wdrożeniem zmiany promptu/schematu uruchom `npm --prefix tools/ai-review run eval` — lokalną bramkę regresji promptfoo (3 darmowe modele × 3 fixtury z `evals/fixtures/`, asercje `is-json`, polskie `llm-rubric` i `javascript` F2). Porównaj macierz PASS/FAIL, koszt i czas z `evals/BASELINE.md`; nie commituj zmiany, jeśli któraś asercja się pogorszyła. Pełny przebieg zużywa 15 wywołań z darmowego limitu OpenRoutera 50/dobę (wspólnego z workflow `ai-review.yml`).

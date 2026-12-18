@@ -1,0 +1,36 @@
+diff --git a/src/lib/format-phone.ts b/src/lib/format-phone.ts
+new file mode 100644
+index 0000000..1234567
+--- /dev/null
++++ b/src/lib/format-phone.ts
+@@ -0,0 +1,11 @@
++/**
++ * Formats a 9-digit phone number as "600 700 800".
++ * Returns the trimmed input unchanged when it does not contain exactly 9 digits.
++ */
++export function formatPhoneDisplay(phone: string): string {
++  const digits = phone.replace(/\D/g, "");
++  if (digits.length !== 9) {
++    return phone.trim();
++  }
++  return `${digits.slice(0, 3)} ${digits.slice(3, 6)} ${digits.slice(6)}`;
++}
+diff --git a/src/lib/format-phone.test.ts b/src/lib/format-phone.test.ts
+new file mode 100644
+index 0000000..1234567
+--- /dev/null
++++ b/src/lib/format-phone.test.ts
+@@ -0,0 +1,13 @@
++import { describe, expect, it } from "vitest";
++import { formatPhoneDisplay } from "./format-phone";
++
++describe("formatPhoneDisplay", () => {
++  it("formats a 9-digit phone number", () => {
++    expect(formatPhoneDisplay("600700800")).toBe("600 700 800");
++  });
++
++  it("returns inputs that do not contain exactly 9 digits trimmed", () => {
++    expect(formatPhoneDisplay("  12345  ")).toBe("12345");
++    expect(formatPhoneDisplay("600-700-800")).toBe("600 700 800");
++  });
++});

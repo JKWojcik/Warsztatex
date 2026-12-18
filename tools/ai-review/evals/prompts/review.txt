@@ -1,0 +1,4 @@
+Warsztatex AI Code Review — reviewer agent prompt
+
+The evaluated prompt and output schema are owned by REVIEWER_PROMPT and ReviewResult in tools/ai-review/src/review-schema.ts.
+This file is only a stable label for the promptfoo matrix column; the custom provider calls reviewDiff directly.
