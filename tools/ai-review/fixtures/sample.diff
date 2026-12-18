@@ -1,0 +1,35 @@
+diff --git a/src/lib/client-lookup.ts b/src/lib/client-lookup.ts
+new file mode 100644
+index 0000000..1111111
+--- /dev/null
++++ b/src/lib/client-lookup.ts
+@@ -0,0 +1,29 @@
++import { createClient } from "@/lib/supabase";
++
++export async function findClientByEmail(email: string) {
++  const supabase = createClient();
++  const { data, error } = await supabase
++    .from("clients")
++    .select("id, full_name, email, phone")
++    .eq("email", email)
++    .single();
++
++  if (error) {
++    console.log("Client lookup failed:", error.message, error.details);
++  }
++
++  console.log("Fetched client:", data);
++  return data;
++}
++
++export async function updateClientPhone(clientId: string, phone: string) {
++  const supabase = createClient();
++  const { error } = await supabase
++    .from("clients")
++    .update({ phone })
++    .eq("id", clientId);
++
++  if (error) {
++    throw new Error(error.message);
++  }
++}

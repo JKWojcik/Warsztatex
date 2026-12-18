@@ -1,0 +1,25 @@
+{
+  "name": "@warsztatex/ai-review",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "AI code review agent for Warsztatex pull requests (10xChampion pipeline)",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "review": "tsx src/cli.ts",
+    "test": "tsx --test src/render-comment.test.ts src/review-errors.test.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@openrouter/ai-sdk-provider": "^3.1.0",
+    "ai": "^7.1.14",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "tsx": "^4.23.16",
+    "typescript": "^6.0.3"
+  }
+}

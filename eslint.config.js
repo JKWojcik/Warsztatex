@@ -94,6 +94,24 @@ const hooksConfig = defineConfig({
   rules: { "no-console": "off" },
 });
 
+// Isolated AI review package: its dependencies are installed only in its own workflow, so root lint must not type-check it.
+const aiReviewToolsConfig = defineConfig({
+  files: ["tools/ai-review/**/*.ts"],
+  extends: [tseslint.configs.disableTypeChecked],
+  languageOptions: {
+    globals: {
+      console: true,
+      process: true,
+      fetch: true,
+      URL: true,
+      URLSearchParams: true,
+      AbortSignal: true,
+      Buffer: true,
+    },
+  },
+  rules: { "no-console": "off" },
+});
+
 export default defineConfig(
   includeIgnoreFile(gitignorePath),
   { ignores: ["src/lib/database.types.ts"] },
@@ -105,5 +123,6 @@ export default defineConfig(
   observabilityConfig,
   scriptsConfig,
   hooksConfig,
+  aiReviewToolsConfig,
   eslintPluginPrettier,
 );

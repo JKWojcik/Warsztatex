@@ -1,0 +1,6 @@
+node_modules/
+.env
+.promptfoo/
+evals/.promptfoo/
+promptfoo-output/
+*.out
