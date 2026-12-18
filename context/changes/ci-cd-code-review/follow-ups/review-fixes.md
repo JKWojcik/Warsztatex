@@ -21,6 +21,7 @@ Triage date: 2026-12-18
 - The first live run ended with `[ai-review] ERROR: code=rate_limited` from the free model before artifact/comment; retry after the metadata fix.
 - Diagnosis: key is valid/free tier (2/50 used), but `z-ai/glm-5.3:free` and `google/gemma-4-31b-it:free` were temporarily rate-limited upstream on 2026-12-18; `openrouter/free` returned valid structured output locally (73.5 s, verdict fail). Default model switched to `openrouter/free` (override via `--model`/`OPENROUTER_MODEL`); README, requirements, plan, plan-brief and CLI help updated. Empty `OPENROUTER_MODEL` no longer overrides the default.
 - Third live run (50378204570) on `openrouter/free` hit the 240 s CLI timeout (`code=timeout`) because the test PR diff is large (60k of 179k chars after truncation); timeout raised to 600 s (still under the 15 min job timeout) and the run was retried.
+- Fourth live run (50382733141) succeeded: job `review` green (1m17s), safe metrics log (`openrouter/free`, verdict pass, scores 9/9/8/7/9/9, tokens 19301+2845, cost $0.000000, durationMs 59514, truncated=true), artifact `ai-review-result` with `review.json` + `comment.md`, PR #3 comment posted by github-actions. Logs contain no PR title/body markers or secrets.
 
 ## Pending follow-ups
 

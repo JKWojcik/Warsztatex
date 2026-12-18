@@ -295,6 +295,6 @@ Domknąć jakość (root bramki, testy/typecheck narzędzia, build/bundle, Prett
 
 - [x] 4.5 Sekret `OPENROUTER_API_KEY` w GitHub Actions Secrets
 - [ ] 4.6 Branch i testowy PR (same-repo), zamknięty bez merge po dowodach
-- [ ] 4.7 Przebieg workflow: job `review`, logi tylko metryki, artefakt `ai-review-result`, komentarz LLM
-- [ ] 4.8 3 zrzuty ekranu 10xChampion w `context/changes/ci-cd-code-review/evidence/`
+- [x] 4.7 Przebieg workflow: job `review`, logi tylko metryki, artefakt `ai-review-result`, komentarz LLM
+- [x] 4.8 3 zrzuty ekranu 10xChampion w `context/changes/ci-cd-code-review/evidence/`
 - [ ] 4.9 Review implementacji przed pushem na `master` i brak sekretów w diffie/logach/komentarzu
