@@ -44,6 +44,18 @@ jobs:
           node-version: 26
           cache: npm
       - run: npm ci
+      - name: Validate E2E secrets
+        env:
+          E2E_USERNAME: ${{ secrets.E2E_USERNAME }}
+          E2E_PASSWORD: ${{ secrets.E2E_PASSWORD }}
+        run: |
+          test -n "$E2E_USERNAME"
+          test -n "$E2E_PASSWORD"
+      - name: Cache Playwright browsers
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
       - name: Install Playwright Chromium
         run: npx playwright install --with-deps chromium
       - name: Start local Supabase
@@ -72,8 +84,8 @@ jobs:
           E2E_REUSE_SERVER: "1"
         run: |
           npm run preview -- --port 4321 &
-          for i in $(seq 1 60); do curl -sf -o /dev/null http://localhost:4321/ && break; sleep 1; done
-          if ! curl -sf -o /dev/null http://localhost:4321/; then
+          for i in $(seq 1 60); do curl -sf --connect-timeout 5 --max-time 10 -o /dev/null http://localhost:4321/ && break; sleep 1; done
+          if ! curl -sf --connect-timeout 5 --max-time 10 -o /dev/null http://localhost:4321/; then
             echo "Preview did not respond at http://localhost:4321/ within 60 seconds." >&2
             exit 1
           fi
@@ -81,7 +93,7 @@ jobs:
             echo "Set E2E_USERNAME and E2E_PASSWORD repository secrets to run the E2E tests." >&2
             exit 1
           fi
-          signup_result=$(curl -sS -o /dev/null -w "%{http_code} %{redirect_url}" -F "email=$E2E_USERNAME" -F "password=$E2E_PASSWORD" http://localhost:4321/api/auth/signup)
+          signup_result=$(curl -sS --connect-timeout 5 --max-time 10 -o /dev/null -w "%{http_code} %{redirect_url}" --form-string "email=$E2E_USERNAME" --form-string "password=$E2E_PASSWORD" http://localhost:4321/api/auth/signup)
           signup_status="${signup_result%% *}"
           signup_location="${signup_result#* }"
           if [ "$signup_status" != "302" ] || [ "$signup_location" != "http://localhost:4321/" ]; then
@@ -100,6 +112,7 @@ jobs:
           path: |
             playwright-report/
             test-results/
+          retention-days: 7
           if-no-files-found: ignore
       - if: always()
         run: npx supabase stop --no-backup

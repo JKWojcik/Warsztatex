@@ -70,7 +70,7 @@ orchestrator updates Status as artifacts appear on disk.
 | 1 | Cross-account & data-integrity HTTP coverage | Udowodnić przy prawdziwym DB/auth na granicy HTTP: cudze ID → 404 bez mutacji, brak cichego/pozornego sukcesu, edycja/usunięcie/kaskady nie gubią historii | #1, #5, #6 | integration (HTTP + lokalny Supabase), pgTAP, unit | complete | context/archive/2026-12-17-testing-cross-account-data-integrity/ |
 | 2 | AI/STT deterministic safety & PII guardrails | Udowodnić odrzucanie zmyślonych/cudzych cytowań, mapowanie awarii dostawców na bezpieczne polskie błędy w budżecie 28 s bez wycieku, brak PII/sekretów w logach, treściach i bundlu | #2, #3, #4 | unit, route integration (stubowany fetch), static/bundle check | complete | context/archive/2026-12-17-testing-ai-stt-pii-guardrails/ |
 | 3 | Polish voice-input flow & acceptance loop | Udowodnić w przeglądarce (stub endpointu): nagrywanie/VAD/auto-stop 60 s/transkrypcja do pola bez auto-wysyłki/alert z ponowieniem; zamknąć cykliczną ręczną checklistę ≥9/10 | #7 | browser automation, manual smoke | complete | context/archive/2026-12-17-testing-polish-voice-input-flow/ |
-| 4 | Quality-gates wiring & cookbook | Zablokować poziom bazowy: wpiąć nowe zestawy w CI/lokalny loop, dodać wskaźnik do `test-plan.md` w regułach agenta, wypełnić §6 cookbooka wzorcami z dostarczonych etapów | cross-cutting | gates, hooks, docs | change opened | context/changes/testing-quality-gates-wiring/ |
+| 4 | Quality-gates wiring & cookbook | Zablokować poziom bazowy: wpiąć nowe zestawy w CI/lokalny loop, dodać wskaźnik do `test-plan.md` w regułach agenta, wypełnić §6 cookbooka wzorcami z dostarczonych etapów | cross-cutting | gates, hooks, docs | complete | context/changes/testing-quality-gates-wiring/ |
 
 **Status vocabulary** (fixed — parser literals):
 
@@ -96,14 +96,14 @@ The classic test base for this project. AI-native tools (if any) carry a
 | API mocking | none (no MSW) | — | Brak MSW; granice stubowania: globalny stub `fetch` w testach route (Gemini/Groq), stub query-buildera `src/test/supabase-query-stub.ts`, `src/test/log-capture.ts`, `page.route` w E2E |
 | e2e / browser | Playwright | ^1.66.0 | `playwright.config.ts`: projekt `setup` + `chromium`, 5 plików `tests/e2e/*.spec.ts`, logowanie `tests/e2e/auth.setup.ts`, wspólny helper `tests/e2e/support/voice.ts`; stub endpointów AI/STT przez `page.route`, fake media + fake `AudioContext`, `page.clock`; `npm run test:e2e` w jobie `smoke` na istniejącym preview z `E2E_REUSE_SERVER=1`, Chromium instalowany w CI, konto E2E z sekretów `E2E_USERNAME`/`E2E_PASSWORD` przez `POST /api/auth/signup`, bez live providerów |
 | accessibility | none yet | — | Brak axe-core; poza priorytetem tego rollouttu |
-| (optional) AI-native | chrome-devtools MCP — checked: 2026-12-17 | n/a | Tylko weryfikacja przepływu głosu/AskPanel w przeglądarce; nie do snapshotów UI ani live providerów |
+| (optional) AI-native | chrome-devtools MCP — checked: 2026-12-18 | n/a | Tylko weryfikacja przepływu głosu/AskPanel w przeglądarce; nie do snapshotów UI ani live providerów |
 | coverage | none | — | Brak progu pokrycia; sygnał oparty na ryzykach |
 
 **Stack grounding tools (current session):**
-- Docs: none (brak Context7 / framework docs MCP; Microsoft Learn MCP nie dotyczy stosu) — oparto się na lokalnych manifestach i konfiguracjach; checked: 2026-12-17
-- Search: websearch dostępny, nieużywany (wersje z `package.json`); checked: 2026-12-17
-- Runtime/browser: chrome-devtools MCP dostępny — możliwa weryfikacja przepływu głosu/AskPanel w przeglądarce; checked: 2026-12-17
-- Provider/platform: none dla GitHub/Cloudflare/Supabase (MCP Bitbucket/Jira/Jenkins/SonarQube obecne, nie dotyczą tego repo) — brak integracji bramek; checked: 2026-12-17
+- Docs: none (brak Context7 / framework docs MCP; Microsoft Learn MCP nie dotyczy stosu) — oparto się na lokalnych manifestach i konfiguracjach; checked: 2026-12-18
+- Search: websearch dostępny, nieużywany (wersje z `package.json`); checked: 2026-12-18
+- Runtime/browser: chrome-devtools MCP dostępny — możliwa weryfikacja przepływu głosu/AskPanel w przeglądarce; checked: 2026-12-18
+- Provider/platform: none dla GitHub/Cloudflare/Supabase (MCP Bitbucket/Jira/Jenkins/SonarQube obecne, nie dotyczą tego repo) — brak integracji bramek; checked: 2026-12-18
 
 ## 5. Quality Gates
 
@@ -179,7 +179,7 @@ Exclusions agreed during the rollout. Future contributors should respect
 these unless the underlying assumption changes.
 
 - **Visual snapshoty UI i list** — kruche przy zmianach stylów, nic nie wykrywają w tym projekcie. Re-evaluate if visual regressions become a recurring defect. (Source: `context/archive/2026-12-17-testing-cross-account-data-integrity/plan.md:45`, `context/archive/2026-12-17-testing-polish-voice-input-flow/plan.md:37`.)
-- **Live testy Gemini/Groq w CI** — kosztowne i niedeterministyczne; jakość polskiego STT weryfikuje ręczna checklista (≥9/10, `README.md:317`), a jakość odpowiedzi AI ręczna ocena w archiwum Phase 2 (`context/archive/2026-12-17-testing-ai-stt-pii-guardrails/manual-ai-evaluation.md:16`, 3/3); deterministyczne ścieżki błędów są stubowane. Re-evaluate if a stable, budgeted live evaluation pipeline is adopted. (Source: `context/archive/2026-12-16-grounded-service-history-search/plan.md:43`, `context/archive/2026-12-17-testing-cross-account-data-integrity/plan.md:45`.)
+- **Live testy Gemini/Groq w CI** — kosztowne i niedeterministyczne; jakość polskiego STT weryfikuje ręczna checklista (≥9/10, `README.md` → `### Ręczna ewaluacja AI i polskiego STT`), a jakość odpowiedzi AI ręczna ocena w archiwum Phase 2 (`context/archive/2026-12-17-testing-ai-stt-pii-guardrails/manual-ai-evaluation.md:16`, 3/3); deterministyczne ścieżki błędów są stubowane. Re-evaluate if a stable, budgeted live evaluation pipeline is adopted. (Source: `context/archive/2026-12-16-grounded-service-history-search/plan.md:43`, `context/archive/2026-12-17-testing-cross-account-data-integrity/plan.md:45`.)
 
 ## 8. Freshness Ledger
 
