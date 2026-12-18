@@ -257,20 +257,20 @@ Domknąć jakość (root bramki, testy/typecheck narzędzia, build/bundle, Prett
 
 #### Automated
 
-- [x] 1.1 Testy narzędzia: `npm --prefix tools/ai-review test`
-- [x] 1.2 Typecheck narzędzia: `npm --prefix tools/ai-review run typecheck`
-- [x] 1.3 Root lint: `npm run lint`
+- [x] 1.1 Testy narzędzia: `npm --prefix tools/ai-review test` — afe27e3
+- [x] 1.2 Typecheck narzędzia: `npm --prefix tools/ai-review run typecheck` — afe27e3
+- [x] 1.3 Root lint: `npm run lint` — afe27e3
 
 ### Phase 2: Workflow `.github/workflows/ai-review.yml`
 
 #### Automated
 
-- [ ] 2.1 Walidacja YAML: `npx prettier --check .github/workflows/ai-review.yml`
-- [ ] 2.2 Root lint po dodaniu workflow: `npm run lint`
+- [x] 2.1 Walidacja YAML: `npx prettier --check .github/workflows/ai-review.yml`
+- [x] 2.2 Root lint po dodaniu workflow: `npm run lint`
 
 #### Manual
 
-- [ ] 2.3 Przegląd workflow: triggery, uprawnienia, timeout, env, `--body-file`, brak logowania diffa/JSON/komentarza
+- [x] 2.3 Przegląd workflow: triggery, uprawnienia, timeout, env, `--body-file`, brak logowania diffa/JSON/komentarza
 
 ### Phase 3: Minimalne docs
 
