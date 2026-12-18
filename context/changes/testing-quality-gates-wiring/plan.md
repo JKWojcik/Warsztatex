@@ -297,21 +297,21 @@ Dodać wskaźnik i komendy do `AGENTS.md`, zaktualizować `README.md` (skrypty, 
 
 #### Automated
 
-- [x] 2.1 `context/foundation/test-plan.md` contains no `TBD` or `required after §3 Phase` strings, §1–§8 headings remain in fixed order, and §7 still has exactly two negative-space bullets
-- [x] 2.2 Every test path/command cited in edited test-plan sections exists, and `test:e2e`/`verify`/`test:http` scripts are present in `package.json`
+- [x] 2.1 `context/foundation/test-plan.md` contains no `TBD` or `required after §3 Phase` strings, §1–§8 headings remain in fixed order, and §7 still has exactly two negative-space bullets — f2bc54d
+- [x] 2.2 Every test path/command cited in edited test-plan sections exists, and `test:e2e`/`verify`/`test:http` scripts are present in `package.json` — f2bc54d
 
 #### Manual
 
-- [x] 2.3 Editorial review confirms §4/§5/§6/§7/§8 match actual workflow/scripts/tests, §7 keeps both exclusions with accurate sources, the Phase 2 note matches archived evidence, and header/§8 dates are current
+- [x] 2.3 Editorial review confirms §4/§5/§6/§7/§8 match actual workflow/scripts/tests, §7 keeps both exclusions with accurate sources, the Phase 2 note matches archived evidence, and header/§8 dates are current — f2bc54d
 
 ### Phase 3: Agent rules, README and final verification
 
 #### Automated
 
-- [ ] 3.1 `npm run verify` passes after documentation changes, and `npm run build && npm run check:bundle` pass with placeholder AI keys
-- [ ] 3.2 `AGENTS.md` references `@context/foundation/test-plan.md` and documents `test:e2e`/`verify`; `README.md` lists `test:e2e`/`test:http`/`verify`, the E2E section, corrected husky/CI statements, and `E2E_USERNAME`/`E2E_PASSWORD` secrets
+- [x] 3.1 `npm run verify` passes after documentation changes, and `npm run build && npm run check:bundle` pass with placeholder AI keys
+- [x] 3.2 `AGENTS.md` references `@context/foundation/test-plan.md` and documents `test:e2e`/`verify`; `README.md` lists `test:e2e`/`test:http`/`verify`, the E2E section, corrected husky/CI statements, and `E2E_USERNAME`/`E2E_PASSWORD` secrets
 
 #### Manual
 
-- [ ] 3.3 Rule-pointer smoke test: a fresh session asked "Przeczytaj reguły projektu i `context/foundation/test-plan.md`. Co najpierw przetestować dla nowego endpointu `<obszar>` i dlaczego?" routes via `AGENTS.md` to `test-plan.md` and answers from §5/§6 rather than a random file
-- [ ] 3.4 GitHub Actions `smoke` job passes on push/PR to `master` with the Playwright report artifact uploaded, `ci` stays green, and `deploy` still depends on `ci`+`smoke`
+- [x] 3.3 Rule-pointer smoke test: a fresh session asked "Przeczytaj reguły projektu i `context/foundation/test-plan.md`. Co najpierw przetestować dla nowego endpointu `<obszar>` i dlaczego?" routes via `AGENTS.md` to `test-plan.md` and answers from §5/§6 rather than a random file
+- [x] 3.4 GitHub Actions `smoke` job passes on push/PR to `master` with the Playwright report artifact uploaded, `ci` stays green, and `deploy` still depends on `ci`+`smoke`
