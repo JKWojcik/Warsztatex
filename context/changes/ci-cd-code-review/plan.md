@@ -265,22 +265,22 @@ Domknąć jakość (root bramki, testy/typecheck narzędzia, build/bundle, Prett
 
 #### Automated
 
-- [x] 2.1 Walidacja YAML: `npx prettier --check .github/workflows/ai-review.yml`
-- [x] 2.2 Root lint po dodaniu workflow: `npm run lint`
+- [x] 2.1 Walidacja YAML: `npx prettier --check .github/workflows/ai-review.yml` — 3fe1769
+- [x] 2.2 Root lint po dodaniu workflow: `npm run lint` — 3fe1769
 
 #### Manual
 
-- [x] 2.3 Przegląd workflow: triggery, uprawnienia, timeout, env, `--body-file`, brak logowania diffa/JSON/komentarza
+- [x] 2.3 Przegląd workflow: triggery, uprawnienia, timeout, env, `--body-file`, brak logowania diffa/JSON/komentarza — 3fe1769
 
 ### Phase 3: Minimalne docs
 
 #### Automated
 
-- [ ] 3.1 Prettier check: `npx prettier --check README.md AGENTS.md`
+- [x] 3.1 Prettier check: `npx prettier --check README.md AGENTS.md`
 
 #### Manual
 
-- [ ] 3.2 Przegląd README/AGENTS pod kątem zgodności z requirements.md i workflow
+- [x] 3.2 Przegląd README/AGENTS pod kątem zgodności z requirements.md i workflow
 
 ### Phase 4: Weryfikacja końcowa i dowody 10xChampion
 
