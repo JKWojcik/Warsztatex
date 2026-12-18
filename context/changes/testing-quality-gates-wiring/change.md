@@ -1,7 +1,7 @@
 ---
 change_id: testing-quality-gates-wiring
 title: Quality-gates wiring and test cookbook
-status: implementing
+status: implemented
 created: 2026-12-18
 updated: 2026-12-18
 archived_at: null

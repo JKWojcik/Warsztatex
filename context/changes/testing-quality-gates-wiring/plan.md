@@ -308,10 +308,10 @@ Dodać wskaźnik i komendy do `AGENTS.md`, zaktualizować `README.md` (skrypty, 
 
 #### Automated
 
-- [x] 3.1 `npm run verify` passes after documentation changes, and `npm run build && npm run check:bundle` pass with placeholder AI keys
-- [x] 3.2 `AGENTS.md` references `@context/foundation/test-plan.md` and documents `test:e2e`/`verify`; `README.md` lists `test:e2e`/`test:http`/`verify`, the E2E section, corrected husky/CI statements, and `E2E_USERNAME`/`E2E_PASSWORD` secrets
+- [x] 3.1 `npm run verify` passes after documentation changes, and `npm run build && npm run check:bundle` pass with placeholder AI keys — 7e390f1
+- [x] 3.2 `AGENTS.md` references `@context/foundation/test-plan.md` and documents `test:e2e`/`verify`; `README.md` lists `test:e2e`/`test:http`/`verify`, the E2E section, corrected husky/CI statements, and `E2E_USERNAME`/`E2E_PASSWORD` secrets — 7e390f1
 
 #### Manual
 
-- [x] 3.3 Rule-pointer smoke test: a fresh session asked "Przeczytaj reguły projektu i `context/foundation/test-plan.md`. Co najpierw przetestować dla nowego endpointu `<obszar>` i dlaczego?" routes via `AGENTS.md` to `test-plan.md` and answers from §5/§6 rather than a random file
-- [x] 3.4 GitHub Actions `smoke` job passes on push/PR to `master` with the Playwright report artifact uploaded, `ci` stays green, and `deploy` still depends on `ci`+`smoke`
+- [x] 3.3 Rule-pointer smoke test: a fresh session asked "Przeczytaj reguły projektu i `context/foundation/test-plan.md`. Co najpierw przetestować dla nowego endpointu `<obszar>` i dlaczego?" routes via `AGENTS.md` to `test-plan.md` and answers from §5/§6 rather than a random file — 7e390f1
+- [x] 3.4 GitHub Actions `smoke` job passes on push/PR to `master` with the Playwright report artifact uploaded, `ci` stays green, and `deploy` still depends on `ci`+`smoke` — 7e390f1
