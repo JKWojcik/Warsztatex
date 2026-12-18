@@ -70,7 +70,7 @@ orchestrator updates Status as artifacts appear on disk.
 | 1 | Cross-account & data-integrity HTTP coverage | Udowodnić przy prawdziwym DB/auth na granicy HTTP: cudze ID → 404 bez mutacji, brak cichego/pozornego sukcesu, edycja/usunięcie/kaskady nie gubią historii | #1, #5, #6 | integration (HTTP + lokalny Supabase), pgTAP, unit | complete | context/archive/2026-12-17-testing-cross-account-data-integrity/ |
 | 2 | AI/STT deterministic safety & PII guardrails | Udowodnić odrzucanie zmyślonych/cudzych cytowań, mapowanie awarii dostawców na bezpieczne polskie błędy w budżecie 28 s bez wycieku, brak PII/sekretów w logach, treściach i bundlu | #2, #3, #4 | unit, route integration (stubowany fetch), static/bundle check | complete | context/archive/2026-12-17-testing-ai-stt-pii-guardrails/ |
 | 3 | Polish voice-input flow & acceptance loop | Udowodnić w przeglądarce (stub endpointu): nagrywanie/VAD/auto-stop 60 s/transkrypcja do pola bez auto-wysyłki/alert z ponowieniem; zamknąć cykliczną ręczną checklistę ≥9/10 | #7 | browser automation, manual smoke | complete | context/archive/2026-12-17-testing-polish-voice-input-flow/ |
-| 4 | Quality-gates wiring & cookbook | Zablokować poziom bazowy: wpiąć nowe zestawy w CI/lokalny loop, dodać wskaźnik do `test-plan.md` w regułach agenta, wypełnić §6 cookbooka wzorcami z dostarczonych etapów | cross-cutting | gates, hooks, docs | not started | — |
+| 4 | Quality-gates wiring & cookbook | Zablokować poziom bazowy: wpiąć nowe zestawy w CI/lokalny loop, dodać wskaźnik do `test-plan.md` w regułach agenta, wypełnić §6 cookbooka wzorcami z dostarczonych etapów | cross-cutting | gates, hooks, docs | change opened | context/changes/testing-quality-gates-wiring/ |
 
 **Status vocabulary** (fixed — parser literals):
 

@@ -12,6 +12,8 @@
     "lint:fix": "eslint . --fix",
     "format": "prettier --write .",
     "test": "vitest run",
+    "test:e2e": "playwright test",
+    "verify": "astro sync && npm run lint && npm test && astro check",
     "smoke": "node scripts/smoke.mjs",
     "test:http": "node scripts/http-integration.mjs",
     "db:reset": "supabase db reset",

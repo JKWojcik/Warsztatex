@@ -2,7 +2,9 @@ import { existsSync } from "node:fs";
 import { defineConfig, devices } from "@playwright/test";
 
 // Local secrets (E2E_USERNAME, E2E_PASSWORD, app env) come from the gitignored
-// env file. In CI the file is absent and the variables come from the job.
+// env file when present; CI jobs that write .env load them from that file and
+// the rest come from the job environment. E2E_REUSE_SERVER=1 reuses a server
+// that must already be responding at http://localhost:${E2E_PORT ?? 4321}.
 if (existsSync(".env")) process.loadEnvFile(".env");
 
 // 4321 was detected from Astro's default preview port (astro.config.mjs sets no port).
@@ -34,7 +36,7 @@ export default defineConfig({
     // Production-like build + preview, on the port above.
     command: `npm run build && npm run preview -- --port ${PORT}`,
     url: baseURL,
-    reuseExistingServer: !process.env.CI,
+    reuseExistingServer: !process.env.CI || process.env.E2E_REUSE_SERVER === "1",
     timeout: 180_000,
     // Astro 7 auto-backgrounds `astro preview` when it detects an agent; keep it
     // in the foreground so Playwright owns the process.
