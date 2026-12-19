@@ -4,8 +4,8 @@
 
 ## 1. Opisane projekty
 
-- **dotnet/efcore** (L2–L4; `C:\Repositories\external\efcore`) — EF Core (.NET/C#): 23 projekty produktowe, 15 capabilities; providery SQL Server, SQLite (+ADO.NET), Cosmos, InMemory; CLI `dotnet-ef`. 12 mies.: 927 commitów / 7222 zmiany, 118 ludzi, 1932 PR-y, 700 zgłoszeń. Artefakty: `context/map/repo-map.md`; `changes/query-translation-flow/research.md`; `changes/refactor-opportunities/{plan.md, plan-brief.md, reviews/plan-review.md}`.
-- **Warsztatex** (L5; `C:\Repositories\own\Warsztatex`) — Astro 7 SSR, React 19, TypeScript, Tailwind 4, Supabase (Auth + PostgreSQL/RLS), Cloudflare Workers; Gemini/Groq przez `fetch`. 3 tabele + widoki, 4 migracje; ≥36 plików znających Supabase + 15 testów/pomocy; 13 stron SSR i 8 tras API tworzy `createClient`. Artefakty: `context/domain/01-domain-distillation.md`, `02-invariant-aggregate-refactor.md`, `03-anti-corruption-layer.md`.
+- **dotnet/efcore** (L2–L4; https://github.com/dotnet/efcore, analiza na commicie `e8b2fabdf0`) — EF Core (.NET/C#): 23 projekty produktowe, 15 capabilities; providery SQL Server, SQLite (+ADO.NET), Cosmos, InMemory; CLI `dotnet-ef`. 12 mies.: 927 commitów / 7222 zmiany, 118 ludzi, 1932 PR-y, 700 zgłoszeń. Artefakty (kopia w tym repo: [context/external/m4-efcore/](external/m4-efcore/README.md), oryginały w lokalnym klonie roboczym dotnet/efcore): `context/external/m4-efcore/map/repo-map.md`; `context/external/m4-efcore/changes/query-translation-flow/research.md`; `context/external/m4-efcore/changes/refactor-opportunities/{plan.md, plan-brief.md, reviews/plan-review.md}`.
+- **Warsztatex** (L5; https://github.com/JKWojcik/Warsztatex) — Astro 7 SSR, React 19, TypeScript, Tailwind 4, Supabase (Auth + PostgreSQL/RLS), Cloudflare Workers; Gemini/Groq przez `fetch`. 3 tabele + widoki, 4 migracje; ≥36 plików znających Supabase + 15 testów/pomocy; 13 stron SSR i 8 tras API tworzy `createClient`. Artefakty: `context/domain/01-domain-distillation.md`, `02-invariant-aggregate-refactor.md`, `03-anti-corruption-layer.md`.
 
 ## 2. Mapa projektu (L2 — dotnet/efcore)
 
